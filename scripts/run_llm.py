@@ -139,11 +139,15 @@ def run(a) -> dict:
     here = os.path.dirname(os.path.abspath(__file__))
     for p in (os.path.join(here, "..", ".env"), os.path.join(here, "..", "..", ".env")):   # v24/.env, 그 상위 .env
         load_env(p)
-    # 상한: 명령줄 > .env(MAX_TOKENS_TOTAL / MAX_COST_USD) > 기본값
+    # 상한: 명령줄 > .env(MAX_TOKENS_TOTAL / MAX_COST_USD) > 무제한
     for w in limits.warnings():
         print(f"경고: {w}")
+    bad = limits.problems()
+    for field, opt in (("max_tokens_total", a.max_tokens_total), ("max_cost", a.max_cost)):
+        if field in bad and opt is None and not a.mock:
+            raise SystemExit(f"{bad[field]}. 오타로 상한이 없어지는 것을 막기 위해 실행하지 않습니다 — .env 를 고치거나 옵션으로 지정하세요")
     if a.max_tokens_total is None:
-        a.max_tokens_total = limits.env_tokens()[0] or limits.CLI_DEFAULT_TOKENS
+        a.max_tokens_total = limits.env_tokens()[0]            # None 이면 무제한
     if a.max_cost is None:
         a.max_cost = limits.env_cost()[0]
     cfg = load_config({"max_turns": a.turns, "facility": {"use_rule": a.facility_rule}, **LETTER_AGENTS})
@@ -243,7 +247,7 @@ def main() -> None:
     ap.add_argument("--mock", action="store_true")
     ap.add_argument("--mock-error-rate", type=float, default=0.0)
     ap.add_argument("--max-cost", type=float, default=None, help="USD 상한(없으면 .env 의 MAX_COST_USD, 그것도 없으면 무제한)")
-    ap.add_argument("--max-tokens-total", type=int, default=None, help="토큰 상한(없으면 .env 의 MAX_TOKENS_TOTAL, 그것도 없으면 2,500,000)")
+    ap.add_argument("--max-tokens-total", type=int, default=None, help="토큰 상한(없으면 .env 의 MAX_TOKENS_TOTAL, 그것도 없으면 무제한)")
     ap.add_argument("--price-in", type=float, default=None)
     ap.add_argument("--price-out", type=float, default=None)
     ap.add_argument("--out", default=None)

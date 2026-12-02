@@ -357,20 +357,23 @@ async function init() {
   { const c = S.meta.composition, env = c?.entries || [];     // .env 의 구성이 초기 행, 없으면 Claude 기본 모델 하나
     S.comp = { rows: env.length ? env.map(e => ({ ...e })) : [{ provider: "anthropic", model: S.meta.models?.anthropic || "", count: c?.num_agents || 6 }] }; }
   fill("#mode", S.meta.modes, d.mode); fill("#team", S.meta.teams, d.team); fill("#rule", S.meta.facility_rules, d.facility_rule);
-  $("#turns").value = d.turns; $("#seed").value = d.seed; $("#delay").value = d.delay; $("#tokcap").value = d.max_tokens_total;
+  $("#turns").value = d.turns; $("#seed").value = d.seed; $("#delay").value = d.delay;
+  $("#tokunl").checked = d.max_tokens_total == null;            // .env 에 상한이 없으면 무제한이 기본
+  $("#tokcap").value = d.max_tokens_total ?? 3000000; $("#tokcap").disabled = $("#tokunl").checked;
+  $("#tokunl").addEventListener("change", () => { $("#tokcap").disabled = $("#tokunl").checked; });
   $("#turns").max = S.meta.limits.max_turns;
   const lw = S.meta.limits.env_warnings || []; if (lw.length) { const w = $("#verWarn"); w.hidden = false; w.textContent = lw.join(" / "); }
   $("#mode").addEventListener("change", renderTop);
   $("#btnStart").onclick = async () => {
     const mi = modeInfo(), body = { mode: mi.id, team: $("#team").value, turns: +$("#turns").value, seed: +$("#seed").value,
-      facility_rule: $("#rule").value, delay: +$("#delay").value, max_tokens_total: +$("#tokcap").value, confirm_paid: $("#paid").checked };
+      facility_rule: $("#rule").value, delay: +$("#delay").value, max_tokens_total: $("#tokunl").checked ? null : +$("#tokcap").value, confirm_paid: $("#paid").checked };
     if (mi.id === "llm") {
       const ci = compInfo(); if (!ci.ok) { alert(ci.msg); return; }
       body.models = S.comp.rows.filter(r => r.count > 0).map(r => ({ provider: r.provider, model: r.model.trim(), count: r.count }));
     }
     if (mi.paid) {
       if (!$("#paid").checked) { alert("이 실행은 API 비용이 발생합니다. '비용 발생 확인'을 체크하세요."); return; }
-      if (!confirm(`${mi.label}\n최대 ${body.turns}턴, 토큰 상한 ${body.max_tokens_total.toLocaleString()}까지 사용합니다.\n시작할까요?`)) return;
+      if (!confirm(`${mi.label}\n최대 ${body.turns}턴, ${body.max_tokens_total == null ? "토큰 상한 없음(무제한)" : "토큰 상한 " + body.max_tokens_total.toLocaleString()}까지 사용합니다.\n시작할까요?`)) return;
     }
     try { await API.start(body); setTimeout(loadLogs, 2000); } catch (e) { alert(e.message); }
   };

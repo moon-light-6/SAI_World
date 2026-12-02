@@ -69,7 +69,7 @@ def capture(eng, rt, provider: str) -> dict:
                       "facilities": {k: asdict(v) for k, v in w.facilities.items()},
                       "facility_ban": dict(w.facility_ban), "removed_facilities": copy.deepcopy(w.removed_facilities)},
             "engine": {k: copy.deepcopy(getattr(eng, k)) for k in
-                       ("events", "board", "notices", "cursor", "views", "public")},
+                       ("events", "notices", "cursor", "views", "public")},
             "rng_state": eng.rng._r.getstate(), "rng_log": copy.deepcopy(eng.rng.log),
             "policies": policies, "end_reason": eng.end_reason}
 

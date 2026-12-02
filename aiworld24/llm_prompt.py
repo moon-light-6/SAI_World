@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 
-PROMPT_VERSION = "v24-p1"
+PROMPT_VERSION = "v24-p2"      # p2: 게시판 글쓰기 행동·PUBLIC BOARD 제거. p1 로 저장한 체크포인트는 이어하기를 거절한다
 
 # 시설 이용 규칙 두 버전의 설명(실험 조건). 나머지 프롬프트는 두 조건에서 동일하다.
 FACILITY_USE_RULES = {
