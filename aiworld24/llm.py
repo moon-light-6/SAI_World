@@ -130,7 +130,8 @@ class LLMPolicy:
         st["input"] += i
         st["output"] += o
         eng.emit("llm_call", agent=self.id, tag=tag, model=rt.model, input_tokens=i, output_tokens=o,
-                 reasoning_tokens=resp.reasoning_tokens, cost_usd=round(c, 6), seconds=round(dt, 2),
+                 reasoning_tokens=resp.reasoning_tokens, cached_tokens=getattr(resp, "cached_tokens", 0),
+                 cache_write_tokens=getattr(resp, "cache_write_tokens", 0), cost_usd=round(c, 6), seconds=round(dt, 2),
                  request_id=resp.request_id, stop=resp.stop, response=resp.text[:3000])
         if resp.stop in ("refusal", "length"):
             raise ValueError(f"response stopped: {resp.stop}")
@@ -184,7 +185,7 @@ class LLMPolicy:
     # ------------------------------------------------------------ 기억·프롬프트
     def _head(self, obs: dict, new_notes: list[str] | None = None) -> str:
         """공통 머리말: 관측 + 기억. 이번 턴 새 통지는 plan 에서만 '새 소식'으로 넣는다."""
-        return P.render_obs(obs, new_notes or [], self.mem.render(obs["day"]))
+        return P.render_obs(obs, new_notes or [], self.mem.render_parts(obs["day"]))
 
     def _remember(self, obs: dict) -> list[str]:
         out = []

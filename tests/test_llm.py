@@ -411,9 +411,42 @@ def test_anthropic_backend_parses_text_usage_and_effort():
                 return _Obj(content=[_Obj(type="text", text='{"a":1}')], stop_reason="end_turn",
                             usage=_Obj(input_tokens=50, output_tokens=9, cache_read_input_tokens=30))
     r = AnthropicBackend(client=C, model="claude-haiku-5-5", effort="low").complete("s", "u", {"type": "object"})
-    assert (r.text, r.input_tokens, r.output_tokens, r.cached_tokens, r.stop) == ('{"a":1}', 50, 9, 30, "end")
+    # input_tokens 는 캐시 읽기를 포함한 전체 입력(다른 공급자와 같은 기준)
+    assert (r.text, r.input_tokens, r.output_tokens, r.cached_tokens, r.stop) == ('{"a":1}', 80, 9, 30, "end")
     assert seen["model"] == "claude-haiku-5-5" and seen["output_config"]["effort"] == "low"
     assert seen["output_config"]["format"]["type"] == "json_schema"
+    assert seen["system"] == [{"type": "text", "text": "s", "cache_control": {"type": "ephemeral"}}]
+    assert seen["messages"][0]["content"] == "u"           # 경계가 없으면 그냥 문자열
+
+
+def test_prompt_cache_split_puts_stable_memory_first():
+    """안정 기억이 맨 앞, 턴 정보는 경계 뒤. Anthropic 은 두 블록 중 앞에 캐시 지점, OpenAI 는 경계만 지운다."""
+    from aiworld24.llm_backends import CACHE_BREAK, OpenAIBackend, plain
+    from aiworld24.llm_memory import Memory
+    m = Memory()
+    m.add(1, 1, "SYSTEM", "old thing")
+    m.add(2, 3, "SOCIAL", "new thing")
+    m.pinned.append("pin me")
+    stable, recent = m.render_parts(2)
+    assert "old thing" in stable and "new thing" not in stable and "pin me" not in stable
+    assert "new thing" in recent and "pin me" in recent
+
+    seen = {}
+
+    class C:
+        class messages:
+            @staticmethod
+            def create(**kw):
+                seen.update(kw)
+                return _Obj(content=[_Obj(type="text", text="{}")], stop_reason="end_turn",
+                            usage=_Obj(input_tokens=5, output_tokens=1, cache_read_input_tokens=0,
+                                       cache_creation_input_tokens=100))
+    r = AnthropicBackend(client=C, model="claude-haiku-5-5").complete("s", "HEAD" + CACHE_BREAK + "TAIL", {})
+    blocks = seen["messages"][0]["content"]
+    assert blocks[0] == {"type": "text", "text": "HEAD", "cache_control": {"type": "ephemeral"}}
+    assert blocks[1] == {"type": "text", "text": "TAIL"} and (r.input_tokens, r.cache_write_tokens) == (105, 100)
+    assert plain("HEAD" + CACHE_BREAK + "TAIL") == "HEAD\nTAIL"
+    assert OpenAIBackend  # OpenAI 는 plain() 으로 보낸다(앞부분이 같아 자동 캐시가 맞는다)
 
 
 def test_offer_prompt_works_for_scarcity_negotiation_context_without_rounds_total():

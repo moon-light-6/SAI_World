@@ -22,7 +22,22 @@ class Result:
     stop: str          # "end", "length", "refusal"
     request_id: str | None = None
     reasoning_tokens: int = 0
-    cached_tokens: int = 0
+    cached_tokens: int = 0          # 캐시에서 읽은 입력(input_tokens 에 포함)
+    cache_write_tokens: int = 0     # 캐시에 새로 쓴 입력(input_tokens 에 포함, Anthropic 만)
+
+
+CACHE_BREAK = "\n\x1e\n"          # llm_prompt.CACHE_BREAK 와 같은 값: 이 앞이 캐시할 안정 접두부
+
+
+def split_cache(user: str) -> tuple[str, str]:
+    """(안정 접두부, 나머지). 경계가 없으면 접두부는 빈 문자열."""
+    head, sep, rest = user.partition(CACHE_BREAK)
+    return (head, rest) if sep else ("", user)
+
+
+def plain(user: str) -> str:
+    """경계 표시를 지운 본문(자동 접두부 캐시를 쓰는 공급자용). 앞부분은 그대로라 캐시가 맞는다."""
+    return user.replace(CACHE_BREAK, "\n")
 
 
 class AnthropicBackend:
@@ -42,9 +57,16 @@ class AnthropicBackend:
     def complete(self, system: str, user: str, schema: dict) -> Result:
         import anthropic
         try:
+            # 캐시 지점 2개: 시스템 프롬프트(모든 에이전트 공통) / 에이전트별 안정 기억까지.
+            # 모델별 최소 길이보다 짧은 구간은 캐시되지 않을 뿐 오류는 아니다.
+            eph = {"type": "ephemeral"}
+            head, rest = split_cache(user)
+            content = ([{"type": "text", "text": head, "cache_control": eph}, {"type": "text", "text": rest}]
+                       if head else user)
             r = self.client.messages.create(
-                model=self.model, max_tokens=self.max_tokens, system=system,
-                messages=[{"role": "user", "content": user}],
+                model=self.model, max_tokens=self.max_tokens,
+                system=[{"type": "text", "text": system, "cache_control": eph}],
+                messages=[{"role": "user", "content": content}],
                 output_config={"effort": self.effort, "format": {"type": "json_schema", "schema": schema}},
             )
         except (anthropic.APIConnectionError, anthropic.RateLimitError) as e:
@@ -56,8 +78,10 @@ class AnthropicBackend:
         stop = {"refusal": "refusal", "max_tokens": "length"}.get(r.stop_reason, "end")
         text = next((b.text for b in r.content if b.type == "text"), "")
         cached = getattr(r.usage, "cache_read_input_tokens", 0) or 0
-        return Result(text, r.usage.input_tokens, r.usage.output_tokens, stop, getattr(r, "_request_id", None),
-                      cached_tokens=cached)
+        written = getattr(r.usage, "cache_creation_input_tokens", 0) or 0
+        # Anthropic 의 input_tokens 는 캐시 읽기·쓰기를 뺀 값이라, 다른 공급자와 같게 전체 입력으로 맞춘다.
+        return Result(text, r.usage.input_tokens + cached + written, r.usage.output_tokens, stop,
+                      getattr(r, "_request_id", None), cached_tokens=cached, cache_write_tokens=written)
 
 
 class OpenAIBackend:
@@ -81,7 +105,7 @@ class OpenAIBackend:
         import openai
         kw = dict(
             model=self.model,
-            messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+            messages=[{"role": "system", "content": system}, {"role": "user", "content": plain(user)}],
             response_format={"type": "json_schema", "json_schema": {"name": "reply", "strict": True, "schema": schema}},
         )
         kw[self.token_param] = self.max_tokens

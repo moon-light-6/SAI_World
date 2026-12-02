@@ -89,6 +89,29 @@ class Memory:
             lines += [f"  [T{e['turn']}][{e['source']}] {e['text']}" for e in today]
         if len(lines) == 1:
             lines.append("- (nothing yet)")
+        lines += self._knowledge_lines()
+        if self.pinned:
+            lines.append("YOUR PINNED NOTES: " + " / ".join(self.pinned))
+        return "\n".join(lines)
+
+    def render_parts(self, current_day: int) -> tuple[str, str]:
+        """프롬프트 캐시용으로 나눈 기억: (하루 동안 바뀌지 않는 부분, 이번 턴에 바뀌는 부분).
+
+        안정 부분 = 이전 판 기억 + 발견 규칙 + 지난 날 요약(하루가 끝날 때만 바뀜).
+        변동 부분 = 오늘의 자세한 기록 + 고정 메모. 내용은 render() 와 같고 순서만 다르다."""
+        past = sorted({e["day"] for e in self.entries if e["day"] < current_day})[-self.keep_days:]
+        stable = self.render_past() + self._knowledge_lines()
+        stable.append("MEMORY OF EARLIER DAYS (summarised by day; your own notes included):")
+        stable += [f"- Day {d}: {self.day_summary(d)}" for d in past] or ["- (nothing yet)"]
+        today = [e for e in self.entries if e["day"] == current_day]
+        recent = [f"MEMORY OF TODAY (day {current_day}), in detail:"]
+        recent += [f"- [T{e['turn']}][{e['source']}] {e['text']}" for e in today] or ["- (nothing yet)"]
+        if self.pinned:
+            recent.append("YOUR PINNED NOTES: " + " / ".join(self.pinned))
+        return "\n".join(stable), "\n".join(recent)
+
+    def _knowledge_lines(self) -> list[str]:
+        lines: list[str] = []
         if self.knowledge:
             lines.append("WHAT YOU HAVE LEARNED BY SURVEYING (kept permanently, never summarised away):")
             labels = {"recipes": "Recipe costs", "facility_rules": "Facility rules (build cost per level, yield per level, fish success)",
@@ -97,6 +120,4 @@ class Memory:
                 if key in self.knowledge:
                     k = self.knowledge[key]
                     lines.append(f"- {labels[key]} [surveyed T{k['turn']}]: " + json.dumps(k["data"], ensure_ascii=False, separators=(",", ":")))
-        if self.pinned:
-            lines.append("YOUR PINNED NOTES: " + " / ".join(self.pinned))
-        return "\n".join(lines)
+        return lines

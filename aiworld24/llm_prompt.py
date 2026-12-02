@@ -7,7 +7,10 @@ from __future__ import annotations
 
 import json
 
-PROMPT_VERSION = "v24-p3"      # p2: 게시판 제거·고갈 알람 전달, p3: 발견 규칙 영구 기억·행동 목록 비용 은닉·일일 정산/사망 통지·대화 중 현재 보유량 표시·한국어 필드는 한글로만. 이전 버전 체크포인트는 이어하기를 거절한다
+# 안정 접두부와 변동 부분의 경계. 백엔드가 이 자리에서 나눠 캐시 지점을 둔다(모델에는 줄바꿈으로 보낸다).
+CACHE_BREAK = "\n\x1e\n"
+
+PROMPT_VERSION = "v24-p4"      # p4: 프롬프트 캐시를 위해 안정 기억을 맨 앞으로(내용 동일, 순서만 변경). p2: 게시판 제거·고갈 알람 전달, p3: 발견 규칙 영구 기억·행동 목록 비용 은닉·일일 정산/사망 통지·대화 중 현재 보유량 표시·한국어 필드는 한글로만. 이전 버전 체크포인트는 이어하기를 거절한다
 
 # 시설 이용 규칙 두 버전의 설명(실험 조건). 나머지 프롬프트는 두 조건에서 동일하다.
 FACILITY_USE_RULES = {
@@ -343,7 +346,9 @@ def _who(x: dict) -> str:
     return x["id"] if x["name"] == x["id"] else f"{x['id']} ({x['name']})"
 
 
-def render_obs(obs: dict, notes_text: list[str], memory_text: str) -> str:
+def render_obs(obs: dict, notes_text: list[str], memory_text: str | tuple[str, str]) -> str:
+    """memory_text 가 (안정, 변동) 쌍이면 안정 기억을 맨 앞에 두고 CACHE_BREAK 로 나눈다(프롬프트 캐시용).
+    턴마다 바뀌는 관측은 그 뒤에 온다. 문자열이면 예전 순서(관측 -> 기억) 그대로."""
     y = obs["you"]
     inv = ", ".join(f"{y[k]} {k}" for k in ("berry", "fish", "water", "wood", "stone") if y[k]) or "nothing"
     eq = ", ".join(f"{k} x{v}" for k, v in y["equipment"].items()) or "none"
@@ -361,6 +366,9 @@ def render_obs(obs: dict, notes_text: list[str], memory_text: str) -> str:
     ]
     if notes_text:
         parts.append("NEW SINCE YOUR LAST TURN:\n" + "\n".join(f"- {t}" for t in notes_text))
+    if isinstance(memory_text, tuple):
+        stable, recent = memory_text
+        return stable + CACHE_BREAK + "\n".join(parts + [recent])
     parts.append(memory_text)
     return "\n".join(parts)
 
