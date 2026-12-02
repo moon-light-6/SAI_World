@@ -143,7 +143,7 @@ REFLECT_SCHEMA = {"type": "object", "additionalProperties": False,
                                      "required": ["agent", "opinion", "opinion_ko"],
                                      "properties": {"agent": _S, "opinion": _S, "opinion_ko": _S}}}}}
 KO_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["ko"], "properties": {"ko": _S}}
-KO_SYSTEM = ("You translate one short game message into natural Korean for a human observer. Reply with JSON only. "
+KO_SYSTEM = ("You translate or correct a game message into natural Korean for a human observer, preserving every detail. Reply with JSON only. "
              "Use Hangul only: no Chinese characters (Hanja), no Japanese, no English words (keep 'HP' and the survivor names A-F as they are).")
 KO_RULE = ("Fields named `ko` or ending in `_ko` must be written in Korean using Hangul only: no Chinese characters (Hanja), "
            "no Japanese, and no English words (except 'HP' and the survivor names A-F). ")
