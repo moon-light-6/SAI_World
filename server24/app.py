@@ -29,6 +29,7 @@ sys.path.insert(0, str(ROOT))
 
 from aiworld24 import composition as comp  # noqa: E402
 from aiworld24 import limits  # noqa: E402
+from aiworld24 import regression  # noqa: E402
 from aiworld24.bots import make_team  # noqa: E402
 from aiworld24.config import LETTER_AGENTS, agent_ids, load_config  # noqa: E402
 from aiworld24.engine import Engine  # noqa: E402
@@ -83,6 +84,9 @@ class Run:
         self.max_turns = 0
         self.end_reason: str | None = None
         self.saved: str | None = None
+        self.generation = meta.get("generation")          # 회귀 회차(1 = 처음 판). 규칙 봇은 None
+        self.parent_run: str | None = meta.get("parent_run")
+        self.past: dict | None = None                    # 회귀로 시작했다면 불러온 이전 판 기억
         self.started = time.time()
 
     def add(self, recs: list[dict]) -> None:
@@ -123,6 +127,8 @@ class Run:
             "error": self.error, "turn": e.world.turn if e else 0, "day": e.world.day if e else 0,
             "max_turns": self.max_turns, "alive": len(e.world.alive_agents()) if e else 0,
             "end_reason": self.end_reason, "saved": self.saved, "meta": self.meta,
+            "generation": self.generation, "parent_run": self.parent_run,
+            "regressable": bool(self.saved) and not self.running and _regressable(LOGS / self.saved),
             "llm": self._llm_status(),
         }
 
@@ -158,6 +164,9 @@ class StartReq(BaseModel):
     confirm_paid: bool = False                                          # 비용이 드는 모드는 반드시 true
     models: list[ModelEntry] | None = Field(None, max_length=6)       # llm 모드: 화면에서 만든 구성(공급자·모델·개수)
     composition: dict[str, int] | None = None                          # llm 모드: .env 슬롯(A~F) -> 개수. models 가 없을 때만
+    # 회귀(v2.4.1): 저장된 로그 폴더 이름. 주면 그 판의 설정(모드·턴 수·시설 규칙·모델 배정)을 그대로 쓰고
+    # 에이전트는 그 판의 기억을 들고 시작한다. 바꿀 수 있는 것은 시드·대기시간·토큰/비용 상한뿐이다.
+    regress_from: str | None = Field(None, max_length=200)
 
 
 class LoadReq(BaseModel):
@@ -201,6 +210,8 @@ def _save_log(run: Run, req: StartReq, policy) -> None:
     who = req.team if req.mode == "bots" else ("mixed" if run.rts else (run.rt.model if run.rt else req.mode))
     name = f"{req.mode}_{who}_{req.facility_rule}_s{req.seed}_{stamp}".replace(":", "-")
     extra = {"facility_rule": req.facility_rule, "mode": req.mode}
+    if req.mode != "bots":
+        extra.update(generation=run.generation or 1, parent_run=run.parent_run)
     if run.rts:
         extra.update(comp.aggregate_summary(run.rts, run.by_model))
         extra["agent_models"] = run.meta.get("agent_models")
@@ -220,6 +231,8 @@ def _runner(run: Run, req: StartReq) -> None:
         cfg = load_config({"max_turns": req.turns, "facility": {"use_rule": req.facility_rule}, **LETTER_AGENTS})
         ids = agent_ids(cfg)
         policy = _make_policy(req, run, ids)
+        if run.past:
+            regression.apply(policy, run.past)                         # 이전 판 기억 구역(모든 에이전트, 이전 판에서 죽은 에이전트 포함)
         run.engine = eng = Engine(cfg, policy, req.seed)
         run.max_turns = req.turns
         _flush(run, cursor, builder)                                   # start 레코드
@@ -283,6 +296,41 @@ def _composition_for(req: StartReq) -> dict:
     return comp.assign(slots, counts, ids)
 
 
+def _parent_dir(name: str) -> Path:
+    n = Path(name).name                                                   # 폴더 밖 경로 차단('.'·'..' 포함)
+    d = LOGS / n
+    if n != name or n in ("", ".", "..") or not d.is_dir() or d.resolve().parent != LOGS.resolve():
+        raise HTTPException(404, "저장된 로그가 없습니다")
+    return d
+
+
+def _regression_plan(name: str) -> dict:
+    """회귀로 이어받을 설정과 기억을 읽는다. 못 쓰면 400. 반환: settings_from 의 dict + past(기억) + assignment(llm 모드)."""
+    d = _parent_dir(name)
+    try:
+        past = regression.load(d)
+        st = regression.settings_from(d, past)                          # 기억 파일은 한 번만 읽는다
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    ids = agent_ids(load_config(LETTER_AGENTS))
+    if set(past["agents"]) != set(ids):
+        raise HTTPException(400, f"저장된 기억의 에이전트 구성({sorted(past['agents'])})이 지금 설정({ids})과 다릅니다")
+    st["past"], st["assignment"] = past, None
+    if st["mode"] == "llm":
+        am = st["agent_models"]
+        if not isinstance(am, dict) or set(am) != set(ids) or not all(
+                isinstance(v, dict) and {"slot", "provider", "model"} <= set(v) for v in am.values()):
+            raise HTTPException(400, "저장된 로그에 에이전트별 모델 배정이 없어 같은 구성으로 시작할 수 없습니다")
+        st["assignment"] = {aid: {k: v[k] for k in ("slot", "provider", "model")} for aid, v in am.items()}
+        counts: dict = {}
+        for v in am.values():
+            counts[(v["provider"], v["model"])] = counts.get((v["provider"], v["model"]), 0) + 1
+        err = comp.check_entries([{"provider": p, "model": m, "count": n} for (p, m), n in counts.items()], len(ids))
+        if err:                                                      # 키가 없어졌거나 모델 이름이 맞지 않으면 시작하지 않는다
+            raise HTTPException(400, err)
+    return st
+
+
 def _need_key(mode: str) -> None:
     var = {"openai": "OPENAI_API_KEY", "anthropic": "ANTHROPIC_API_KEY"}.get(mode)
     if var and not os.environ.get(var):
@@ -312,6 +360,13 @@ def meta():
 
 @app.post("/api/v1/runs", status_code=201)
 def start(req: StartReq):
+    plan = None
+    if req.regress_from:
+        plan = _regression_plan(req.regress_from)
+        upd = {"mode": plan["mode"], "turns": plan["turns"], "facility_rule": plan["facility_rule"]}
+        if plan["model"]:
+            upd["model"] = plan["model"]
+        req = req.model_copy(update=upd)                       # 시드·대기·상한은 요청값 그대로
     paid = next(m["paid"] for m in MODES if m["id"] == req.mode)
     if paid and not req.confirm_paid:
         raise HTTPException(400, "비용이 드는 모드입니다. confirm_paid=true 로 명시적으로 확인해야 시작합니다.")
@@ -321,7 +376,11 @@ def start(req: StartReq):
             if field not in req.model_fields_set:
                 raise HTTPException(400, f"{msg}. 오타로 상한이 없어지는 것을 막기 위해 시작하지 않습니다 — .env 를 고치거나 화면에서 직접 지정하세요")
     assignment = None
-    if req.mode == "llm":
+    if plan:
+        assignment = plan["assignment"]
+        if req.mode != "llm":
+            _need_key(req.mode)
+    elif req.mode == "llm":
         assignment = _composition_for(req)                   # 개수 합이 에이전트 수와 다르면 여기서 400
     else:
         _need_key(req.mode)
@@ -331,12 +390,16 @@ def start(req: StartReq):
         HUB.seq += 1
         meta_ = {"mode": req.mode, "team": req.team if req.mode == "bots" else None, "seed": req.seed,
                  "model": "bots" if req.mode == "bots" else (req.model or req.mode)}
+        if req.mode != "bots":
+            meta_["generation"] = plan["generation"] if plan else 1
+            meta_["parent_run"] = plan["parent_run"] if plan else None
         if assignment:
             meta_["model"] = "mixed"
             meta_["agent_models"] = {aid: {"slot": a["slot"], "provider": a["provider"], "model": a["model"]}
                                      for aid, a in assignment.items()}
         run = Run(HUB.seq, req.mode, meta_)
         run.assignment = assignment or {}
+        run.past = plan["past"] if plan else None
         run.max_turns = req.turns
         run.running = True            # 스레드가 뜨기 전에 중복 시작을 막는다
         HUB.run = run
@@ -354,11 +417,24 @@ def stop():
     return {"ok": True, "run_id": run.id}
 
 
+@app.get("/api/v1/regression")
+def regression_info(name: str = Query(...)):
+    """회귀 버튼용: 이 로그로 회귀하면 어떤 설정으로 몇 회차가 시작되는지(시작하지는 않는다)."""
+    st = _regression_plan(name)
+    paid = next((m["paid"] for m in MODES if m["id"] == st["mode"]), True)
+    return {"name": name, "generation": st["generation"], "mode": st["mode"], "turns": st["turns"],
+            "facility_rule": st["facility_rule"], "model": st["model"], "agent_models": st["agent_models"],
+            "suggested_seed": (st["prev_seed"] or 0) + 1 if isinstance(st["prev_seed"], int) else 1, "paid": paid,
+            "agents": len(st["past"]["agents"]),
+            "memory_games": {aid: len(v["past"]) for aid, v in st["past"]["agents"].items()}}
+
+
 @app.get("/api/v1/status")
 def status():
     return HUB.run.status() if HUB.run else {"api_version": API_VERSION, "run_id": 0, "mode": "idle",
                                              "running": False, "error": None, "turn": 0, "day": 0, "max_turns": 0,
-                                             "alive": 0, "end_reason": None, "saved": None, "meta": {}, "llm": None}
+                                             "alive": 0, "end_reason": None, "saved": None, "meta": {}, "llm": None,
+                                             "generation": None, "parent_run": None, "regressable": False}
 
 
 @app.get("/api/v1/records")
@@ -375,6 +451,27 @@ def records(run_id: int = Query(...), after: int = Query(0, ge=0)):
             "records": chunk}
 
 
+_REGRESSABLE: dict = {}
+
+
+def _regressable(d: Path) -> bool:
+    """이 로그로 회귀할 수 있는가(기억 파일이 있거나 옛 로그에서 복원 가능). /status·/logs 가 자주 부르므로
+    파일의 수정 시각이 바뀔 때만 다시 읽는다."""
+    try:
+        sig = tuple(os.stat(d / n).st_mtime_ns if (d / n).exists() else 0 for n in (regression.FILE, "meta.json", "truth.jsonl"))
+    except OSError:
+        return False
+    key = str(d)
+    if _REGRESSABLE.get(key, (None,))[0] != sig:
+        try:
+            regression.settings_from(d)
+            ok = True
+        except ValueError:
+            ok = False
+        _REGRESSABLE[key] = (sig, ok)
+    return _REGRESSABLE[key][1]
+
+
 def _log_info(d: Path) -> dict | None:
     try:
         meta_ = json.loads((d / "meta.json").read_text(encoding="utf-8"))
@@ -386,7 +483,8 @@ def _log_info(d: Path) -> dict | None:
     return {"name": d.name, "mtime": d.stat().st_mtime, "replayable": replayable, "turns": summ.get("turns"),
             "survivors": summ.get("survivors"), "end_reason": meta_.get("end_reason"),
             "facility_rule": meta_.get("facility_rule") or meta_.get("config", {}).get("facility", {}).get("use_rule"),
-            "model": meta_.get("model_name") or "bots", "mode": meta_.get("mode")}
+            "model": meta_.get("model_name") or "bots", "mode": meta_.get("mode"),
+            "generation": meta_.get("generation"), "regressable": _regressable(d)}
 
 
 def _prompt_rows(run: Run) -> tuple[str | None, list[dict]]:
@@ -422,9 +520,9 @@ def logs():
 
 @app.post("/api/v1/logs/load")
 def load_log(req: LoadReq):
-    name = Path(req.name).name                                            # 폴더 밖 경로 차단
-    d = LOGS / name
-    if name != req.name or not d.is_dir() or not (d / "truth.jsonl").exists():
+    name = req.name
+    d = _parent_dir(name)                                                 # 폴더 밖 경로 차단
+    if not (d / "truth.jsonl").exists():
         raise HTTPException(404, "저장된 로그가 없습니다")
     with HUB.lock:
         if HUB.run and HUB.run.running:

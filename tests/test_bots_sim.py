@@ -149,7 +149,7 @@ def test_export_run_writes_separated_logs_and_is_deterministic(tmp_path):
     for k in ("run_id", "rule_version", "engine_seed", "max_turns", "end_reason", "model_name", "prompt_version",
               "input_tokens", "output_tokens", "call_count"):
         assert k in meta
-    assert meta["rule_version"] == "2.4" and meta["engine_seed"] == 7 and meta["run_id"] == "run-7"
+    assert meta["rule_version"] == "2.4.1" and meta["engine_seed"] == 7 and meta["run_id"] == "run-7"
     truth = [json.loads(l) for l in (d / "truth.jsonl").read_text(encoding="utf-8").splitlines()]
     views = [json.loads(l) for l in (d / "views.jsonl").read_text(encoding="utf-8").splitlines()]
     assert len(truth) == len(e.events) and len(views) == len(e.views)

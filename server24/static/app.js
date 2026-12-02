@@ -18,6 +18,7 @@ const API = {
   stop() { return this.post("/runs/current/stop"); },
   logs() { return this.get("/logs"); },
   loadLog(name) { return this.post("/logs/load", { name }); },
+  regression(name) { return this.get(`/regression?name=${encodeURIComponent(name)}`); },
   prompts(runId, agent, turn) { return this.get(`/prompts?run_id=${runId}&agent=${encodeURIComponent(agent)}&turn=${turn}`); },
 };
 
@@ -372,7 +373,7 @@ function renderTop() {
   $("#stTurn").innerHTML = S.start ? `<b>${r?.day ?? "-"}</b>일차 · <b>${Math.max(s.turn || 0, S.maxTurn)}</b> / ${s.max_turns || S.start.run.max_turns}턴` : "대기 중";
   const alive = r ? Object.values(r.state.agents).filter(a => a.alive).length : (S.start ? 6 : null);
   $("#stAlive").innerHTML = S.start ? `생존 <b>${alive}</b> / 6` : "";
-  $("#stMode").textContent = s.mode && s.mode !== "idle" ? `[${MODE_KO[s.mode] || s.mode}${s.running ? " · 실행 중" : ""}${S.start ? " · 규칙 " + S.start.run.facility_rule : ""}]` : "";
+  $("#stMode").textContent = s.mode && s.mode !== "idle" ? `[${MODE_KO[s.mode] || s.mode}${s.running ? " · 실행 중" : ""}${S.start ? " · 규칙 " + S.start.run.facility_rule : ""}${s.generation > 1 ? " · " + s.generation + "회차" : ""}]` : "";
   $("#stErr").textContent = s.error || "";
   const l = s.llm, tk = $("#stTok");
   if (l) {
@@ -390,6 +391,7 @@ function renderTop() {
   const needComp = mi && mi.id === "llm" && S.comp && !compInfo().ok;
   $("#btnStart").disabled = !!s.running || !!needComp; $("#btnStop").disabled = !s.running;
   $("#btnStart").title = needComp ? compInfo().msg : "";
+  $("#btnRegress").disabled = !s.regressable || !!s.running;
   $("#btnLoad").disabled = !!s.running;
 }
 function render() { if (S.live) S.sel = S.maxTurn; renderTop(); renderAgents(); renderCenter(); renderSide(); }
@@ -417,7 +419,7 @@ async function tick() {
 async function loadLogs() {
   try {
     S.logs = await API.logs();
-    $("#logSel").innerHTML = S.logs.map(l => `<option value="${esc(l.name)}" ${l.replayable ? "" : "disabled"}>${esc(l.name)}${l.replayable ? "" : " (재생 불가)"}</option>`).join("") || "<option value=''>(저장된 로그 없음)</option>";
+    $("#logSel").innerHTML = S.logs.map(l => `<option value="${esc(l.name)}" ${l.replayable ? "" : "disabled"}>${esc(l.name)}${l.generation > 1 ? ` (${l.generation}회차)` : ""}${l.regressable ? " ↺" : ""}${l.replayable ? "" : " (재생 불가)"}</option>`).join("") || "<option value=''>(저장된 로그 없음)</option>";
   } catch (e) { /* 목록 실패는 치명적이지 않다 */ }
 }
 function fill(sel, items, def) { $(sel).innerHTML = items.map(i => `<option value="${i.id}" ${i.id === def ? "selected" : ""}>${esc(i.label)}</option>`).join(""); }
@@ -448,6 +450,31 @@ async function init() {
     }
     try { await API.start(body); setTimeout(loadLogs, 2000); } catch (e) { alert(e.message); }
   };
+  const syncRegressLog = () => { const l = (S.logs || []).find(x => x.name === $("#logSel").value);
+    $("#btnRegressLog").disabled = !l || !l.regressable || !!S.status?.running; };
+  $("#logSel").addEventListener("change", syncRegressLog);
+  setInterval(syncRegressLog, 700);                                     // 실행 시작·종료와 목록 갱신을 따라간다
+  $("#btnRegress").onclick = () => regressFrom(S.status?.saved);
+  $("#btnRegressLog").onclick = () => regressFrom($("#logSel").value);
+  async function regressFrom(name) {            // 회귀: 이미 돌렸던 판(방금 끝난 판이든 목록의 옛 판이든)의 기억을 들고 같은 설정·새 시드로 새 판
+    if (!name) return;
+    try {
+      const info = await API.regression(name);
+      const seedText = prompt(`${info.generation}회차를 시작합니다.
+같은 설정(${MODE_KO[info.mode] || info.mode}, ${info.turns}턴, 시설 규칙 ${info.facility_rule})과 같은 에이전트·모델로, 에이전트는 이전 판의 기억을 들고 시작합니다.
+새 판의 시드를 정하세요(바꿀 수 있음):`, String(info.suggested_seed));
+      if (seedText === null) return;
+      const seed = Number(seedText);
+      if (!Number.isInteger(seed) || seed < 0) { alert("시드는 0 이상의 정수여야 합니다."); return; }
+      const body = { regress_from: name, seed, delay: +$("#delay").value, max_tokens_total: $("#tokunl").checked ? null : +$("#tokcap").value, confirm_paid: false };
+      if (info.paid) {
+        if (!confirm(`이 실행은 API 비용이 발생합니다. ${info.generation}회차를 시작할까요?
+(${body.max_tokens_total == null ? "토큰 상한 없음(무제한)" : "토큰 상한 " + body.max_tokens_total.toLocaleString()})`)) return;
+        body.confirm_paid = true;
+      }
+      await API.start(body); setTimeout(loadLogs, 2000);
+    } catch (e) { alert(e.message); }
+  }
   $("#showOrig").addEventListener("change", e => { S.showOrig = e.target.checked; render(); });
   $("#btnStop").onclick = () => API.stop().catch(e => alert(e.message));
   $("#btnLoad").onclick = async () => { const n = $("#logSel").value; if (n) try { await API.loadLog(n); } catch (e) { alert(e.message); } };

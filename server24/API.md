@@ -19,7 +19,8 @@
 | GET | `/api/v1/meta` | 선택지·기본값·한도·키 보유 여부(`keys.openai/anthropic` 은 boolean 뿐, 값은 절대 안 줌) |
 | POST | `/api/v1/runs` | 실행 시작. 본문 `StartReq`. `201 {ok, run_id}` |
 | POST | `/api/v1/runs/current/stop` | 현재 실행 중지(`researcher_abort` 로 기록) |
-| GET | `/api/v1/status` | 현재 실행 상태(진행·종료 사유·LLM 사용량) |
+| GET | `/api/v1/status` | 현재 실행 상태(진행·종료 사유·LLM 사용량·`generation` 회차·`parent_run`·`regressable` 회귀 가능 여부) |
+| GET | `/api/v1/regression?name=` | 회귀 버튼용 미리보기(시작하지 않음): 그 로그로 회귀하면 이어받는 설정과 다음 회차. `{name, generation, mode, turns, facility_rule, model, agent_models, suggested_seed, paid, agents, memory_games}`. 기억이 없는 로그(규칙 봇·옛 버전)는 400 |
 | GET | `/api/v1/records?run_id=&after=` | 레코드를 `after` 번째부터 최대 200개. `{run_id, next, total, done, records}` |
 | GET | `/api/v1/logs` | 저장된 실행 목록(재생 가능 여부 포함) |
 | GET | `/api/v1/prompts` | 연구자 전용. `run_id`, `agent`, `turn`(생략 가능) → 그 개체가 실제로 받은 프롬프트 원문 `{system, prompts:[{turn, agent, tag, user}]}`. LLM 실행(진행 중·방금 끝난 판은 서버 메모리, 저장 로그 재생은 `prompts.jsonl`)만. 없으면 404 |
@@ -38,6 +39,14 @@
 | `max_cost` | 0~100 (USD) 또는 null | |
 | `model` | 문자열 또는 null | 영문·숫자·`._:-` |
 | `confirm_paid` | boolean | **유료 모드는 `true` 가 아니면 400** |
+| `regress_from` | 로그 폴더 이름 또는 null | **회귀(v2.4.1)**. 주면 그 판의 모드·턴 수·시설 규칙·모델 배정을 그대로 쓰고(요청의 값은 무시) 에이전트가 그 판의 기억을 들고 새 시드로 시작한다. 요청값이 쓰이는 것은 `seed`·`delay`·상한·`confirm_paid` 뿐. 회차는 이전 회차 + 1 |
+
+### 회귀(v2.4.1)
+- LLM 판은 끝날 때 에이전트별로 자기 소감(종료 후 감상)과 그 판의 사망 원인만 로그 폴더의 `memories.json` 에 저장한다(이전 판들 + 이 판). meta.json 에 `generation`(회차, 처음 판 1)·`parent_run`.
+- 회귀한 판의 에이전트는 프롬프트의 `MEMORY OF PREVIOUS GAME(S)` 구역으로만 그 기억을 받는다(시스템 규칙·행동 안내 없음). 하루 요약·메모·조사 지식은 넘기지 않는다.
+- 세계는 새로 만들고 6명 모두 다시 시작한다. 이름(A~F)·모델 배정은 그대로다. 회귀를 거듭하면 모든 이전 판의 소감·사망 원인이 누적된다.
+- 저장된 어느 로그에서든 회귀할 수 있다(`regress_from`에 로그 이름). `memories.json` 이 없는 옛 LLM 로그는 `truth.jsonl`·`meta.json` 으로 복원해 1회차로 본다. 규칙 봇 로그는 400.
+- `GET /api/v1/logs` 항목에 `generation`, `regressable` 이 있다. start 레코드의 `run.generation`/`run.parent_run` 도 같다.
 
 오류: `400`(검증·키 없음·유료 확인 누락), `404`(없는 로그/다른 실행), `409`(이미 실행 중/실행 중이 아님), `422`(형식).
 본문은 `{"detail": "..."}`.

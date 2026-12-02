@@ -7,7 +7,7 @@ from __future__ import annotations
 import copy
 import json
 
-RULE_VERSION = "2.4"
+RULE_VERSION = "2.4.1"
 
 DEFAULT_CONFIG: dict = {
     "rule_version": RULE_VERSION,

@@ -56,7 +56,8 @@ def capture(eng, rt, provider: str) -> dict:
         mem = policy.mem
         policies[aid] = {"memory": {"entries": copy.deepcopy(mem.entries), "pinned": list(mem.pinned),
                                     "knowledge": copy.deepcopy(mem.knowledge), "keep_days": mem.keep_days, "per_day": mem.per_day,
-                                    "line_chars": mem.line_chars, "pin_max": mem.pin_max},
+                                    "line_chars": mem.line_chars, "pin_max": mem.pin_max,
+                                    "past": copy.deepcopy(mem.past)},
                          "obs": copy.deepcopy(policy._obs)}
     return {"checkpoint_version": VERSION, "prompt_version": P.PROMPT_VERSION,
             "config": copy.deepcopy(eng.cfg), "turn": w.turn, "seed": eng.rng.seed,
