@@ -72,7 +72,7 @@ Step = { n, unit:"solo"|"group", ids, group, type, action, label, lines:[Line], 
 Conv = { ids:[보낸이, 받은이], messages:[{agent, text, ko, thought, trade, accept, end}], trade, trade_ok }
 Line = { kind, text, tone:""|"good"|"bad"|"warn", agents:[...], data:{...} }
 State = { agents:{ id:{name, hp, alive, inv:{berry,fish,water,wood,stone,food}, equipment, death} },
-          pools:{...}, warehouse:{...}, facilities:[{kind, level, owner, ready_turn}], posts:[{turn, author, text}] }
+          pools:{...}, warehouse:{...}, facilities:[{kind, level, owner, ready_turn}] }
 Usage = { calls, input, output, reasoning, cost, seconds, by_agent:{id:{calls,input,output,reasoning}},
           by_tag:{tag:{calls,input,output}} }
 ```

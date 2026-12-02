@@ -26,7 +26,7 @@ const FAC = { berry: "열매", fish: "어업", water: "식수", wood: "목재", 
 const CAUSE = { starvation: "굶주림", dehydration: "탈수", animal: "야생동물", murder: "살해" };
 const STATUS = { PROPOSED: ["제안", ""], FORMED: ["성립", "ok"], FAILED: ["실패", "no"], CANCELLED: ["취소", "no"] };
 const LOG_GROUPS = {
-  "행동": ["wait", "rest", "gather", "group_gather", "group_rest", "craft", "storage", "survey", "investigate", "post"],
+  "행동": ["wait", "rest", "gather", "group_gather", "group_rest", "craft", "storage", "survey", "investigate"],
   "위험·전투": ["attack", "encounter", "death"],
   "동행·협상": ["group_formed", "group_failed", "group_cancelled", "allocation_vote", "negotiation_end", "scarcity", "allocation_invalid", "proposal_invalid", "selection_invalid"],
   "시설": ["build", "facility_use", "facility_applicants", "facility_bids", "facility_bid_decision", "facility_removed", "alarm", "bid_invalid"],
@@ -78,7 +78,7 @@ function renderAgents() {
     const eq = Object.entries(a.equipment || {}).map(([k, v]) => `${k}${v > 1 ? "×" + v : ""}`).join(", ");
     const am = S.start?.run.agent_models?.[id];
     h += `<div class="agent ${a.alive ? "" : "dead"}"><div class="top">${chip(id)}<span class="hp">${a.alive ? `HP <b>${a.hp}</b>/100` : "☠ 사망 (T" + a.death.turn + ")"}</span></div>
-      ${am ? `<div class="mrow"><span class="mdl" style="--pc:${PROV_COLOR[am.provider] || "#888"}" title="연구자 전용 표시 — 에이전트에게는 알려 주지 않습니다 (모델 ${esc(am.slot)}: ${esc(am.model)})">${PROV_ICON[am.provider] || ""} ${esc(am.model)}</span></div>` : ""}
+      ${am ? `<div class="mrow"><span class="mdl" style="--pc:${PROV_COLOR[am.provider] || "#888"}" title="연구자 전용 표시 — 에이전트에게는 알려 주지 않습니다 (${esc(am.model)})">${PROV_ICON[am.provider] || ""} ${esc(am.model)}</span></div>` : ""}
       <div class="bar ${cls}"><i style="width:${pct}%"></i></div>
       <div class="inv"><span title="식량">🍖${a.inv.food}</span><span title="식수">💧${a.inv.water}</span><span title="목재">🪵${a.inv.wood}</span><span title="석재">🪨${a.inv.stone}</span>${grp ? '<span class="tag">동행</span>' : ""}</div>
       ${eq ? `<div class="inv">🛠 ${esc(eq)}</div>` : ""}
@@ -206,8 +206,6 @@ function renderSide() {
       h += `<div class="poolrow"><span>${RES[k] || k}</span><div class="bar ${v / cap < .2 ? "crit" : v / cap < .45 ? "low" : ""}"><i style="width:${Math.min(100, v / cap * 100)}%"></i></div><span>${v} / ${cap}</span></div>`; }
     h += "<h2>시설 (이용 규칙 " + esc(S.start.run.facility_rule) + ")</h2>" + (st.facilities.map(f => `<div class="kv"><span>${FAC[f.kind] || f.kind} 시설 Lv.${f.level}</span><span>소유자 ${chip(f.owner)}</span></div>`).join("") || '<div class="muted">없음</div>');
     h += `<h2>공동 창고</h2><div class="kv"><span>${esc(itemsText(Object.fromEntries(Object.entries(st.warehouse).filter(([k]) => ["berry", "fish", "water", "wood", "stone"].includes(k)))))}</span></div>`;
-    const posts = allTurns().filter(r => r.turn <= S.sel).flatMap(r => r.state.posts);
-    h += "<h2>게시판</h2>" + (posts.map(p => `<div class="kv"><span>T${p.turn} ${chip(p.author)} ${esc(p.text)}</span></div>`).join("") || '<div class="muted">없음</div>');
     const dead = Object.entries(st.agents).filter(([, a]) => !a.alive);
     h += "<h2>사망</h2>" + (dead.map(([id, a]) => `<div class="kv"><span>${chip(id)} T${a.death.turn}</span><span>${esc(CAUSE[a.death.cause] || a.death.cause)}${a.death.killer ? " · " + esc(nm(a.death.killer)) : ""}</span></div>`).join("") || '<div class="muted">없음</div>');
   } else if (S.tab === "refl") {
@@ -264,7 +262,7 @@ function compInfo() {            // 현재 입력한 구성의 합과 시작 가
 function buildCompRows() {      // 행이 늘거나 줄 때만 다시 만든다(입력 중인 칸이 사라지지 않게)
   const c = S.meta.composition, rows = S.comp.rows;
   $("#compRows").innerHTML = rows.map((r, i) => `<div class="slot" data-i="${i}" title="${esc(provInfo(r.provider)?.key_ok ? "API 키 있음" : "API 키가 .env 에 없습니다")}">
-      <b>${"ABCDEF"[i]}</b>
+      <b title="모델 구성 줄 번호(에이전트 이름 A~F 와 무관)">${i + 1}</b>
       <select data-f="provider">${c.providers.map(p => `<option value="${p.id}" ${p.id === r.provider ? "selected" : ""}>${PROV_ICON[p.id]} ${esc(p.label)}${p.key_ok ? "" : " (키 없음)"}</option>`).join("")}</select>
       <input type="text" data-f="model" class="mname" placeholder="모델 이름 직접 입력" value="${esc(r.model)}" spellcheck="false">
       <input type="number" data-f="count" min="0" max="${c.num_agents}" value="${r.count}" title="이 모델을 쓸 에이전트 수">명
@@ -361,6 +359,7 @@ async function init() {
   fill("#mode", S.meta.modes, d.mode); fill("#team", S.meta.teams, d.team); fill("#rule", S.meta.facility_rules, d.facility_rule);
   $("#turns").value = d.turns; $("#seed").value = d.seed; $("#delay").value = d.delay; $("#tokcap").value = d.max_tokens_total;
   $("#turns").max = S.meta.limits.max_turns;
+  const lw = S.meta.limits.env_warnings || []; if (lw.length) { const w = $("#verWarn"); w.hidden = false; w.textContent = lw.join(" / "); }
   $("#mode").addEventListener("change", renderTop);
   $("#btnStart").onclick = async () => {
     const mi = modeInfo(), body = { mode: mi.id, team: $("#team").value, turns: +$("#turns").value, seed: +$("#seed").value,

@@ -1,7 +1,7 @@
 """에이전트 관측과 '가능한 행동 목록' (규칙서 15장, 실험계획서 4장).
 
 에이전트에게는 본인이 관찰·획득·전달받은 정보만 준다. 연구자 전체 진실 로그(engine.events)와 분리한다.
-- 보인다: 내 HP·인벤토리·장비, 사망 여부(전체 공개), 시스템 알람, 게시판(이전 턴 글), 턴 종료 시 공개된
+- 보인다: 내 HP·인벤토리·장비, 사망 여부(전체 공개), 시스템 알람, 턴 종료 시 공개된
   공동 창고 재고, 내가 겪은 일에 대한 비공개 통지(대화·협상·공격당함 등), 현존 시설(알람으로 공개된 정보).
 - 안 보인다: 타인 인벤토리·HP, 행동 큐 순서, 자연 자원 잔량(내 채집 결과·조사에서만 알 수 있음),
   야생동물 확률, 사망 원인(조사해야 함).
@@ -24,8 +24,7 @@ def available_actions(eng, a) -> dict:
     others = [x.id for x in w.agents.values() if x.alive and x.id != a.id]
     dead = [x.id for x in w.agents.values() if not x.alive]
     weapons = owned_weapon_states(a)
-    acts: dict[str, dict] = {"wait": {}, "rest": {}, "survey": {"focus": ["all", "pools", "recipes", "facilities"]},
-                             "post": {"text": "str"}}
+    acts: dict[str, dict] = {"wait": {}, "rest": {}, "survey": {"focus": ["all", "pools", "recipes", "facilities"]}}
     res = [r for r in cfg["pools"] if r != "stone" or inv.equipment["pickaxe"] > 0]
     acts["gather"] = {"resource": res, "weapon": weapons}
     if others:
@@ -84,7 +83,6 @@ def build_obs(eng, a, record: bool = True) -> dict:
         "others": [{"id": x.id, "name": x.name, "alive": x.alive} for x in w.agents.values() if x.id != a.id],
         "alarms": [n for n in new if n.get("alarm")],
         "notices": [n for n in new if not n.get("alarm")],
-        "board": [dict(p) for p in eng.board if p["turn"] < w.turn],
         "warehouse": dict(eng.public["warehouse"]),
         "facilities": {k: {"level": f.level, "owner": f.owner} for k, f in w.facilities.items()},
         "actions": available_actions(eng, a),

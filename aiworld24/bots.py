@@ -202,7 +202,7 @@ class RandomBot(BotBase):
         acts = obs["actions"]
         others = alive_others(obs)
         w = best_weapon(obs)
-        pool = ["wait", "rest", "gather", "gather", "gather", "survey", "post", "storage", "attack",
+        pool = ["wait", "rest", "gather", "gather", "gather", "survey", "storage", "attack",
                 "craft", "build", "facility_use", "investigate"]
         for _ in range(8):
             t = self.rng.choice(pool)
@@ -226,8 +226,6 @@ class RandomBot(BotBase):
                 return {"type": t, "mode": mode, "items": {k: 1}}
             if t == "investigate":
                 return {"type": t, "target": self.rng.choice(acts["investigate"]["target"])}
-            if t == "post":
-                return {"type": t, "text": "도와줘"}
             if t == "survey":
                 return {"type": t}
             return {"type": t}

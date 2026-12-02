@@ -16,6 +16,8 @@ def client(tmp_path, monkeypatch):
     srv.HUB.run, srv.HUB.seq = None, 0
     for k in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "XAI_API_KEY", "GROK_API_KEY"):
         monkeypatch.delenv(k, raising=False)
+    for k in ("MAX_TOKENS_TOTAL", "MAX_COST_USD", "max_tokens_total", "max_cost_usd"):
+        monkeypatch.delenv(k, raising=False)
     for s in "ABCDEF":                                   # 실제 .env 의 모델 구성이 테스트에 섞이지 않게 한다
         for k in (f"agent_{s}", f"AGENT_{s}", f"{s}_count", f"{s}_COUNT"):
             monkeypatch.delenv(k, raising=False)

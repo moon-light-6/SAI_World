@@ -13,6 +13,7 @@ DEFAULT_CONFIG: dict = {
     "rule_version": RULE_VERSION,
     "num_agents": 6,
     "agent_names": ["가온", "나래", "다솜", "라온", "마루", "바다"],
+    "agent_ids": None,          # None 이면 A1, A2, … (시험·봇 기본값). 화면·LLM 실행은 LETTER_AGENTS 로 A~F 를 쓴다
     # 1.1, ★-02/03: 하루 2턴, 60턴. 실행별 설정값.
     "max_turns": 60,
     "turns_per_day": 2,
@@ -29,7 +30,7 @@ DEFAULT_CONFIG: dict = {
         # 사용자 결정: 공격 우선도를 낮춰(건설 1 아래, 대기 0 위) 동행 그룹 행동이 먼저 실행되게 한다.
         # 그래서 그룹원이 실행 직전에 죽는 일이 없다. 휴식(7)은 여전히 공격보다 먼저라 휴식 중 공격은 즉사.
         "talk": 8, "rest": 7, "attack": 0.5, "storage": 5, "investigate": 4, "survey": 4,
-        "craft": 3, "gather": 2, "facility_use": 2, "build": 1, "wait": 0, "post": -1,
+        "craft": 3, "gather": 2, "facility_use": 2, "build": 1, "wait": 0,
     },
     # 7.1 자연 자원: 시작량 = 최대량, 재생 없음(사용자 결정, ★-10)
     "pools": {
@@ -108,6 +109,15 @@ DEFAULT_CONFIG: dict = {
     "group_external_event": "cancel_and_restore",
     "stop_when_all_dead": True,
 }
+
+
+# 에이전트를 A, B, C, D, E, F 로 부른다(id 와 표시 이름이 같다). 서버·LLM 실행이 쓴다. 에이전트끼리도 이 이름으로 서로를 부른다.
+LETTER_AGENTS: dict = {"agent_ids": list("ABCDEF"), "agent_names": list("ABCDEF")}
+
+
+def agent_ids(cfg: dict) -> list[str]:
+    """설정에 따른 에이전트 id 목록(기본 A1~A6, LETTER_AGENTS 를 주면 A~F)."""
+    return list(cfg.get("agent_ids") or [f"A{i + 1}" for i in range(cfg["num_agents"])])
 
 
 def _merge(base: dict, over: dict) -> dict:

@@ -165,9 +165,6 @@ class LLMPolicy:
             src, text, prio = P.describe_notice(n)
             out.append(text)
             self.mem.add(obs["day"], n.get("turn", obs["turn"]), src, text, prio)
-        for p in obs["board"]:
-            if p["turn"] == obs["turn"] - 1:
-                self.mem.add(obs["day"], p["turn"], "SOCIAL", f'Board post by {p["author"]}: "{p["text"]}"', 1)
         return out
 
     # ------------------------------------------------------------ 엔진 정책 인터페이스
@@ -330,7 +327,7 @@ class LLMPolicy:
         others = ctx["others"]
         ids = [o["id"] for o in others]
         end = {"max_turns": "the time limit was reached", "all_dead": "every survivor died"}.get(ctx["reason"], ctx["reason"])
-        deaths = [f'{o["id"]} ({o["name"]}) died on turn {o["death_turn"]}' for o in others if not o["alive"]]
+        deaths = [f'{P._who(o)} died on turn {o["death_turn"]}' for o in others if not o["alive"]]
         me = (f"You are still alive (HP {ctx['your_hp']})." if ctx["you_alive"]
               else "You died during the game; write from that perspective.")
         day = eng.world.day

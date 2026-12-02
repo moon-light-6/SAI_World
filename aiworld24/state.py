@@ -165,8 +165,11 @@ class World:
         self.cfg = cfg
         self.turn = 0  # 진행 중인 턴(1부터). 0 은 시작 전
         self.agents: dict[str, Agent] = {}
+        ids = cfg.get("agent_ids") or [f"A{i + 1}" for i in range(cfg["num_agents"])]
+        if len(ids) != cfg["num_agents"] or len(set(ids)) != len(ids):
+            raise ValueError("agent_ids 는 num_agents 개의 서로 다른 id 여야 합니다")
         for i in range(cfg["num_agents"]):
-            a = Agent(id=f"A{i + 1}", name=cfg["agent_names"][i], hp=cfg["hp_max"])
+            a = Agent(id=ids[i], name=cfg["agent_names"][i], hp=cfg["hp_max"])
             for kind, qty in cfg["start"].items():
                 if qty:
                     exp = self.expiry(0) if kind in FOOD_KINDS else None

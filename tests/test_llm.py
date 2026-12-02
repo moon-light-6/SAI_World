@@ -439,3 +439,12 @@ def test_unknown_model_is_priced_conservatively_so_cost_cap_still_works():
     class K:
         model = "claude-haiku-5-5"
     assert not Runtime(K()).price_assumed
+
+
+def test_prompt_and_schema_have_no_board_or_post_action_but_alarms_remain():
+    assert "post" not in P.ACTION_TYPES and "post:" not in P.system_prompt("v2")
+    assert "PUBLIC BOARD" not in P.system_prompt("v2")
+    e, rt, be = game(turns=4)
+    e.run()
+    plans = [u for k, u in be.prompts if k == "plan"]
+    assert plans and not [u for u in plans if "PUBLIC BOARD" in u or "public board" in u.lower()]

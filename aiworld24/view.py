@@ -14,7 +14,7 @@ from typing import Iterable
 API_VERSION = 1
 
 ACT = {"gather": "채집", "rest": "휴식", "attack": "공격", "storage": "공동 창고", "investigate": "사망자 조사",
-       "survey": "현황 조사", "craft": "제작", "facility_use": "시설 이용", "build": "시설 건설", "post": "게시판",
+       "survey": "현황 조사", "craft": "제작", "facility_use": "시설 이용", "build": "시설 건설",
        "wait": "대기", "talk": "대화"}
 RES = {"berry": "열매", "fish": "어류", "water": "식수", "wood": "목재", "stone": "석재", "food": "식량"}
 FAC = {"berry": "열매", "fish": "어업", "water": "식수", "wood": "목재", "mine": "광산"}
@@ -34,7 +34,7 @@ END_REASON = {"max_turns": "최대 턴 도달", "all_dead": "전원 사망", "re
               "budget_exceeded": "토큰·비용 상한 도달", "system_error": "시스템 오류"}
 
 
-SILENT_OK = {"alarm"}      # 의도적으로 문장이 없을 수 있는 사건(같은 내용을 다른 사건이 전함)
+SILENT_OK = {"alarm", "post"}      # 문장이 없어도 되는 사건. alarm: 같은 내용을 다른 사건이 전함, post: 게시판 글쓰기 행동을 뺐다(옛 로그 재생 때만)
 
 
 def items_text(d: dict | None) -> str:
@@ -138,7 +138,7 @@ class RecordBuilder:
             return []
         if t == "turn_state":
             rec = self.cur
-            rec["state"] = {k: e[k] for k in ("agents", "pools", "warehouse", "facilities", "posts")}
+            rec["state"] = {k: e[k] for k in ("agents", "pools", "warehouse", "facilities")}
             rec["usage"] = {k: (dict(v) if isinstance(v, dict) else v) for k, v in self.usage.items()}
             self.cur = None
             return [rec]
@@ -365,8 +365,6 @@ class RecordBuilder:
             return f"🔎 {nm(a)} 현황 조사({e['focus']})", "", [a]
         if t == "investigate":
             return f"🔎 {nm(a)} {nm(e['target'])} 사망 조사", "", [a]
-        if t == "post":
-            return f"📌 {nm(a)} 게시판: {e['text']}", "", [a]
         if t == "encounter":
             who = e.get("agent") or e.get("group")
             ids = [e["agent"]] if e.get("agent") else self.groups.get(e.get("group"), [])

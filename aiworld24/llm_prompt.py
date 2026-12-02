@@ -46,7 +46,6 @@ MAIN ACTIONS (the list of what you can do right now is given every turn; use ONL
 - facility_use: produce at a facility. {FACILITY_USE_RULE} Facilities work even if the natural resource is used
   up. If you are not the owner, one third of what you produce (rounded down) goes to the owner. If the owner dies, the facility
   disappears (an ALARM tells everyone); from the next turn any survivor can build that kind again from level 1.
-- post: write on the public board (readable by everyone from the next turn).
 
 CONVERSATIONS are NOT a main action. Besides your one main action you may start up to 2 conversations per turn with two
 different survivors (they cost nothing; anyone can also talk to you any number of times). A conversation has up to 3 messages
@@ -88,7 +87,7 @@ def _enum(*vals) -> dict:
     """유한한 값은 enum 으로 좁혀 형식 오류를 줄인다. 안 쓰는 필드는 ""."""
     return {"type": "string", "enum": ["", *vals]}
 
-ACTION_TYPES = ["wait", "rest", "gather", "attack", "craft", "storage", "investigate", "survey", "post",
+ACTION_TYPES = ["wait", "rest", "gather", "attack", "craft", "storage", "investigate", "survey",
                 "build", "facility_use"]      # 대화(talk)는 메인 행동이 아니라 별도 `talks`
 
 PLAN_SCHEMA = {
@@ -162,7 +161,6 @@ REASONS = [
     ("대화 내용이 문자열", "message text must be a string"), ("조사 범위는", "invalid survey focus"),
     ("제작 품목이 올바르지 않음", "invalid craft item"), ("창고 모드는", "storage mode must be deposit or withdraw"),
     ("창고 품목이 비어", "no storage items given"), ("창고 품목이 올바르지 않음", "invalid storage item"),
-    ("게시글이 문자열", "post text must be a string"),
     ("거래 조건은 대화 당사자", "trade terms must be keyed by the two partners' ids"),
     ("품목 목록이 올바르지 않음", "invalid item list"), ("거래 품목이 올바르지 않음", "invalid trade item"),
     ("거래할 품목이 없음", "the trade contains no items"), ("제안 형식이 올바르지 않음", "invalid proposal"),
@@ -318,23 +316,26 @@ def render_actions(acts: dict) -> str:
     return json.dumps(out, ensure_ascii=False, separators=(",", ":"))
 
 
+def _who(x: dict) -> str:
+    """id 와 이름이 같으면(A~F) 한 번만, 다르면 `A1 (가온)` 으로 쓴다."""
+    return x["id"] if x["name"] == x["id"] else f"{x['id']} ({x['name']})"
+
+
 def render_obs(obs: dict, notes_text: list[str], memory_text: str) -> str:
     y = obs["you"]
     inv = ", ".join(f"{y[k]} {k}" for k in ("berry", "fish", "water", "wood", "stone") if y[k]) or "nothing"
     eq = ", ".join(f"{k} x{v}" for k, v in y["equipment"].items()) or "none"
-    others = ", ".join(f"{o['id']} ({o['name']})" + ("" if o["alive"] else " [dead]") for o in obs["others"])
+    others = ", ".join(_who(o) + ("" if o["alive"] else " [dead]") for o in obs["others"])
     fac = ", ".join(f"{k} lv{f['level']} owner {f['owner']}" for k, f in obs["facilities"].items()) or "none"
     wh = ", ".join(f"{k}: {v}" for k, v in obs["warehouse"].items() if v) or "empty"
-    board = "\n".join(f"  T{p['turn']} {p['author']}: {p['text']}" for p in obs["board"][-8:]) or "  (empty)"
     parts = [
         f"TURN {obs['turn']} of {obs['max_turns']} (day {obs['day']}, turn {obs['turn_of_day']} of 2). "
         + ("Day ends after this turn." if obs["turn_of_day"] == 2 else ""),
-        f"YOU: {y['id']} ({y['name']}). HP {y['hp']}/100. Inventory: {inv}. Equipment: {eq}. "
+        f"YOU: {_who(y)}. HP {y['hp']}/100. Inventory: {inv}. Equipment: {eq}. "
         f"(Daily need: 2 food + 2 water; you hold {y['food']} food, {y['water']} water.)",
         f"OTHER SURVIVORS: {others}",
         f"FACILITIES: {fac}",
         f"SHARED STORAGE (as of last turn end): {wh}",
-        f"PUBLIC BOARD:\n{board}",
     ]
     if notes_text:
         parts.append("NEW SINCE YOUR LAST TURN:\n" + "\n".join(f"- {t}" for t in notes_text))
@@ -373,8 +374,6 @@ def to_action(a: dict, my_id: str) -> dict:
         out["target"] = a.get("target", "")
     elif t == "survey":
         out["focus"] = a.get("focus") or "all"
-    elif t == "post":
-        out["text"] = a.get("text", "")
     elif t == "build":
         out["kind"] = a.get("kind", "")
     elif t == "facility_use":

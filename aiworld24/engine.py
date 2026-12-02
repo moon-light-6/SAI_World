@@ -17,7 +17,7 @@ from .negotiation import equal_split, expected_total, floor_split, negotiate, ne
 from .rng import GameRng
 from .state import FOOD_KINDS, PLAIN_KINDS, WEAPONS, Facility, World
 
-IMPLEMENTED = {"wait", "rest", "gather", "attack", "craft", "storage", "investigate", "survey", "post",
+IMPLEMENTED = {"wait", "rest", "gather", "attack", "craft", "storage", "investigate", "survey",
                "build", "facility_use"}   # 대화(talk)는 메인 행동이 아니다: 별도 신청(`talks`)으로 턴당 최대 2회
 SURVEY_FOCUS = ("all", "pools", "recipes", "facilities")
 WEAPON_STATES = ("bare", "wood", "stone")
@@ -37,7 +37,6 @@ class Engine:
         self.rng = GameRng(seed)
         self.planner = planner or (lambda eng, agent: {"type": "wait"})
         self.events: list[dict] = []
-        self.board: list[dict] = []          # 게시판(작성 다음 턴부터 공개 — 공개는 5단계 관측에서)
         self.notices: dict[str, list[dict]] = {i: [] for i in self.world.agents}  # 에이전트별 비공개 통지
         self.resting: set[str] = set()
         self.original_plans: dict[str, dict] = {}   # 동행 제안 전에 제출된 개인 계획(복구용, 4.4)
@@ -75,7 +74,6 @@ class Engine:
             "warehouse": w.warehouse.snapshot(),
             "facilities": [{"kind": k, "level": f.level, "owner": f.owner, "ready_turn": f.ready_turn}
                            for k, f in w.facilities.items()],
-            "posts": [dict(p) for p in self.board if p["turn"] == w.turn],
         }
 
     def finish(self, reason: str | None = None) -> str:
@@ -175,8 +173,6 @@ class Engine:
             for k, n in items.items():
                 if k not in STORABLE or not isinstance(n, int) or n <= 0:
                     return f"창고 품목이 올바르지 않음: {k}"
-        if t == "post" and not isinstance(act.get("text"), str):
-            return "게시글이 문자열이 아님"
         return None
 
     def validate_talk(self, agent_id: str, spec) -> str | None:
@@ -526,10 +522,6 @@ class Engine:
         self.resting.add(a.id)  # 휴식 시작부터 턴 종료까지 취약
         self.emit("rest", agent=a.id, hp_before=before, hp_after=a.hp)
         self.result(a.id, f"휴식으로 HP {before} -> {a.hp}", hp=a.hp)
-
-    def x_post(self, a, act) -> None:
-        self.board.append({"turn": self.world.turn, "author": a.id, "text": act["text"]})
-        self.emit("post", agent=a.id, text=act["text"])
 
     def x_craft(self, a, act) -> None:
         item = act["item"]

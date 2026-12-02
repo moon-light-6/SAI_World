@@ -1,7 +1,7 @@
 import pytest
 
 from aiworld24.config import load_config
-from aiworld24.engine import Engine
+from aiworld24.engine import IMPLEMENTED, Engine
 
 
 def make(plans: dict | None = None, seed: int = 0, **over):
@@ -36,7 +36,6 @@ def ev(e, type_):
     ({"type": "storage", "mode": "steal", "items": {"wood": 1}}, "모드"),
     ({"type": "storage", "mode": "deposit", "items": {}}, "비어"),
     ({"type": "storage", "mode": "deposit", "items": {"wood": 0}}, "올바르지"),
-    ({"type": "post", "text": 5}, "문자열"),
     ("wait", "형식"),
 ])
 def test_invalid_plan_reason(act, frag):
@@ -55,14 +54,14 @@ def test_invalid_plan_is_not_substituted():
 # ---------------------------------------------------------------- 큐 / 우선도 (3.2)
 def test_queue_priority_order():
     e = make({
-        "A1": {"type": "post", "text": "hi"}, "A2": {"type": "wait"},
+        "A1": {"type": "wait"}, "A2": {"type": "wait"},
         "A3": {"type": "gather", "resource": "berry"}, "A4": {"type": "rest"},
         "A5": {"type": "attack", "target": "A1"}, "A6": {"type": "craft", "item": "pickaxe"},
     })
     e.run_turn()
     order = [t for _, t in ev(e, "queue")[0]["order"]]
     # 사용자 결정: 공격 우선도를 건설(1) 아래로 낮췄다. 휴식(7)은 여전히 공격보다 먼저.
-    assert order == ["rest", "craft", "gather", "attack", "wait", "post"]
+    assert order == ["rest", "craft", "gather", "attack", "wait", "wait"]
 
 
 def test_same_priority_shuffle_is_seed_reproducible():
@@ -329,11 +328,18 @@ def test_investigate_living_fails():
     assert "생존자" in ev(e, "action_failed")[0]["reason"]
 
 
-def test_post_goes_to_board_last():
+def cfg_priority():
+    from aiworld24.config import load_config
+    return load_config()["priority"]
+
+
+def test_board_post_action_does_not_exist_and_is_rejected():
+    """게시판 글쓰기는 에이전트의 행동이 아니다(공지는 엔진 알람이 한다)."""
     e = make({"A1": {"type": "post", "text": "모이자"}, "A2": {"type": "gather", "resource": "water"}})
     e.run_turn()
-    assert e.board == [{"turn": 1, "author": "A1", "text": "모이자"}]
-    assert ev(e, "queue")[0]["order"][-1] == ("A1", "post")
+    assert ev(e, "plan_invalid")[0]["agent"] == "A1" and not ev(e, "post")
+    assert not hasattr(e, "board") and not hasattr(e, "x_post") and "post" not in IMPLEMENTED
+    assert "post" not in cfg_priority()
 
 
 # ---------------------------------------------------------------- 하루 / 종료

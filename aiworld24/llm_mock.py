@@ -64,7 +64,7 @@ class MockBackend:
         m = re.search(r"you hold (\d+) food, (\d+) water", user)
         food, water = (int(m.group(1)), int(m.group(2))) if m else (6, 6)
         hp = int(re.search(r"HP (\d+)/100", user).group(1))
-        me = re.search(r"YOU: (A\d+)", user).group(1)
+        me = re.search(r"YOU: ([A-Z]\d*)", user).group(1)
         fu = acts.get("facility_use", {}).get("kind", [])
         a = _empty_action(type="wait")
         if bad:

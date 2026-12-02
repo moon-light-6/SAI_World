@@ -28,8 +28,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from aiworld24 import composition as comp  # noqa: E402
+from aiworld24 import limits  # noqa: E402
 from aiworld24.bots import make_team  # noqa: E402
-from aiworld24.config import load_config  # noqa: E402
+from aiworld24.config import LETTER_AGENTS, agent_ids, load_config  # noqa: E402
 from aiworld24.engine import Engine  # noqa: E402
 from aiworld24.llm import Runtime, make_llm_team  # noqa: E402
 from aiworld24.llm_backends import AnthropicBackend, OpenAIBackend, PolicyError, load_env, make_backend  # noqa: E402
@@ -151,8 +152,9 @@ class StartReq(BaseModel):
     seed: int = Field(1, ge=0, le=10 ** 9)
     facility_rule: Literal["v1", "v2"] = "v1"
     delay: float = Field(0.3, ge=0, le=5)                              # 턴 사이 대기(초): 관찰용
-    max_tokens_total: int = Field(600_000, ge=10_000, le=MAX_TOKENS)   # LLM 모드 토큰 상한
-    max_cost: float | None = Field(None, ge=0, le=100)
+    # LLM 모드 토큰·비용 상한(판 전체 합계). 기본값은 .env 의 MAX_TOKENS_TOTAL / MAX_COST_USD, 없으면 60만 토큰·상한 없음
+    max_tokens_total: int = Field(default_factory=limits.server_tokens, ge=10_000, le=MAX_TOKENS)
+    max_cost: float | None = Field(default_factory=limits.server_cost, ge=0, le=100)
     model: str | None = Field(None, max_length=64, pattern=r"^[A-Za-z0-9._:\-]+$")
     confirm_paid: bool = False                                          # 비용이 드는 모드는 반드시 true
     models: list[ModelEntry] | None = Field(None, max_length=6)       # llm 모드: 화면에서 만든 구성(공급자·모델·개수)
@@ -197,8 +199,8 @@ def _runner(run: Run, req: StartReq) -> None:
     builder, cursor = RecordBuilder(run.meta), [0]
     try:
         run.running = True
-        cfg = load_config({"max_turns": req.turns, "facility": {"use_rule": req.facility_rule}})
-        ids = [f"A{i + 1}" for i in range(cfg["num_agents"])]
+        cfg = load_config({"max_turns": req.turns, "facility": {"use_rule": req.facility_rule}, **LETTER_AGENTS})
+        ids = agent_ids(cfg)
         policy = _make_policy(req, run, ids)
         run.engine = eng = Engine(cfg, policy, req.seed)
         run.max_turns = req.turns
@@ -251,8 +253,8 @@ def _composition_for(req: StartReq) -> dict:
     """llm 모드의 구성을 검사하고 배정표(에이전트 id -> 모델)를 돌려준다. 문제가 있으면 400.
 
     우선순위: 화면에서 만든 `models`(공급자·모델·개수) > `.env` 슬롯별 개수 `composition` > `.env` 초기값."""
-    n = load_config()["num_agents"]
-    ids = [f"A{i + 1}" for i in range(n)]
+    cfg = load_config(LETTER_AGENTS)
+    n, ids = cfg["num_agents"], agent_ids(cfg)
     if req.models is not None:
         entries = [m.model_dump() for m in req.models]
         err = comp.check_entries(entries, n)
@@ -283,7 +285,7 @@ def health():
 def meta():
     return {
         "api_version": API_VERSION, "modes": MODES, "teams": TEAMS, "facility_rules": RULES,
-        "limits": {"max_turns": MAX_TURNS, "max_tokens_total": MAX_TOKENS},
+        "limits": {"max_turns": MAX_TURNS, "max_tokens_total": MAX_TOKENS, "env_warnings": limits.warnings()},
         "defaults": StartReq().model_dump(exclude={"confirm_paid", "model", "composition", "models"}),
         "composition": comp.public_view(comp.read_composition(), load_config()["num_agents"]),   # llm 모드의 .env 초기 구성
         "keys": {"openai": bool(os.environ.get("OPENAI_API_KEY")),

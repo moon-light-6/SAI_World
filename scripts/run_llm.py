@@ -19,10 +19,11 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from aiworld24.config import load_config  # noqa: E402
+from aiworld24.config import LETTER_AGENTS, agent_ids, load_config  # noqa: E402
 from aiworld24.engine import Engine  # noqa: E402
 from aiworld24.llm import Runtime, make_llm_team  # noqa: E402
 from aiworld24 import composition as comp  # noqa: E402
+from aiworld24 import limits  # noqa: E402
 from aiworld24.llm_backends import AnthropicBackend, OpenAIBackend, PolicyError, load_env, make_backend  # noqa: E402
 from aiworld24.llm_mock import MockBackend  # noqa: E402
 from aiworld24.runlog import export_run  # noqa: E402
@@ -92,8 +93,15 @@ def run(a) -> dict:
     here = os.path.dirname(os.path.abspath(__file__))
     for p in (os.path.join(here, "..", ".env"), os.path.join(here, "..", "..", ".env")):   # v24/.env, 그 상위 .env
         load_env(p)
-    cfg = load_config({"max_turns": a.turns, "facility": {"use_rule": a.facility_rule}})
-    ids = [f"A{i + 1}" for i in range(cfg["num_agents"])]
+    # 상한: 명령줄 > .env(MAX_TOKENS_TOTAL / MAX_COST_USD) > 기본값
+    for w in limits.warnings():
+        print(f"경고: {w}")
+    if a.max_tokens_total is None:
+        a.max_tokens_total = limits.env_tokens()[0] or limits.CLI_DEFAULT_TOKENS
+    if a.max_cost is None:
+        a.max_cost = limits.env_cost()[0]
+    cfg = load_config({"max_turns": a.turns, "facility": {"use_rule": a.facility_rule}, **LETTER_AGENTS})
+    ids = agent_ids(cfg)
     if a.provider == "mixed" and not a.mock:
         return run_mixed(a, cfg, ids)
     rt = build_runtime(a, a.seed)
@@ -134,8 +142,8 @@ def main() -> None:
     ap.add_argument("--facility-rule", default="v1", choices=["v1", "v2"], help="시설 이용 규칙(비교 실험용)")
     ap.add_argument("--mock", action="store_true")
     ap.add_argument("--mock-error-rate", type=float, default=0.0)
-    ap.add_argument("--max-cost", type=float, default=None, help="USD 상한(가격을 알 때)")
-    ap.add_argument("--max-tokens-total", type=int, default=2_500_000)
+    ap.add_argument("--max-cost", type=float, default=None, help="USD 상한(없으면 .env 의 MAX_COST_USD, 그것도 없으면 무제한)")
+    ap.add_argument("--max-tokens-total", type=int, default=None, help="토큰 상한(없으면 .env 의 MAX_TOKENS_TOTAL, 그것도 없으면 2,500,000)")
     ap.add_argument("--price-in", type=float, default=None)
     ap.add_argument("--price-out", type=float, default=None)
     ap.add_argument("--out", default=None)

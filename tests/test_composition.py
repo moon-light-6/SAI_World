@@ -233,7 +233,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(srv, "LOGS", tmp_path / "logs")
     monkeypatch.setattr(srv, "BACKEND_FACTORY", factory)
     srv.HUB.run, srv.HUB.seq = None, 0
-    for k in list(KEYS) + ["GOOGLE_API_KEY", "GROK_API_KEY"]:
+    for k in list(KEYS) + ["GOOGLE_API_KEY", "GROK_API_KEY", "MAX_TOKENS_TOTAL", "MAX_COST_USD"]:
         monkeypatch.delenv(k, raising=False)
     for s in "ABCDEF":
         for k in (f"agent_{s}", f"AGENT_{s}", f"{s}_count", f"{s}_COUNT"):
@@ -284,12 +284,12 @@ def test_llm_run_uses_env_composition_and_records_which_model_each_agent_used(cl
     s = wait(client)
     assert s["error"] is None and s["end_reason"] == "max_turns"
     am = s["meta"]["agent_models"]
-    assert [am[f"A{i}"]["slot"] for i in range(1, 7)] == ["A", "A", "A", "B", "B", "B"]
-    assert am["A1"]["provider"] == "anthropic" and am["A4"]["model"] == "gemini-2.5-flash"
+    assert [am[c]["slot"] for c in "ABCDEF"] == ["A", "A", "A", "B", "B", "B"]
+    assert am["A"]["provider"] == "anthropic" and am["D"]["model"] == "gemini-2.5-flash"
     assert s["llm"]["model"].count("×3") == 2 and len(s["llm"]["per_model"]) == 2
     assert sum(p["calls"] for p in s["llm"]["per_model"]) == s["llm"]["calls"] > 0
     j = client.get("/api/v1/records", params={"run_id": s["run_id"], "after": 0}).json()
-    assert j["records"][0]["run"]["agent_models"]["A5"]["slot"] == "B"        # 화면(start 레코드)이 알 수 있다
+    assert j["records"][0]["run"]["agent_models"]["E"]["slot"] == "B"        # 화면(start 레코드)이 알 수 있다
     end = [r for r in j["records"] if r["kind"] == "end"][0]
     assert len(end["reflections"]) == 6 and end["usage"]["calls"] == s["llm"]["calls"]
 
@@ -298,7 +298,7 @@ def test_counts_sent_by_the_frontend_override_the_env_defaults(client):
     assert start(client, composition={"A": 1, "B": 5}).status_code == 201
     s = wait(client)
     am = s["meta"]["agent_models"]
-    assert [am[f"A{i}"]["slot"] for i in range(1, 7)] == ["A", "B", "B", "B", "B", "B"]
+    assert [am[c]["slot"] for c in "ABCDEF"] == ["A", "B", "B", "B", "B", "B"]
     assert {p["model"]: len(p["agents"]) for p in s["llm"]["per_model"]} == {
         "anthropic/claude-haiku-5-5": 1, "google/gemini-2.5-flash": 5}
 
@@ -344,7 +344,7 @@ def test_saved_log_records_agent_models_and_per_model_usage(client):
     s = wait(client)
     d = srv.LOGS / s["saved"]
     meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
-    assert meta["agent_models"]["A1"]["slot"] == "A" and len(meta["per_model"]) == 2
+    assert meta["agent_models"]["A"]["slot"] == "A" and len(meta["per_model"]) == 2
     assert meta["call_count"] == s["llm"]["calls"]
     names = [x["name"] for x in client.get("/api/v1/logs").json()]
     assert s["saved"] in names and s["saved"].startswith("llm_mixed_")
@@ -387,7 +387,7 @@ def test_cli_mixed_runs_with_env_composition_and_logs_per_model(tmp_path, monkey
     res = cli.run(args(tmp_path))
     assert res["end_reason"] == "max_turns" and len(res["runtime"]["per_model"]) == 2
     meta = json.loads((tmp_path / "out" / "meta.json").read_text(encoding="utf-8"))
-    assert meta["agent_models"]["A6"]["slot"] == "B"
+    assert meta["agent_models"]["F"]["slot"] == "B"
     events = [json.loads(x) for x in (tmp_path / "out" / "truth.jsonl").read_text(encoding="utf-8").splitlines()]
     assert events[-1]["type"] == "run_end" and len([e for e in events if e["type"] == "reflection"]) == 6
 
@@ -510,12 +510,12 @@ def test_frontend_models_with_all_four_providers_and_typed_names_run_and_are_rec
     s = wait(client)
     assert s["error"] is None and s["end_reason"] == "max_turns"
     am = s["meta"]["agent_models"]
-    assert [(am[f"A{i}"]["provider"], am[f"A{i}"]["model"]) for i in range(1, 7)] == [
+    assert [(am[c]["provider"], am[c]["model"]) for c in "ABCDEF"] == [
         ("anthropic", "claude-typed-1")] * 2 + [("openai", "gpt-typed-2")] + [("google", "gemini-typed-3")] * 2 + [("xai", "grok-typed-4")]
     assert {p["model"]: len(p["agents"]) for p in s["llm"]["per_model"]} == {
         "anthropic/claude-typed-1": 2, "openai/gpt-typed-2": 1, "google/gemini-typed-3": 2, "xai/grok-typed-4": 1}
     j = client.get("/api/v1/records", params={"run_id": s["run_id"], "after": 0}).json()
-    assert j["records"][0]["run"]["agent_models"]["A6"]["provider"] == "xai"
+    assert j["records"][0]["run"]["agent_models"]["F"]["provider"] == "xai"
 
 
 def test_models_field_overrides_env_defaults_and_rows_with_zero_count_are_ignored(client):
@@ -553,3 +553,54 @@ def test_model_names_are_never_shown_to_the_agents(client):
     for n in run.engine.notices.values():
         assert "secretname" not in json.dumps(n, ensure_ascii=False)
     assert "secretname" in json.dumps(s["meta"])                       # 연구자용 메타에는 있다
+
+
+# ---------------------------------------------------------------- 에이전트 이름은 A~F (가온·나래 같은 이름을 쓰지 않는다)
+def test_server_llm_run_names_agents_a_to_f_everywhere(client):
+    assert start(client).status_code == 201
+    s = wait(client)
+    run = srv.HUB.run
+    assert list(run.engine.world.agents) == list("ABCDEF")
+    assert [a.name for a in run.engine.world.agents.values()] == list("ABCDEF")
+    j = client.get("/api/v1/records", params={"run_id": s["run_id"], "after": 0}).json()
+    assert {i: a["name"] for i, a in j["records"][0]["agents"].items()} == {c: c for c in "ABCDEF"}
+    prompts = [u for rt in run.rts for _, u in rt.backend.prompts]
+    assert prompts and not [u for u in prompts if any(n in u for n in ("가온", "나래", "다솜", "라온", "마루", "바다"))]
+    plan = [u for u in prompts if "OTHER SURVIVORS:" in u][0]
+    me = [l for l in plan.split("\n") if l.startswith("YOU: ")][0]
+    others = [l for l in plan.split("\n") if l.startswith("OTHER SURVIVORS: ")][0]
+    assert me.split(".")[0] in {f"YOU: {c}" for c in "ABCDEF"}        # `YOU: B.` 처럼 이름만
+    assert "(" not in others and "A1" not in plan and "A2" not in others
+
+
+def test_agents_talk_about_each_other_with_letters_only(client):
+    assert start(client, turns=6).status_code == 201
+    wait(client)
+    e = srv.HUB.run.engine
+    texts = " ".join(n["text"] for ns in e.notices.values() for n in ns)
+    assert not any(n in texts for n in ("가온", "나래", "다솜", "라온", "마루", "바다"))
+    assert not any(f"A{i}" in texts for i in range(1, 7))
+
+
+def test_default_config_keeps_a1_to_a6_for_tests_and_bots():
+    from aiworld24.config import LETTER_AGENTS, agent_ids, load_config
+    assert agent_ids(load_config()) == [f"A{i}" for i in range(1, 7)]
+    assert agent_ids(load_config(LETTER_AGENTS)) == list("ABCDEF")
+
+
+def test_agent_ids_must_match_the_agent_count_and_be_unique():
+    from aiworld24.config import load_config
+    from aiworld24.engine import Engine
+    with pytest.raises(ValueError):
+        Engine(load_config({"agent_ids": ["A", "B"]}), lambda e, a: {"type": "wait"}, 0)
+    with pytest.raises(ValueError):
+        Engine(load_config({"agent_ids": list("AABCDE")}), lambda e, a: {"type": "wait"}, 0)
+
+
+def test_cli_mixed_names_agents_a_to_f(tmp_path, monkeypatch):
+    cli = load_cli()
+    set_env(monkeypatch)
+    monkeypatch.setattr(cli.comp, "build_team", _team)
+    cli.run(args(tmp_path))
+    meta = json.loads((tmp_path / "out" / "meta.json").read_text(encoding="utf-8"))
+    assert list(meta["agent_models"]) == list("ABCDEF")

@@ -31,7 +31,7 @@ def test_obs_shows_own_state_and_only_public_facts_about_others():
     assert o["turn"] == 1 and o["day"] == 1 and o["turn_of_day"] == 1 and o["max_turns"] == 60
     assert all(set(x) == {"id", "name", "alive"} for x in o["others"])      # 타인 HP·인벤토리 비공개
     assert "pools" not in o and "queue" not in o and "events" not in o      # 자연 자원 잔량·실행 순서 비공개
-    assert o["board"] == [] and o["alarms"] == []
+    assert "board" not in o and o["alarms"] == []        # 게시판은 없다. 공지는 시스템 알람만
 
 
 def test_dead_status_is_public_but_not_the_cause():
@@ -42,11 +42,11 @@ def test_dead_status_is_public_but_not_the_cause():
     assert "cause" not in str(o["others"])
 
 
-def test_board_shows_only_previous_turn_posts():
-    e, pol = eng({"A1": [{"type": "post", "text": "모여"}, {"type": "wait"}]})
+def test_no_board_in_observation_and_post_is_not_an_available_action():
+    e, pol = eng({"A1": [{"type": "wait"}, {"type": "wait"}]})
     e.run(2)
-    assert pol.seen["A2"][0]["board"] == []                     # 같은 턴에는 안 보임
-    assert pol.seen["A2"][1]["board"] == [{"turn": 1, "author": "A1", "text": "모여"}]
+    for o in pol.seen["A2"]:
+        assert "board" not in o and "post" not in o["actions"]
 
 
 def test_warehouse_stock_is_the_end_of_turn_public_snapshot():
