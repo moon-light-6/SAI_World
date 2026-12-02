@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 
 RULE_VERSION = "2.4"
 
@@ -113,6 +114,20 @@ DEFAULT_CONFIG: dict = {
 
 # 에이전트를 A, B, C, D, E, F 로 부른다(id 와 표시 이름이 같다). 서버·LLM 실행이 쓴다. 에이전트끼리도 이 이름으로 서로를 부른다.
 LETTER_AGENTS: dict = {"agent_ids": list("ABCDEF"), "agent_names": list("ABCDEF")}
+
+
+def configured_agents(env=None) -> dict:
+    """실행 인원은 max_count 로 지정한다. 이름은 A~Z, 기본값은 6명."""
+    values = os.environ if env is None else env
+    raw = values.get("max_count", values.get("MAX_COUNT", "6"))
+    try:
+        count = int(raw)
+    except (TypeError, ValueError):
+        raise ValueError("max_count 는 2~26 사이의 정수여야 합니다") from None
+    if not 2 <= count <= 26:
+        raise ValueError("max_count 는 2~26 사이의 정수여야 합니다")
+    names = [chr(ord("A") + i) for i in range(count)]
+    return {"num_agents": count, "agent_ids": names, "agent_names": names}
 
 
 def agent_ids(cfg: dict) -> list[str]:

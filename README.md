@@ -10,11 +10,12 @@ py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 
-# 에이전트별 모델: .env 에 agent_A=.. A_count=.. (.env.example 참고), 합이 6이어야 실행
+# .env 의 max_count=2~26 (기본 6). 모델별 agent_A/A_count 등은 선택 사항; 화면에서도 모델·인원 입력 가능
 python -m pytest tests -q                                  # 585개
 python scripts/simulate.py --team all --seeds 100          # 규칙 봇 밸런스 표 (비용 0원)
 python scripts/simulate.py --team coop --seeds 3 --log-dir logs/sim --log-first 2   # 전체 연구 로그 저장
 ```
+예: `.env`에 `max_count=10`을 쓰고 서버를 다시 켜면 A~J가 참여한다. LLM 모드에서는 화면의 모델별 인원 합계를 10으로 맞춘다. `.env`의 `agent_A`/`A_count` 등을 대신 사용하려면 그 합도 10으로 설정한다. 모델 API 키는 `.env`에 필요하다. 동행 한 그룹은 기존 규칙대로 최대 6명이며 자연 자원량은 인원에 따라 늘어나지 않는다.
 팀: `random`(무작위) / `selfish`(이기적) / `coop`(협력적) / `mixed`(세 종류를 시드로 섞어 배정).
 
 ## 구조

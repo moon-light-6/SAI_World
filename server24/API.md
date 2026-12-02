@@ -96,10 +96,10 @@ Usage = { calls, input, output, reasoning, cost, seconds, by_agent:{id:{calls,in
 
 ## 에이전트별 모델 구성 (llm 모드)
 - `GET /meta` 의 `composition`: `{slots:[{slot, model, provider, provider_label, count, key_ok, error}], num_agents, total, error}` —
-  `.env` 의 `agent_A..F`/`A_count..F_count` 초기값. 키 값은 없다(`key_ok` 만). `keys` 에 `google`, `xai` 추가.
+  `.env` 의 `agent_A..Z`/`A_count..Z_count` 초기값과 `max_count`(기본 6, 2~26). 키 값은 없다(`key_ok` 만). `keys` 에 `google`, `xai` 추가.
 - `composition.providers`: `[{id, label, key_ok}]`(anthropic/openai/google/xai), `composition.entries`: `.env` 에서 온 편집 행 초기값 `[{provider, model, count}]`.
-- `POST /runs` `{mode:"llm", models:[{provider, model, count}, ...], ...}`: 화면에서 만든 구성(공급자를 고르고 **모델 이름은 직접 입력**, 최대 6행).
-  `models` 가 없으면 `composition`(`.env` 슬롯 A~F → 개수), 그것도 없으면 `.env` 초기값. **합이 `num_agents` 가 아니면 400**,
+- `POST /runs` `{mode:"llm", models:[{provider, model, count}, ...], ...}`: 화면에서 만든 구성(공급자를 고르고 **모델 이름은 직접 입력**, 최대 26행).
+  `models` 가 없으면 `composition`(`.env` 슬롯 A~Z → 개수), 그것도 없으면 `.env` 초기값. **합이 `num_agents` 가 아니면 400**,
   개수>0 인 행의 모델 이름이 비었거나 형식(`[A-Za-z0-9._:/-]{1,80}`)이 틀려도, 그 공급자의 키가 없어도 400. 개수 0 인 행은 무시. 비용 확인(`confirm_paid`) 필수. 토큰·비용 상한은 판 전체 합계.
 - 실행 중 `status.meta.agent_models`: `{A1:{slot, provider, model},...}` (start 레코드의 `run.agent_models` 에도 있다).
   `status.llm.per_model`: `[{model, agents, calls, input, output, cost, format_errors, fallbacks, price_assumed}]`.

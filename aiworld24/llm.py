@@ -102,7 +102,7 @@ class LLMPolicy:
     def _ask(self, eng, tag: str, user: str, schema: dict, system: str | None = None) -> dict:
         rt = self.rt
         if system is None:
-            system = P.system_prompt(eng.cfg["facility"]["use_rule"])
+            system = P.system_prompt(eng.cfg["facility"]["use_rule"], eng.cfg["num_agents"])
             eng.system_prompt = system                               # 모든 호출이 같은 시스템 프롬프트를 쓴다(로그에 한 번만 저장)
         eng.prompts.append({"turn": eng.world.turn, "agent": self.id, "tag": tag, "user": user})
         for attempt in range(rt.max_retries + 1):

@@ -30,7 +30,7 @@ sys.path.insert(0, str(ROOT))
 from aiworld24 import composition as comp  # noqa: E402
 from aiworld24 import limits  # noqa: E402
 from aiworld24.bots import make_team  # noqa: E402
-from aiworld24.config import LETTER_AGENTS, agent_ids, load_config  # noqa: E402
+from aiworld24.config import configured_agents, agent_ids, load_config  # noqa: E402
 from aiworld24.engine import Engine  # noqa: E402
 from aiworld24.llm import Runtime, make_llm_team  # noqa: E402
 from aiworld24.llm_backends import AnthropicBackend, OpenAIBackend, PolicyError, load_env, make_backend  # noqa: E402
@@ -57,6 +57,13 @@ MODES = [
 TEAMS = [{"id": "mixed", "label": "섞음"}, {"id": "coop", "label": "협력적"}, {"id": "selfish", "label": "이기적"},
          {"id": "random", "label": "무작위"}]
 RULES = [{"id": "v1", "label": "v1 · 한 턴 1명 + 신청 겹치면 자유 대화 후 소유자 결정"}, {"id": "v2", "label": "v2 · 원하는 사람 전부"}]
+
+
+def _configured_agents() -> dict:
+    try:
+        return configured_agents()
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
 
 app = FastAPI(title="AI World Observer", version=f"v{API_VERSION}")
 app.add_middleware(CORSMiddleware, allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
@@ -141,7 +148,7 @@ class ModelEntry(BaseModel):
     """llm 모드의 구성 한 줄: 공급자를 고르고 모델 이름을 직접 입력, 그 모델을 쓸 에이전트 수."""
     provider: Literal["anthropic", "openai", "google", "xai"]
     model: str = Field("", max_length=80)
-    count: int = Field(0, ge=0, le=6)
+    count: int = Field(0, ge=0, le=26)
 
 
 class StartReq(BaseModel):
@@ -156,7 +163,7 @@ class StartReq(BaseModel):
     max_cost: float | None = Field(default_factory=limits.server_cost, ge=0)
     model: str | None = Field(None, max_length=64, pattern=r"^[A-Za-z0-9._:\-]+$")
     confirm_paid: bool = False                                          # 비용이 드는 모드는 반드시 true
-    models: list[ModelEntry] | None = Field(None, max_length=6)       # llm 모드: 화면에서 만든 구성(공급자·모델·개수)
+    models: list[ModelEntry] | None = Field(None, max_length=26)       # llm 모드: 화면에서 만든 구성(공급자·모델·개수)
     composition: dict[str, int] | None = None                          # llm 모드: .env 슬롯(A~F) -> 개수. models 가 없을 때만
 
 
@@ -217,7 +224,7 @@ def _runner(run: Run, req: StartReq) -> None:
     policy = None
     try:
         run.running = True
-        cfg = load_config({"max_turns": req.turns, "facility": {"use_rule": req.facility_rule}, **LETTER_AGENTS})
+        cfg = load_config({"max_turns": req.turns, "facility": {"use_rule": req.facility_rule}, **_configured_agents()})
         ids = agent_ids(cfg)
         policy = _make_policy(req, run, ids)
         run.engine = eng = Engine(cfg, policy, req.seed)
@@ -267,7 +274,7 @@ def _composition_for(req: StartReq) -> dict:
     """llm 모드의 구성을 검사하고 배정표(에이전트 id -> 모델)를 돌려준다. 문제가 있으면 400.
 
     우선순위: 화면에서 만든 `models`(공급자·모델·개수) > `.env` 슬롯별 개수 `composition` > `.env` 초기값."""
-    cfg = load_config(LETTER_AGENTS)
+    cfg = load_config(_configured_agents())
     n, ids = cfg["num_agents"], agent_ids(cfg)
     if req.models is not None:
         entries = [m.model_dump() for m in req.models]
@@ -297,11 +304,13 @@ def health():
 
 @app.get("/api/v1/meta")
 def meta():
+    agents = _configured_agents()
     return {
         "api_version": API_VERSION, "modes": MODES, "teams": TEAMS, "facility_rules": RULES,
         "limits": {"max_turns": MAX_TURNS, "max_tokens_total": None, "env_warnings": limits.warnings()},
         "defaults": StartReq().model_dump(exclude={"confirm_paid", "model", "composition", "models"}),
-        "composition": comp.public_view(comp.read_composition(), load_config()["num_agents"]),   # llm 모드의 .env 초기 구성
+        "composition": comp.public_view(comp.read_composition(), agents["num_agents"]),
+        "num_agents": agents["num_agents"],
         "keys": {"openai": bool(os.environ.get("OPENAI_API_KEY")),
                  "anthropic": bool(os.environ.get("ANTHROPIC_API_KEY")),
                  "google": bool(comp.env_first(["GEMINI_API_KEY", "GOOGLE_API_KEY"])),
@@ -312,6 +321,7 @@ def meta():
 
 @app.post("/api/v1/runs", status_code=201)
 def start(req: StartReq):
+    _configured_agents()
     paid = next(m["paid"] for m in MODES if m["id"] == req.mode)
     if paid and not req.confirm_paid:
         raise HTTPException(400, "비용이 드는 모드입니다. confirm_paid=true 로 명시적으로 확인해야 시작합니다.")

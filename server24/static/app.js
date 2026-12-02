@@ -338,7 +338,7 @@ function buildCompRows() {      // 행이 늘거나 줄 때만 다시 만든다(
       <input type="text" data-f="model" class="mname" placeholder="모델 이름 직접 입력" value="${esc(r.model)}" spellcheck="false">
       <input type="number" data-f="count" min="0" max="${c.num_agents}" value="${r.count}" title="이 모델을 쓸 에이전트 수">명
       <button data-act="del" title="이 모델 삭제">✕</button></div>`).join("");
-  $("#compAdd").disabled = rows.length >= 6;
+  $("#compAdd").disabled = rows.length >= c.num_agents;
 }
 function renderComp() {
   const el = $("#comp"), c = S.meta?.composition, mi = modeInfo();
@@ -355,7 +355,7 @@ function renderComp() {
       renderComp(); renderTop();
     });
     el.addEventListener("click", e => {
-      if (e.target.id === "compAdd" && S.comp.rows.length < 6) S.comp.rows.push({ provider: "anthropic", model: "", count: 0 });
+      if (e.target.id === "compAdd" && S.comp.rows.length < c.num_agents) S.comp.rows.push({ provider: "anthropic", model: "", count: 0 });
       else if (e.target.dataset.act === "del") S.comp.rows.splice(+e.target.closest("[data-i]").dataset.i, 1);
       else return;
       buildCompRows(); renderComp(); renderTop();
@@ -370,8 +370,9 @@ function renderTop() {
   const s = S.status || {}, r = rec(S.maxTurn);
   // 재생(replay)에는 엔진이 없어 status.turn 이 0 이다. 레코드의 마지막 턴과 비교해 큰 쪽을 쓴다.
   $("#stTurn").innerHTML = S.start ? `<b>${r?.day ?? "-"}</b>일차 · <b>${Math.max(s.turn || 0, S.maxTurn)}</b> / ${s.max_turns || S.start.run.max_turns}턴` : "대기 중";
-  const alive = r ? Object.values(r.state.agents).filter(a => a.alive).length : (S.start ? 6 : null);
-  $("#stAlive").innerHTML = S.start ? `생존 <b>${alive}</b> / 6` : "";
+  const agents = S.start ? Object.keys(S.start.agents || {}).length : 0;
+  const alive = r ? Object.values(r.state.agents).filter(a => a.alive).length : agents;
+  $("#stAlive").innerHTML = S.start ? `생존 <b>${alive}</b> / ${agents}` : "";
   $("#stMode").textContent = s.mode && s.mode !== "idle" ? `[${MODE_KO[s.mode] || s.mode}${s.running ? " · 실행 중" : ""}${S.start ? " · 규칙 " + S.start.run.facility_rule : ""}]` : "";
   $("#stErr").textContent = s.error || "";
   const l = s.llm, tk = $("#stTok");
