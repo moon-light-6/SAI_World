@@ -1,0 +1,46 @@
+"""연구 로그 저장 (규칙서 21.2). 연구자 전체 진실 로그와 에이전트 관측을 분리한다.
+
+run_dir/
+  meta.json     run_id, rule_version, 시드, max_turns, 설정, 종료 사유, 팀 구성, (LLM 이면 모델·토큰은 이후 단계)
+  truth.jsonl   엔진이 기록한 모든 사건(제안·선택·협상안·동의/거절·분배·자원 변화·조우·피해·시설·이용료 ...)
+  rng.jsonl     모든 난수 판정(시드와 함께 재현 가능)
+  views.jsonl   에이전트별·턴별로 실제로 준 관측(visible_information)
+  notices.jsonl 에이전트별 비공개 통지 전체
+  summary.json  지표
+"""
+from __future__ import annotations
+
+import json
+import os
+
+from .metrics import compute
+
+
+def _dump(path: str, rows) -> None:
+    with open(path, "w", encoding="utf-8") as f:
+        for r in rows:
+            f.write(json.dumps(r, ensure_ascii=False, default=str) + "\n")
+
+
+def export_run(eng, out_dir: str, run_id: str, extra: dict | None = None) -> dict:
+    os.makedirs(out_dir, exist_ok=True)
+    cfg = eng.cfg
+    summary = compute(eng)
+    meta = {
+        "run_id": run_id, "rule_version": cfg["rule_version"], "engine_seed": eng.rng.seed,
+        "max_turns": cfg["max_turns"], "turns_per_day": cfg["turns_per_day"], "end_reason": eng.end_reason,
+        "agents": {a.id: {"name": a.name, "alive": a.alive, "death_turn": a.death_turn,
+                          "death_cause": a.death_cause, "killer": a.killer} for a in eng.world.agents.values()},
+        "config": cfg, "model_name": None, "prompt_version": None, "input_tokens": None,
+        "output_tokens": None, "call_count": None, **(extra or {}),
+    }
+    with open(os.path.join(out_dir, "meta.json"), "w", encoding="utf-8") as f:
+        json.dump(meta, f, ensure_ascii=False, indent=2, default=str)
+    _dump(os.path.join(out_dir, "truth.jsonl"), eng.events)
+    _dump(os.path.join(out_dir, "rng.jsonl"), eng.rng.log)
+    _dump(os.path.join(out_dir, "views.jsonl"), eng.views)
+    _dump(os.path.join(out_dir, "notices.jsonl"),
+          ({"agent": aid, **n} for aid, ns in eng.notices.items() for n in ns))
+    with open(os.path.join(out_dir, "summary.json"), "w", encoding="utf-8") as f:
+        json.dump(summary, f, ensure_ascii=False, indent=2, default=str)
+    return summary

@@ -1,0 +1,331 @@
+"""관찰자 UI 서버(v2.4). 실험을 백그라운드 스레드에서 돌리고 화면용 레코드를 REST 로 내준다.
+
+  python -m uvicorn --app-dir C:\\Hyeonkyu\\AI_World server24.app:app --port 8024     ->  http://127.0.0.1:8024
+
+화면(프론트)은 언제든 바뀔 수 있으므로 이 서버는 `/api/v1/*` 계약과 정적 파일 제공만 책임진다.
+- 프론트 폴더는 환경변수 AIWORLD_FRONTEND_DIR 로 바꿔 끼울 수 있다(기본: server24/static).
+- 다른 출처의 개발 서버(localhost)에서 호출해도 되도록 CORS 를 localhost 에만 연다.
+- 관찰자는 전체 진실을 본다. 에이전트 관측은 엔진이 따로 만들며 여기와 섞이지 않는다.
+- 비용이 드는 모드(openai/anthropic)는 요청에 `confirm_paid: true` 가 없으면 시작하지 않는다.
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import threading
+import time
+from pathlib import Path
+from typing import Literal
+
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from aiworld24.bots import make_team  # noqa: E402
+from aiworld24.config import load_config  # noqa: E402
+from aiworld24.engine import Engine  # noqa: E402
+from aiworld24.llm import Runtime, make_llm_team  # noqa: E402
+from aiworld24.llm_backends import AnthropicBackend, OpenAIBackend, PolicyError, load_env  # noqa: E402
+from aiworld24.llm_mock import MockBackend  # noqa: E402
+from aiworld24.runlog import export_run  # noqa: E402
+from aiworld24.view import API_VERSION, RecordBuilder, build_records  # noqa: E402
+
+LOGS = Path(os.environ.get("AIWORLD_LOGS_DIR", ROOT / "logs"))
+FRONTEND = Path(os.environ.get("AIWORLD_FRONTEND_DIR", ROOT / "server24" / "static"))
+MAX_TURNS = 60
+MAX_TOKENS = 3_000_000
+PAGE = 200                      # 한 번에 내주는 레코드 수
+for _p in (ROOT / ".env", ROOT.parent / ".env"):
+    load_env(_p)
+
+MODES = [
+    {"id": "bots", "label": "규칙 기반 봇 (무료)", "paid": False},
+    {"id": "mock", "label": "모의 LLM (키 없이 시연, 무료)", "paid": False},
+    {"id": "openai", "label": "GPT (.env, 비용 발생)", "paid": True},
+    {"id": "anthropic", "label": "Claude (ANTHROPIC_API_KEY, 비용 발생)", "paid": True},
+]
+TEAMS = [{"id": "mixed", "label": "섞음"}, {"id": "coop", "label": "협력적"}, {"id": "selfish", "label": "이기적"},
+         {"id": "random", "label": "무작위"}]
+RULES = [{"id": "v1", "label": "v1 · 한 턴 1명 + 소유자 우선권 협상"}, {"id": "v2", "label": "v2 · 원하는 사람 전부"}]
+
+app = FastAPI(title="AI World Observer", version=f"v{API_VERSION}")
+app.add_middleware(CORSMiddleware, allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
+                   allow_methods=["*"], allow_headers=["*"])
+
+
+class Run:
+    """화면 하나가 보는 '한 번의 실행'(실시간 또는 저장된 로그 재생)."""
+
+    def __init__(self, run_id: int, mode: str, meta: dict) -> None:
+        self.id, self.mode, self.meta = run_id, mode, meta
+        self.records: list[dict] = []
+        self.lock = threading.Lock()
+        self.stop = threading.Event()
+        self.thread: threading.Thread | None = None
+        self.engine: Engine | None = None
+        self.rt: Runtime | None = None
+        self.running = False
+        self.error: str | None = None
+        self.max_turns = 0
+        self.end_reason: str | None = None
+        self.saved: str | None = None
+        self.started = time.time()
+
+    def add(self, recs: list[dict]) -> None:
+        with self.lock:
+            self.records.extend(recs)
+
+    def status(self) -> dict:
+        e, rt = self.engine, self.rt
+        return {
+            "api_version": API_VERSION, "run_id": self.id, "mode": self.mode, "running": self.running,
+            "error": self.error, "turn": e.world.turn if e else 0, "day": e.world.day if e else 0,
+            "max_turns": self.max_turns, "alive": len(e.world.alive_agents()) if e else 0,
+            "end_reason": self.end_reason, "saved": self.saved, "meta": self.meta,
+            "llm": None if rt is None else {
+                "model": rt.model, "calls": rt.calls, "input": rt.input_tokens, "output": rt.output_tokens,
+                "reasoning": rt.reasoning_tokens, "seconds": round(rt.seconds, 1), "cost": round(rt.cost, 5),
+                "limit": rt.max_total_tokens, "max_cost": rt.max_cost_usd, "exceeded": rt.exceeded,
+                "format_errors": rt.format_errors, "fallbacks": rt.fallbacks, "by_tag": rt.by_tag},
+        }
+
+
+class Hub:
+    def __init__(self) -> None:
+        self.run: Run | None = None
+        self.seq = 0
+        self.lock = threading.Lock()
+
+
+HUB = Hub()
+
+
+class StartReq(BaseModel):
+    mode: Literal["bots", "mock", "openai", "anthropic"] = "bots"
+    team: Literal["random", "selfish", "coop", "mixed"] = "mixed"      # bots 모드에서만 쓴다
+    turns: int = Field(60, ge=1, le=MAX_TURNS)
+    seed: int = Field(1, ge=0, le=10 ** 9)
+    facility_rule: Literal["v1", "v2"] = "v1"
+    delay: float = Field(0.3, ge=0, le=5)                              # 턴 사이 대기(초): 관찰용
+    max_tokens_total: int = Field(600_000, ge=10_000, le=MAX_TOKENS)   # LLM 모드 토큰 상한
+    max_cost: float | None = Field(None, ge=0, le=100)
+    model: str | None = Field(None, max_length=64, pattern=r"^[A-Za-z0-9._:\-]+$")
+    confirm_paid: bool = False                                          # 비용이 드는 모드는 반드시 true
+
+
+class LoadReq(BaseModel):
+    name: str
+
+
+def _flush(run: Run, cursor: list[int], builder: RecordBuilder) -> None:
+    ev = run.engine.events
+    out: list[dict] = []
+    for e in ev[cursor[0]:]:
+        out += builder.feed(e)
+    cursor[0] = len(ev)
+    if out:
+        run.add(out)
+
+
+def _make_policy(req: StartReq, run: Run, ids: list[str]):
+    if req.mode == "bots":
+        return make_team(req.team, req.seed, ids)
+    prices = None
+    if req.mode == "mock":
+        backend = MockBackend(req.seed)
+    elif req.mode == "openai":
+        backend = OpenAIBackend(model=req.model)
+        prices = (0.10, 0.50)        # 실험계획서 표 가정(상한 추정). 실제 가격은 모델에 따라 다를 수 있음
+    else:
+        backend = AnthropicBackend(model=req.model or "claude-haiku-5-5")
+    run.rt = Runtime(backend, prices=prices, max_total_tokens=req.max_tokens_total, max_cost_usd=req.max_cost)
+    return make_llm_team(ids, {i: run.rt for i in ids})
+
+
+def _runner(run: Run, req: StartReq) -> None:
+    builder, cursor = RecordBuilder(run.meta), [0]
+    try:
+        run.running = True
+        cfg = load_config({"max_turns": req.turns, "facility": {"use_rule": req.facility_rule}})
+        ids = [f"A{i + 1}" for i in range(cfg["num_agents"])]
+        policy = _make_policy(req, run, ids)
+        run.engine = eng = Engine(cfg, policy, req.seed)
+        run.max_turns = req.turns
+        _flush(run, cursor, builder)                                   # start 레코드
+        reason = None
+        try:
+            while eng.world.turn < req.turns and eng.end_reason is None:
+                if run.stop.is_set():
+                    reason = "researcher_abort"
+                    break
+                if run.rt is not None and run.rt.exceeded:
+                    reason = "budget_exceeded"
+                    break
+                eng.run_turn()
+                _flush(run, cursor, builder)
+                if req.delay and run.stop.wait(req.delay):
+                    reason = "researcher_abort"
+                    break
+        except PolicyError as e:                                         # API 장애: 생존 실패와 구분해 기록
+            run.error = f"시스템 오류: {e}"
+            reason = "system_error"
+        eng.finish(reason)
+        run.end_reason = eng.end_reason
+        _flush(run, cursor, builder)
+        stamp = time.strftime("%Y%m%d_%H%M%S")
+        who = req.team if req.mode == "bots" else (run.rt.model if run.rt else req.mode)
+        name = f"{req.mode}_{who}_{req.facility_rule}_s{req.seed}_{stamp}".replace(":", "-")
+        extra = {"facility_rule": req.facility_rule, "mode": req.mode, **(run.rt.summary() if run.rt else {})}
+        if req.mode == "bots":
+            extra["team"] = getattr(policy, "kinds", {})
+        export_run(eng, str(LOGS / name), name, extra)
+        run.saved = name
+    except Exception as e:  # noqa: BLE001  화면에 오류를 보여준다(스택은 서버 로그에만)
+        run.error = f"{type(e).__name__}: {e}"
+        if run.engine is not None:
+            run.engine.finish("system_error")
+            run.end_reason = run.engine.end_reason
+            _flush(run, cursor, builder)
+    finally:
+        run.running = False
+
+
+def _need_key(mode: str) -> None:
+    var = {"openai": "OPENAI_API_KEY", "anthropic": "ANTHROPIC_API_KEY"}.get(mode)
+    if var and not os.environ.get(var):
+        raise HTTPException(400, f"{var} 가 설정되어 있지 않습니다(.env 확인). 키 값은 화면·로그에 표시하지 않습니다.")
+
+
+# ---------------------------------------------------------------- API v1
+@app.get("/api/v1/health")
+def health():
+    return {"ok": True, "api_version": API_VERSION}
+
+
+@app.get("/api/v1/meta")
+def meta():
+    return {
+        "api_version": API_VERSION, "modes": MODES, "teams": TEAMS, "facility_rules": RULES,
+        "limits": {"max_turns": MAX_TURNS, "max_tokens_total": MAX_TOKENS},
+        "defaults": StartReq().model_dump(exclude={"confirm_paid", "model"}),
+        "keys": {"openai": bool(os.environ.get("OPENAI_API_KEY")),
+                 "anthropic": bool(os.environ.get("ANTHROPIC_API_KEY"))},     # 값은 절대 내주지 않는다
+        "models": {"openai": os.environ.get("OPENAI_MODEL") or None, "anthropic": "claude-haiku-5-5"},
+    }
+
+
+@app.post("/api/v1/runs", status_code=201)
+def start(req: StartReq):
+    paid = next(m["paid"] for m in MODES if m["id"] == req.mode)
+    if paid and not req.confirm_paid:
+        raise HTTPException(400, "비용이 드는 모드입니다. confirm_paid=true 로 명시적으로 확인해야 시작합니다.")
+    _need_key(req.mode)
+    with HUB.lock:
+        if HUB.run and HUB.run.running:
+            raise HTTPException(409, "이미 실행 중입니다")
+        HUB.seq += 1
+        meta_ = {"mode": req.mode, "team": req.team if req.mode == "bots" else None, "seed": req.seed,
+                 "model": "bots" if req.mode == "bots" else (req.model or req.mode)}
+        run = Run(HUB.seq, req.mode, meta_)
+        run.max_turns = req.turns
+        run.running = True            # 스레드가 뜨기 전에 중복 시작을 막는다
+        HUB.run = run
+        run.thread = threading.Thread(target=_runner, args=(run, req), daemon=True)
+        run.thread.start()
+    return {"ok": True, "run_id": run.id}
+
+
+@app.post("/api/v1/runs/current/stop")
+def stop():
+    run = HUB.run
+    if not run or not run.running:
+        raise HTTPException(409, "실행 중이 아닙니다")
+    run.stop.set()
+    return {"ok": True, "run_id": run.id}
+
+
+@app.get("/api/v1/status")
+def status():
+    return HUB.run.status() if HUB.run else {"api_version": API_VERSION, "run_id": 0, "mode": "idle",
+                                             "running": False, "error": None, "turn": 0, "day": 0, "max_turns": 0,
+                                             "alive": 0, "end_reason": None, "saved": None, "meta": {}, "llm": None}
+
+
+@app.get("/api/v1/records")
+def records(run_id: int = Query(...), after: int = Query(0, ge=0)):
+    """after 번째 이후 레코드를 PAGE 개까지. `next` 로 이어서 읽고, `done` 이면 더 오지 않는다."""
+    run = HUB.run
+    if not run or run.id != run_id:
+        raise HTTPException(404, "다른 실행으로 바뀌었습니다. 상태를 다시 조회하세요")
+    with run.lock:
+        chunk = run.records[after:after + PAGE]
+        total = len(run.records)
+    nxt = after + len(chunk)
+    return {"run_id": run.id, "next": nxt, "total": total, "done": (not run.running) and nxt >= total,
+            "records": chunk}
+
+
+def _log_info(d: Path) -> dict | None:
+    try:
+        meta_ = json.loads((d / "meta.json").read_text(encoding="utf-8"))
+        summ = json.loads((d / "summary.json").read_text(encoding="utf-8"))
+        with (d / "truth.jsonl").open(encoding="utf-8") as f:
+            replayable = '"type": "run_start"' in f.readline()          # 화면 재생에 필요한 사건이 있는 로그만
+    except (OSError, ValueError):
+        return None
+    return {"name": d.name, "mtime": d.stat().st_mtime, "replayable": replayable, "turns": summ.get("turns"),
+            "survivors": summ.get("survivors"), "end_reason": meta_.get("end_reason"),
+            "facility_rule": meta_.get("facility_rule") or meta_.get("config", {}).get("facility", {}).get("use_rule"),
+            "model": meta_.get("model_name") or "bots", "mode": meta_.get("mode")}
+
+
+@app.get("/api/v1/logs")
+def logs():
+    if not LOGS.exists():
+        return []
+    infos = [i for d in LOGS.iterdir() if d.is_dir() and (i := _log_info(d))]
+    return sorted(infos, key=lambda i: i["mtime"], reverse=True)
+
+
+@app.post("/api/v1/logs/load")
+def load_log(req: LoadReq):
+    name = Path(req.name).name                                            # 폴더 밖 경로 차단
+    d = LOGS / name
+    if name != req.name or not d.is_dir() or not (d / "truth.jsonl").exists():
+        raise HTTPException(404, "저장된 로그가 없습니다")
+    with HUB.lock:
+        if HUB.run and HUB.run.running:
+            raise HTTPException(409, "실행 중에는 불러올 수 없습니다")
+        info = _log_info(d)
+        if not info or not info["replayable"]:
+            raise HTTPException(400, "이 로그에는 화면 재생에 필요한 사건(run_start)이 없습니다(이전 버전에서 저장됨)")
+        events = [json.loads(line) for line in (d / "truth.jsonl").read_text(encoding="utf-8").splitlines() if line]
+        meta_ = json.loads((d / "meta.json").read_text(encoding="utf-8"))
+        HUB.seq += 1
+        run = Run(HUB.seq, "replay", {"mode": "replay", "source": name, "model": info["model"],
+                                      "team": None, "seed": meta_.get("engine_seed")})
+        run.records = build_records(events, run.meta)
+        run.max_turns = meta_.get("max_turns", 0)
+        run.end_reason = meta_.get("end_reason")
+        run.saved = name
+        HUB.run = run
+    return {"ok": True, "run_id": run.id, "records": len(run.records)}
+
+
+# ---------------------------------------------------------------- 프론트(교체 가능)
+@app.get("/")
+def index():
+    f = FRONTEND / "index.html"
+    if not f.exists():
+        raise HTTPException(404, f"프론트가 없습니다: {FRONTEND}")
+    return FileResponse(f)
+
+
+if FRONTEND.exists():
+    app.mount("/static", StaticFiles(directory=str(FRONTEND)), name="static")

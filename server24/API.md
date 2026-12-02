@@ -1,0 +1,90 @@
+# 관찰자 API v1 (`/api/v1`)
+
+화면(프론트)은 언제든 바뀔 수 있다. 서버와 화면의 **유일한 계약**은 이 문서의 REST 와 레코드 형식이다.
+화면을 새로 만들거나 교체해도 서버는 그대로 둔다.
+
+- 기본 화면: `server24/static/` (순수 HTML/CSS/JS, 빌드 없음). 다른 프론트 폴더를 쓰려면
+  환경변수 `AIWORLD_FRONTEND_DIR=<폴더>` 로 서버를 띄운다(`/` 가 그 폴더의 `index.html`, `/static/*` 이 그 폴더).
+- 별도 개발 서버(예: Vite)에서 호출해도 된다. CORS 는 `localhost`·`127.0.0.1` 출처에만 열려 있다.
+- 자동 생성 문서: 서버를 띄운 뒤 `/docs`(OpenAPI).
+- `api_version` 이 바뀌면 이 문서와 `aiworld24/view.py` 의 `API_VERSION` 을 같이 올린다. 화면은 `/meta` 의
+  `api_version` 을 확인해 불일치를 경고한다(기본 화면이 그렇게 한다).
+- 서버 실행: `python -m uvicorn --app-dir C:\Hyeonkyu\AI_World server24.app:app --port 8024`
+
+## 엔드포인트
+
+| 메서드 | 경로 | 설명 |
+|---|---|---|
+| GET | `/api/v1/health` | `{ok, api_version}` |
+| GET | `/api/v1/meta` | 선택지·기본값·한도·키 보유 여부(`keys.openai/anthropic` 은 boolean 뿐, 값은 절대 안 줌) |
+| POST | `/api/v1/runs` | 실행 시작. 본문 `StartReq`. `201 {ok, run_id}` |
+| POST | `/api/v1/runs/current/stop` | 현재 실행 중지(`researcher_abort` 로 기록) |
+| GET | `/api/v1/status` | 현재 실행 상태(진행·종료 사유·LLM 사용량) |
+| GET | `/api/v1/records?run_id=&after=` | 레코드를 `after` 번째부터 최대 200개. `{run_id, next, total, done, records}` |
+| GET | `/api/v1/logs` | 저장된 실행 목록(재생 가능 여부 포함) |
+| POST | `/api/v1/logs/load` | 저장된 로그를 현재 화면용 실행으로 불러온다. `{name}` |
+
+### StartReq
+| 필드 | 값 | 비고 |
+|---|---|---|
+| `mode` | `bots` / `mock` / `openai` / `anthropic` | `openai`·`anthropic` 은 비용 발생 |
+| `team` | `mixed` / `coop` / `selfish` / `random` | `bots` 에서만 의미 |
+| `turns` | 1~60 | |
+| `seed` | 0 이상 | |
+| `facility_rule` | `v1` / `v2` | 시설 이용 규칙(비교 실험) |
+| `delay` | 0~5 (초) | 턴 사이 대기(관찰용) |
+| `max_tokens_total` | 10,000~3,000,000 | LLM 모드 상한(턴 사이에 확인) |
+| `max_cost` | 0~100 (USD) 또는 null | |
+| `model` | 문자열 또는 null | 영문·숫자·`._:-` |
+| `confirm_paid` | boolean | **유료 모드는 `true` 가 아니면 400** |
+
+오류: `400`(검증·키 없음·유료 확인 누락), `404`(없는 로그/다른 실행), `409`(이미 실행 중/실행 중이 아님), `422`(형식).
+본문은 `{"detail": "..."}`.
+
+## 레코드 (`records[]`)
+모든 레코드는 `v`(=api_version), `kind`, `turn` 을 가진다. 실행당 순서는 `start` → `turn`×N → `end`.
+각 줄(`Line`)은 한국어 문장 `text` 와 구조화 원본 `data` 를 함께 가지므로, 다른 화면은 문장을 그대로 쓰거나
+`data` 로 직접 그릴 수 있다.
+
+### `start`
+```
+{ v, kind:"start", turn:0,
+  run:{ rule_version, seed, max_turns, turns_per_day, facility_rule, mode, team, model, source? },
+  agents:{ "A1":{name, index}, ... }, pools_max:{berry,fish,water,wood,stone}, state:State }
+```
+
+### `turn`
+```
+{ v, kind:"turn", turn, day, turn_of_day,
+  plans:[{agent, type, action, label, thought, ko}],            // thought=영어 원문, ko=한국어 요약(LLM만)
+  proposals:[{id, proposer, participants, action, label, status, reasons}],   // status PROPOSED|FORMED|FAILED
+  groups:[{id, proposal, proposer, participants, action, label, weapons, status, allocation, cancel_reason}],
+  negotiations:[{group, context, label, participants, rounds:[{round, by, allocation, votes, ok}],
+                 ok, reason, allocation, done, step,
+                 format,                                          // "rounds"(라운드 협상) | "chat"(자유 대화)
+                 messages?:[{agent, text, ko?, thought?, end, allocation?, accept?, offer?}],   // format=chat
+                 outcome?:{user, take_offer, offer}, facility?}], // context="facility"(시설분배협상): 소유자 결정 결과
+                                                                  // step 0 = 실행 전, n = 그 실행 단위 중
+  queue:[{n, ids, group, type, label}],                          // 엔진이 정한 실행 순서(에이전트에겐 비공개)
+  prelude:[Line], steps:[Step], wrapup:[Line], deaths:[{agent, cause}],
+  state:State, usage:Usage, llm:{calls,input,output,cost} }      // usage=누적, llm=이번 턴
+Step = { n, unit:"solo"|"group", ids, group, type, action, label, lines:[Line], conversation:Conv|null }
+Conv = { ids:[보낸이, 받은이], messages:[{agent, text, ko, thought, trade, accept, end}], trade, trade_ok }
+Line = { kind, text, tone:""|"good"|"bad"|"warn", agents:[...], data:{...} }
+State = { agents:{ id:{name, hp, alive, inv:{berry,fish,water,wood,stone,food}, equipment, death} },
+          pools:{...}, warehouse:{...}, facilities:[{kind, level, owner, ready_turn}], posts:[{turn, author, text}] }
+Usage = { calls, input, output, reasoning, cost, seconds, by_agent:{id:{calls,input,output,reasoning}},
+          by_tag:{tag:{calls,input,output}} }
+```
+
+### `end`
+`{ v, kind:"end", turn, reason, alive:[...], text }` — `reason`: `max_turns` / `all_dead` / `researcher_abort` /
+`budget_exceeded` / `system_error`. 시스템 오류·연구자 중단·예산 중단은 에이전트의 생존 실패가 아니다(규칙서 18.2).
+
+## 화면을 바꿀 때
+1. 레코드는 **읽기 전용 관찰자 데이터**(전체 진실)다. 에이전트 관측과 섞이지 않는다.
+2. 새 필드는 추가만 하고 기존 필드의 뜻·이름은 `api_version` 을 올리지 않고 바꾸지 않는다.
+3. 엔진에 새 사건을 추가하면 `aiworld24/view.py` 의 변환도 추가한다. 빠뜨리면 `tests/test_view.py` 가 실패한다.
+4. 진행 중에는 `status.running` 이 true. 폴링 주기는 실행 중 0.5초, 평시 1.5초를 권장한다(기본 화면 기준).
+5. 로그 재생은 서버가 저장한 `truth.jsonl` 을 같은 변환기(`build_records`)로 다시 만든 레코드를 내준다.
+   `run_start` 가 없는 예전 로그는 `replayable:false` 이며 불러올 수 없다.

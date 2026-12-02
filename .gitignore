@@ -1,0 +1,13 @@
+# 비밀키: 절대 올리지 않는다
+.env
+.env.*
+!.env.example
+
+# 실행 산출물
+logs/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# 개인 환경(절대경로 포함)
+.claude/

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="aiworld-api" content="1">
+<title>AI World v2.4 · 관찰자</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<!-- 이 화면은 /api/v1 REST 계약(server24/API.md)만 사용한다. 다른 프론트로 교체해도 서버는 그대로다. -->
+<header>
+  <h1>🏝 AI World: The Island <span class="muted">v2.4</span></h1>
+  <span class="stat" id="stTurn">—</span>
+  <span class="stat" id="stAlive"></span>
+  <span class="stat muted" id="stMode"></span>
+  <span class="stat err" id="stErr"></span>
+  <span class="stat tok" id="stTok" hidden title="입력+출력 토큰 누적 (상한 대비)"></span>
+  <span class="sep"></span>
+  <div class="row">
+    <select id="mode" title="실행 방식"></select>
+    <select id="team" title="규칙 봇 팀 구성"></select>
+    <select id="rule" title="시설 이용 규칙(비교 실험)"></select>
+    <label class="muted">턴 <input id="turns" type="number" value="60" min="1" max="60"></label>
+    <label class="muted">시드 <input id="seed" type="number" value="1" min="0"></label>
+    <label class="muted" title="턴 사이 대기(초)">대기 <input id="delay" type="number" value="0.3" step="0.1" min="0" max="5"></label>
+    <label class="muted llm-only" title="입력+출력 토큰 상한. 넘으면 턴 사이에 중단됩니다">토큰상한 <input id="tokcap" type="number" value="600000" step="50000" min="10000" style="width:96px"></label>
+    <label class="muted paid-only" title="이 실행은 API 비용이 발생합니다"><input id="paid" type="checkbox"> 비용 발생 확인</label>
+    <button class="primary" id="btnStart">▶ 시작</button>
+    <button id="btnStop" disabled>■ 중지</button>
+  </div>
+  <span class="sep"></span>
+  <div class="row">
+    <select id="logSel"></select><button id="btnLoad">불러오기</button>
+  </div>
+  <span class="warnbox" id="verWarn" hidden></span>
+</header>
+
+<main>
+  <section class="col" id="agents"></section>
+  <section class="col" id="center"></section>
+  <section class="col">
+    <div class="tabs" id="tabs">
+      <button data-t="conv" class="on">대화</button><button data-t="neg">동행·협상</button>
+      <button data-t="log">전체 로그</button><button data-t="env">환경</button><button data-t="llm">LLM</button>
+    </div>
+    <div id="side"></div>
+  </section>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>
