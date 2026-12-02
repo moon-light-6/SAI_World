@@ -74,8 +74,8 @@ class BotBase:
                         return {"text": "이렇게 나누자", "allocation": alloc, "end": False}
             return {"text": "", "end": True}
         if ctx["kind"] == "facility":
-            # 신청자는 한 번만 말하며 소유자에게 줄 추가 대가를 내건다. 소유자와 이미 말한 사람은 마친다.
-            key = ("facility", ctx.get("facility"), a.id)
+            # 신청자는 협상마다 한 번만 말하며 소유자에게 줄 추가 대가를 내건다. 소유자와 이미 말한 사람은 마친다.
+            key = ("facility", eng.world.turn, ctx.get("facility"), a.id)   # 턴마다 한 번씩 말한다
             if a.id != ctx["owner"] and a.id in ctx["applicants"] and key not in self._spoke:
                 self._spoke.add(key)
                 offer = self.fac_offer(eng, a, ctx)

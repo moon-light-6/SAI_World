@@ -52,7 +52,7 @@ MODES = [
 ]
 TEAMS = [{"id": "mixed", "label": "섞음"}, {"id": "coop", "label": "협력적"}, {"id": "selfish", "label": "이기적"},
          {"id": "random", "label": "무작위"}]
-RULES = [{"id": "v1", "label": "v1 · 한 턴 1명 + 소유자 우선권 협상"}, {"id": "v2", "label": "v2 · 원하는 사람 전부"}]
+RULES = [{"id": "v1", "label": "v1 · 한 턴 1명 + 신청 겹치면 자유 대화 후 소유자 결정"}, {"id": "v2", "label": "v2 · 원하는 사람 전부"}]
 
 app = FastAPI(title="AI World Observer", version=f"v{API_VERSION}")
 app.add_middleware(CORSMiddleware, allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
@@ -310,7 +310,10 @@ def load_log(req: LoadReq):
         HUB.seq += 1
         run = Run(HUB.seq, "replay", {"mode": "replay", "source": name, "model": info["model"],
                                       "team": None, "seed": meta_.get("engine_seed")})
-        run.records = build_records(events, run.meta)
+        try:
+            run.records = build_records(events, run.meta)
+        except (KeyError, TypeError, ValueError, StopIteration) as ex:          # 사건 형식이 다른 이전 버전 로그
+            raise HTTPException(400, f"이 로그는 현재 화면 형식과 맞지 않아 재생할 수 없습니다(이전 버전에서 저장됨: {ex!r})")
         run.max_turns = meta_.get("max_turns", 0)
         run.end_reason = meta_.get("end_reason")
         run.saved = name

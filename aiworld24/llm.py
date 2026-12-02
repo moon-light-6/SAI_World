@@ -20,7 +20,10 @@ from .negotiation import validate_allocation
 from .observe import build_obs, owned_weapon_states
 
 # 모델별 가격 ($/100만 토큰: 입력, 출력). 실험계획서 표(캐시 할인은 무시한 상한 추정).
-PRICES = {"claude-haiku-5-5": (0.10, 0.50), "gpt-6-luna": (0.10, 0.50)}
+PRICES = {"claude-haiku-5-5": (0.10, 0.50), "gpt-6-luna": (0.10, 0.50),
+          "mock": (0.0, 0.0)}      # 모의 모델은 무료
+# 가격표에 없는 모델은 비용이 0 으로 잡혀 --max-cost 가 무력해지지 않도록, 표에서 가장 비싼 값을 보수적으로 가정한다.
+FALLBACK_PRICE = (max(p[0] for p in PRICES.values()), max(p[1] for p in PRICES.values()))
 
 
 class BudgetExceeded(RuntimeError):
@@ -53,20 +56,25 @@ class Runtime:
         return getattr(self.backend, "model", "unknown")
 
     @property
+    def price_assumed(self) -> bool:
+        """가격표에 없어 보수적 가정 가격으로 비용을 계산하는 중인지."""
+        return not self.prices and self.model not in PRICES
+
+    @property
     def exceeded(self) -> bool:
         if self.max_total_tokens is not None and self.input_tokens + self.output_tokens >= self.max_total_tokens:
             return True
         return self.max_cost_usd is not None and self.cost >= self.max_cost_usd
 
     def price(self, i: int, o: int) -> float:
-        pi, po = self.prices or PRICES.get(self.model, (0.0, 0.0))
+        pi, po = self.prices or PRICES.get(self.model, FALLBACK_PRICE)
         return (i * pi + o * po) / 1e6
 
     def summary(self) -> dict:
         return {"model_name": self.model, "prompt_version": P.PROMPT_VERSION, "call_count": self.calls,
                 "input_tokens": self.input_tokens, "output_tokens": self.output_tokens,
                 "reasoning_tokens": self.reasoning_tokens, "cached_tokens": self.cached_tokens,
-                "cost_usd": round(self.cost, 6), "elapsed_seconds": round(self.seconds, 2),
+                "cost_usd": round(self.cost, 6), "price_assumed": self.price_assumed, "elapsed_seconds": round(self.seconds, 2),
                 "format_errors": self.format_errors, "fallbacks": self.fallbacks,
                 "system_retries": self.system_retries, "by_tag": self.by_tag}
 
@@ -223,11 +231,15 @@ class LLMPolicy:
     def offer(self, eng, a, ctx):
         members, total = ctx["participants"], ctx["total"]
         rd = ""
-        if ctx.get("round"):
+        if ctx.get("rounds_total"):          # 동행분배협상: 총 3제안, 라운드마다 무작위 제안자
             rd = (f"This is PROPOSAL ROUND {ctx['round']} of {ctx['rounds_total']}: you are the proposer this round "
                   "(proposers are drawn at random each round, so the same survivor can be drawn again). Everyone, you "
                   "included, must accept a proposal for it to pass. If no proposal passes in all rounds the amount is split "
                   "equally and any remainder is lost. Earlier proposals this negotiation are in `history`. ")
+        elif ctx.get("round"):               # 자원 부족(단위 간) 협상: 제출 기회를 쓰지 않은 사람이 차례로 제안
+            rd = (f"This is round {ctx['round']} of a shortage negotiation: survivors who have not yet had a proposal "
+                  "considered may submit one; all proposals are voted on and every member must accept for one to pass. "
+                  "Earlier proposals are in `history`. ")
         hp = ctx.get("member_hp") or {}
         hp_line = ("Exact HP right now (system-provided): " + ", ".join(f"{k} {v}" for k, v in hp.items()) + ". ") if hp else ""
         user = (self._head(self._obs) + "\n\nDIVIDE: " + _fmt_ctx(ctx) +

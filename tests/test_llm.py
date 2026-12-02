@@ -258,13 +258,13 @@ def test_budget_flag_by_tokens_and_cost():
     assert rt2.exceeded
 
 
-def test_runtime_price_known_models_and_unknown_is_free():
+def test_runtime_price_known_models_and_unknown_is_priced_conservatively():
     class B:
         model = "claude-haiku-5-5"
     assert Runtime(B()).price(1_000_000, 1_000_000) == pytest.approx(0.60)
     class U:
         model = "something-else"
-    assert Runtime(U()).price(10 ** 6, 10 ** 6) == 0.0
+    assert Runtime(U()).price(10 ** 6, 10 ** 6) == pytest.approx(0.60)   # 가격표에 없으면 보수적 가정
 
 
 # ---------------------------------------------------------------- 기억 (규칙서 16장)
@@ -410,3 +410,28 @@ def test_anthropic_backend_parses_text_usage_and_effort():
     assert (r.text, r.input_tokens, r.output_tokens, r.cached_tokens, r.stop) == ('{"a":1}', 50, 9, 30, "end")
     assert seen["model"] == "claude-haiku-5-5" and seen["output_config"]["effort"] == "low"
     assert seen["output_config"]["format"]["type"] == "json_schema"
+
+
+def test_offer_prompt_works_for_scarcity_negotiation_context_without_rounds_total():
+    """자원 부족(단위 간) 협상은 rounds_total 없이 round 만 준다. 이전에 KeyError 로 실제 실행이 죽었다."""
+    eng, rt, be = game(turns=1)
+    eng.run()
+    pol = eng.planner.bots["A1"]
+    ids = ["A1", "A2"]
+    base = {"participants": ids, "total": 4, "resource": "wood", "kind": "scarcity", "initial": True, "history": []}
+    pol.offer(eng, eng.world.agents["A1"], {**base, "round": 1})
+    pol.offer(eng, eng.world.agents["A1"], {**base, "round": 2, "initial": False})
+    pol.offer(eng, eng.world.agents["A1"], {**base, "round": 1, "rounds_total": 3})      # 동행분배협상
+    prompts = [u for k, u in be.prompts if k == "offer"][-3:]
+    assert "shortage negotiation" in prompts[0] and "PROPOSAL ROUND 1 of 3" in prompts[2]
+
+
+def test_unknown_model_is_priced_conservatively_so_cost_cap_still_works():
+    class B:
+        model = "some-future-model"
+    rt = Runtime(B())
+    assert rt.price_assumed and rt.price(1_000_000, 0) > 0
+    assert not Runtime(B(), prices=(1.0, 2.0)).price_assumed
+    class K:
+        model = "claude-haiku-5-5"
+    assert not Runtime(K()).price_assumed

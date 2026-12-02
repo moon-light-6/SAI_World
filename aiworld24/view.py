@@ -404,6 +404,8 @@ class RecordBuilder:
                 return (f"🏭 {FAC.get(e['facility'])} 시설 신청 {self.nms(e['applicants'])} → 협상 실패, 아무도 이용 못 함"),                     "bad", list(e["applicants"])
             return (f"🏭 {FAC.get(e['facility'])} 시설 신청 {self.nms(e['applicants'])} → 소유자가 이용자 {nm(e['chosen'])} 결정"
                     + (" (추가 대가 수락)" if e.get("take_offer") else "")), "", list(e["applicants"])
+        if t == "facility_negotiation_failed":
+            return (f"✖ {FAC.get(e['facility'])} 시설분배협상 실패: 소유자가 이용자를 정하지 않아 아무도 이용하지 못함"),                 "bad", list(e["applicants"])
         if t == "facility_side_payment":
             if e["ok"]:
                 return (f"💰 {nm(e['payer'])} 이(가) {FAC.get(e['facility'])} 시설 추가 대가 {items_text(e['items'])}을 "

@@ -286,3 +286,35 @@ def test_v2_never_opens_facility_chat():
         e = play("mixed", s, "v2")
         assert not [x for x in e.events if x["type"] == "free_chat" and x["chat"] == "facility"]
         assert not ev(e, "facility_applicants")
+
+
+# ---------------------------------------------------------------- 코드 검토 후 회귀 테스트
+def test_bot_offers_again_in_later_turns_not_just_once_per_game():
+    """봇의 '이미 말했는지' 기록이 턴을 포함해야 한다(이전엔 한 판에 한 번만 대가를 냈다)."""
+    pol = make_team("selfish", 1, IDS)
+    e = Engine(load_config({"facility": {"use_rule": "v1"}}), pol, 1)
+    e.world.facilities["water"] = Facility("water", 1, "A1", 0)
+    for a in e.world.agents.values():
+        a.inv.add("water", 5)
+    turns_with_offer = set()
+    for _ in range(3):
+        e.world.turn += 1
+        for i in ("A2", "A3"):
+            ctx = {"kind": "facility", "facility": "water", "owner": "A1", "applicants": ["A2", "A3"],
+                   "offers": {}, "history": [], "participants": ["A1", "A2", "A3"]}
+            pol.plan(e, e.world.agents[i])                      # 관측을 갱신한다
+            r = pol.speak(e, e.world.agents[i], ctx)
+            if r.get("offer"):
+                turns_with_offer.add(e.world.turn)
+    assert len(turns_with_offer) == 3
+
+
+def test_failed_facility_negotiation_has_a_screen_line_and_no_unhandled_event():
+    from aiworld24.view import RecordBuilder
+    pol = RP({"A2": use(), "A3": use()}, decide=None)
+    e = eng(pol, "v1")
+    e.run_turn()
+    b = RecordBuilder()
+    for x in e.events:
+        b.feed(x)
+    assert "facility_negotiation_failed" not in b.unhandled
