@@ -231,6 +231,7 @@ def test_budget_is_checked_against_the_total_of_all_runtimes():
 # ---------------------------------------------------------------- 서버 llm 모드
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("max_count", "6")
     monkeypatch.setattr(srv, "LOGS", tmp_path / "logs")
     monkeypatch.setattr(srv, "BACKEND_FACTORY", factory)
     srv.HUB.run, srv.HUB.seq = None, 0
@@ -369,6 +370,7 @@ def args(tmp_path, **kw):
 
 
 def set_env(monkeypatch, **kw):
+    monkeypatch.setenv("max_count", "6")
     for s in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
         for k in (f"agent_{s}", f"AGENT_{s}", f"{s}_count", f"{s}_COUNT"):
             monkeypatch.setenv(k, "")

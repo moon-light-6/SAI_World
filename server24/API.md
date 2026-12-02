@@ -38,6 +38,7 @@
 | `max_cost` | 0~100 (USD) 또는 null | |
 | `model` | 문자열 또는 null | 영문·숫자·`._:-` |
 | `confirm_paid` | boolean | **유료 모드는 `true` 가 아니면 400** |
+| `initial_resources` | `{A:{berry,fish,water,wood,stone}, ...}` 또는 생략 | 현재 모든 에이전트의 자원별 정수 0~20. 생략 시 기존 기본값. `GET /meta`의 `initial_resources`가 ID·기본값·범위를 제공 |
 
 오류: `400`(검증·키 없음·유료 확인 누락), `404`(없는 로그/다른 실행), `409`(이미 실행 중/실행 중이 아님), `422`(형식).
 본문은 `{"detail": "..."}`.
@@ -50,7 +51,7 @@
 ### `start`
 ```
 { v, kind:"start", turn:0,
-  run:{ rule_version, seed, max_turns, turns_per_day, facility_rule, mode, team, model, source? },
+  run:{ rule_version, seed, max_turns, turns_per_day, facility_rule, mode, team, model, initial_resources?, source? },
   agents:{ "A1":{name, index}, ... }, pools_max:{berry,fish,water,wood,stone}, state:State }
 ```
 

@@ -93,6 +93,15 @@ table.tk td,table.tk th{padding:2px 4px;text-align:right;border-bottom:1px dashe
 table.tk th{color:var(--muted);font-weight:600} table.tk td:first-child,table.tk th:first-child{text-align:left}
 .empty{color:var(--muted);padding:20px;text-align:center}
 .warnbox{border:1px solid var(--warn);color:var(--warn);border-radius:8px;padding:4px 10px;font-size:12px}
+.initial-panel{flex-basis:100%;border-top:1px solid var(--line);padding-top:5px}
+.initial-panel summary{cursor:pointer;font-weight:600}
+.initial-panel p{margin:4px 0}
+.initial-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:6px;max-height:280px;overflow:auto}
+.initial-agent{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:6px;border:1px solid var(--line);border-radius:7px;background:var(--panel2)}
+.initial-agent b{min-width:20px}
+.initial-agent label{display:inline-flex;align-items:center;gap:3px;font-size:12px}
+.initial-agent input{width:48px;font-size:12px;padding:2px 3px}
+.initial-agent input:invalid{border-color:var(--bad)}
 @media (max-width:1100px){ main{grid-template-columns:1fr} section.col{max-height:70vh} }
 
 .refl .rh{display:flex;gap:6px;align-items:center;margin-bottom:4px}

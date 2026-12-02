@@ -125,7 +125,8 @@ class RecordBuilder:
         if t == "run_start":
             self.names = {i: a["name"] for i, a in e["agents"].items()}
             run = {"rule_version": e["rule_version"], "seed": e["seed"], "max_turns": e["max_turns"],
-                   "turns_per_day": e["turns_per_day"], "facility_rule": e["facility_rule"], **self.meta}
+                   "turns_per_day": e["turns_per_day"], "facility_rule": e["facility_rule"],
+                   **({"initial_resources": e["initial_resources"]} if "initial_resources" in e else {}), **self.meta}
             return [{"v": API_VERSION, "kind": "start", "turn": 0, "run": run,
                      "agents": {i: {"name": a["name"], "index": n} for n, (i, a) in enumerate(e["agents"].items())},
                      "pools_max": e["pools_max"], "state": e["state"]}]

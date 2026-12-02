@@ -195,7 +195,8 @@ function renderCenter() {
   let h = `<div class="turnbar"><button id="prev">◀</button><span class="big">${t === 0 ? "시작 상태" : `${r ? r.day + "일차 · " : ""}${t}턴`}</span><button id="next">▶</button>
     <input type="range" id="slider" min="0" max="${S.maxTurn}" value="${t}"><label class="muted"><input type="checkbox" id="live" ${S.live ? "checked" : ""}> 최신 턴 따라가기</label></div>`;
   if (t === 0 || !r) {
-    h += `<div class="card">모든 개체는 같은 초기 상태(HP 100, 식량 6, 식수 6)로 시작합니다. 시설 이용 규칙: <b>${esc(S.start.run.facility_rule)}</b> · 규칙서 ${esc(S.start.run.rule_version)} · 시드 ${esc(S.start.run.seed)}</div>`;
+    const initial = S.start.run.initial_resources;
+    h += `<div class="card">시작 상태: HP 100 · ${initial ? Object.entries(initial).map(([id, v]) => `${esc(id)} ${esc(itemsText(v))}`).join(" · ") : "초기 자원은 개체 카드 참조"}<br>시설 이용 규칙: <b>${esc(S.start.run.facility_rule)}</b> · 규칙서 ${esc(S.start.run.rule_version)} · 시드 ${esc(S.start.run.seed)}</div>`;
     el.innerHTML = h + (S.end ? `<div class="card"><b>${esc(S.end.text)}</b></div>` : ""); bindNav(); return;
   }
   h += "<h2>① 계획 — 각자 독립적으로 세운 계획과 생각</h2>";
@@ -315,6 +316,29 @@ function renderSide() {
 const PROV_ICON = { anthropic: "🟠", openai: "🟢", google: "🔵", xai: "⚫" };
 const PROV_COLOR = { anthropic: "#d97757", openai: "#19a37f", google: "#4285f4", xai: "#555" };
 const MODEL_RE = /^[A-Za-z0-9._:\/-]{1,80}$/;
+function initialInfo() {
+  const cfg = S.meta?.initial_resources;
+  if (!cfg || !S.initialResources) return { ok: false, msg: "초기 자원 설정을 불러오지 못했습니다" };
+  for (const id of cfg.agent_ids) for (const kind of cfg.kinds) {
+    const value = S.initialResources[id]?.[kind];
+    if (!Number.isInteger(value) || value < cfg.minimum || value > cfg.maximum)
+      return { ok: false, msg: `${id} ${RES[kind]}: ${cfg.minimum}~${cfg.maximum} 사이 정수를 입력하세요` };
+  }
+  return { ok: true, msg: "" };
+}
+function renderInitial() {
+  const cfg = S.meta.initial_resources;
+  $("#initialGrid").innerHTML = cfg.agent_ids.map(id => `<div class="initial-agent"><b>${esc(id)}</b>${cfg.kinds.map(kind =>
+    `<label>${RES[kind]} <input type="number" min="${cfg.minimum}" max="${cfg.maximum}" step="1" data-agent="${esc(id)}" data-kind="${kind}" value="${S.initialResources[id][kind]}"></label>`).join("")}</div>`).join("");
+  $("#initialGrid").addEventListener("input", e => {
+    const input = e.target, id = input.dataset.agent, kind = input.dataset.kind;
+    if (!id || !kind) return;
+    S.initialResources[id][kind] = input.value.trim() === "" ? NaN : Number(input.value);
+    const state = initialInfo();
+    $("#initialError").textContent = state.msg;
+    $("#btnStart").disabled = !!S.status.running || !state.ok || (modeInfo()?.id === "llm" && !compInfo().ok);
+  });
+}
 const provInfo = id => S.meta?.composition?.providers?.find(p => p.id === id);
 function compInfo() {            // 현재 입력한 구성의 합과 시작 가능 여부(서버 검사와 같은 규칙)
   const c = S.meta?.composition, rows = S.comp?.rows || [];
@@ -389,8 +413,9 @@ function renderTop() {
   $("#team").hidden = !(mi && mi.id === "bots");
   renderComp();
   const needComp = mi && mi.id === "llm" && S.comp && !compInfo().ok;
-  $("#btnStart").disabled = !!s.running || !!needComp; $("#btnStop").disabled = !s.running;
-  $("#btnStart").title = needComp ? compInfo().msg : "";
+  const initial = initialInfo();
+  $("#btnStart").disabled = !!s.running || !!needComp || !initial.ok; $("#btnStop").disabled = !s.running;
+  $("#btnStart").title = needComp ? compInfo().msg : initial.msg;
   $("#btnLoad").disabled = !!s.running;
 }
 function render() { if (S.live) S.sel = S.maxTurn; renderTop(); renderAgents(); renderCenter(); renderSide(); }
@@ -426,6 +451,9 @@ async function init() {
   S.meta = await API.meta();
   if (S.meta.api_version !== API_VERSION) { const w = $("#verWarn"); w.hidden = false; w.textContent = `API 버전 불일치: 서버 v${S.meta.api_version}, 화면 v${API_VERSION}`; }
   const d = S.meta.defaults;
+  { const cfg = S.meta.initial_resources;
+    S.initialResources = Object.fromEntries(cfg.agent_ids.map(id => [id, { ...cfg.defaults }]));
+    renderInitial(); }
   { const c = S.meta.composition, env = c?.entries || [];     // .env 의 구성이 초기 행, 없으면 Claude 기본 모델 하나
     S.comp = { rows: env.length ? env.map(e => ({ ...e })) : [{ provider: "anthropic", model: S.meta.models?.anthropic || "", count: c?.num_agents || 6 }] }; }
   fill("#mode", S.meta.modes, d.mode); fill("#team", S.meta.teams, d.team); fill("#rule", S.meta.facility_rules, d.facility_rule);
@@ -438,7 +466,9 @@ async function init() {
   $("#mode").addEventListener("change", renderTop);
   $("#btnStart").onclick = async () => {
     const mi = modeInfo(), body = { mode: mi.id, team: $("#team").value, turns: +$("#turns").value, seed: +$("#seed").value,
-      facility_rule: $("#rule").value, delay: +$("#delay").value, max_tokens_total: $("#tokunl").checked ? null : +$("#tokcap").value, confirm_paid: $("#paid").checked };
+      facility_rule: $("#rule").value, delay: +$("#delay").value, max_tokens_total: $("#tokunl").checked ? null : +$("#tokcap").value, confirm_paid: $("#paid").checked,
+      initial_resources: S.initialResources };
+    const init = initialInfo(); if (!init.ok) { alert(init.msg); $("#initialPanel").open = true; return; }
     if (mi.id === "llm") {
       const ci = compInfo(); if (!ci.ok) { alert(ci.msg); return; }
       body.models = S.comp.rows.filter(r => r.count > 0).map(r => ({ provider: r.provider, model: r.model.trim(), count: r.count }));

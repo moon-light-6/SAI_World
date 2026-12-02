@@ -22,7 +22,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -36,6 +36,7 @@ from aiworld24.llm import Runtime, make_llm_team  # noqa: E402
 from aiworld24.llm_backends import AnthropicBackend, OpenAIBackend, PolicyError, load_env, make_backend  # noqa: E402
 from aiworld24.llm_mock import MockBackend  # noqa: E402
 from aiworld24.runlog import export_run  # noqa: E402
+from aiworld24.state import ALL_KINDS  # noqa: E402
 from aiworld24.view import API_VERSION, RecordBuilder, build_records  # noqa: E402
 
 LOGS = Path(os.environ.get("AIWORLD_LOGS_DIR", ROOT / "logs"))
@@ -151,6 +152,15 @@ class ModelEntry(BaseModel):
     count: int = Field(0, ge=0, le=26)
 
 
+class InitialResources(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    berry: int = Field(ge=0, le=20)
+    fish: int = Field(ge=0, le=20)
+    water: int = Field(ge=0, le=20)
+    wood: int = Field(ge=0, le=20)
+    stone: int = Field(ge=0, le=20)
+
+
 class StartReq(BaseModel):
     mode: Literal["bots", "mock", "openai", "anthropic", "llm"] = "bots"
     team: Literal["random", "selfish", "coop", "mixed"] = "mixed"      # bots 모드에서만 쓴다
@@ -165,6 +175,7 @@ class StartReq(BaseModel):
     confirm_paid: bool = False                                          # 비용이 드는 모드는 반드시 true
     models: list[ModelEntry] | None = Field(None, max_length=26)       # llm 모드: 화면에서 만든 구성(공급자·모델·개수)
     composition: dict[str, int] | None = None                          # llm 모드: .env 슬롯(A~F) -> 개수. models 가 없을 때만
+    initial_resources: dict[str, InitialResources] | None = None     # 에이전트별 시작 자원(모든 인원 지정)
 
 
 class LoadReq(BaseModel):
@@ -224,7 +235,8 @@ def _runner(run: Run, req: StartReq) -> None:
     policy = None
     try:
         run.running = True
-        cfg = load_config({"max_turns": req.turns, "facility": {"use_rule": req.facility_rule}, **_configured_agents()})
+        cfg = load_config({"max_turns": req.turns, "facility": {"use_rule": req.facility_rule},
+                           "start_by_agent": run.meta["initial_resources"], **_configured_agents()})
         ids = agent_ids(cfg)
         policy = _make_policy(req, run, ids)
         run.engine = eng = Engine(cfg, policy, req.seed)
@@ -308,7 +320,10 @@ def meta():
     return {
         "api_version": API_VERSION, "modes": MODES, "teams": TEAMS, "facility_rules": RULES,
         "limits": {"max_turns": MAX_TURNS, "max_tokens_total": None, "env_warnings": limits.warnings()},
-        "defaults": StartReq().model_dump(exclude={"confirm_paid", "model", "composition", "models"}),
+        "defaults": StartReq().model_dump(exclude={"confirm_paid", "model", "composition", "models", "initial_resources"}),
+        "initial_resources": {"kinds": list(ALL_KINDS), "minimum": 0, "maximum": 20,
+                              "defaults": {k: load_config()["start"].get(k, 0) for k in ALL_KINDS},
+                              "agent_ids": agents["agent_ids"]},
         "composition": comp.public_view(comp.read_composition(), agents["num_agents"]),
         "num_agents": agents["num_agents"],
         "keys": {"openai": bool(os.environ.get("OPENAI_API_KEY")),
@@ -321,7 +336,13 @@ def meta():
 
 @app.post("/api/v1/runs", status_code=201)
 def start(req: StartReq):
-    _configured_agents()
+    agents = _configured_agents()
+    ids = agents["agent_ids"]
+    if req.initial_resources is not None and set(req.initial_resources) != set(ids):
+        raise HTTPException(400, "초기 자원은 모든 에이전트의 ID를 정확히 한 번씩 지정해야 합니다")
+    defaults = {k: load_config()["start"].get(k, 0) for k in ALL_KINDS}
+    initial_resources = ({aid: quantities.model_dump() for aid, quantities in req.initial_resources.items()}
+                         if req.initial_resources is not None else {aid: dict(defaults) for aid in ids})
     paid = next(m["paid"] for m in MODES if m["id"] == req.mode)
     if paid and not req.confirm_paid:
         raise HTTPException(400, "비용이 드는 모드입니다. confirm_paid=true 로 명시적으로 확인해야 시작합니다.")
@@ -340,7 +361,8 @@ def start(req: StartReq):
             raise HTTPException(409, "이미 실행 중입니다")
         HUB.seq += 1
         meta_ = {"mode": req.mode, "team": req.team if req.mode == "bots" else None, "seed": req.seed,
-                 "model": "bots" if req.mode == "bots" else (req.model or req.mode)}
+                 "model": "bots" if req.mode == "bots" else (req.model or req.mode),
+                 "initial_resources": initial_resources}
         if assignment:
             meta_["model"] = "mixed"
             meta_["agent_models"] = {aid: {"slot": a["slot"], "provider": a["provider"], "model": a["model"]}
