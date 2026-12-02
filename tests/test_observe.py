@@ -105,11 +105,11 @@ def test_views_are_recorded_separately_from_truth_events():
 
 
 # ---------------------------------------------------------------- 가능한 행동 목록
-def test_actions_gather_stone_only_with_pickaxe_and_weapon_states_follow_inventory():
+def test_actions_gather_stone_without_pickaxe_and_weapon_states_follow_inventory():
     e, _ = eng()
     a = e.world.agents["A1"]
     acts = available_actions(e, a)
-    assert "stone" not in acts["gather"]["resource"] and acts["gather"]["weapon"] == ["bare"]
+    assert "stone" in acts["gather"]["resource"] and acts["gather"]["weapon"] == ["bare"]
     a.inv.equipment["pickaxe"] = 1
     a.inv.equipment["wood_weapon"] = 1
     acts = available_actions(e, a)

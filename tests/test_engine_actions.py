@@ -183,10 +183,10 @@ def test_gathered_food_has_expiry_6_turns_later():
     assert max(l.expires for l in e.world.agents["A1"].inv.lots) == 1 + 6
 
 
-def test_stone_needs_pickaxe():
+def test_solo_stone_yield_depends_on_pickaxe():
     e = make({"A1": {"type": "gather", "resource": "stone"}})
     e.run_turn()
-    assert "곡괭이" in ev(e, "action_failed")[0]["reason"]
+    assert ev(e, "gather")[0]["actual"] == 1
     e2 = make({"A1": {"type": "gather", "resource": "stone"}})
     e2.world.agents["A1"].inv.equipment["pickaxe"] = 1
     e2.run_turn()

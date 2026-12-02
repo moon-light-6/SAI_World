@@ -29,7 +29,7 @@ def available_actions(eng, a, hide_costs: bool = False) -> dict:
     dead = [x.id for x in w.agents.values() if not x.alive]
     weapons = owned_weapon_states(a)
     acts: dict[str, dict] = {"wait": {}, "rest": {}, "survey": {"focus": ["all", "pools", "recipes", "facilities"]}}
-    res = [r for r in cfg["pools"] if r != "stone" or inv.equipment["pickaxe"] > 0]
+    res = list(cfg["pools"])
     acts["gather"] = {"resource": res, "weapon": weapons}
     if others:
         acts["attack"] = {"target": others, "weapon": weapons}
