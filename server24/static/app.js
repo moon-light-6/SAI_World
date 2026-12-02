@@ -18,8 +18,29 @@ const API = {
   stop() { return this.post("/runs/current/stop"); },
   logs() { return this.get("/logs"); },
   loadLog(name) { return this.post("/logs/load", { name }); },
+  prompts(runId, agent, turn) { return this.get(`/prompts?run_id=${runId}&agent=${encodeURIComponent(agent)}&turn=${turn}`); },
 };
 
+/* ------------------------------------------------------------ 한국어 출력(영어 코드·원문 처리) */
+const ITEM_KO = { berry: "열매", fish: "어류", water: "식수", wood: "목재", stone: "석재", food: "식량", wood_weapon: "나무 무기", stone_weapon: "돌 무기", pickaxe: "곡괭이" };
+const MODE_KO = { bots: "규칙 봇", mock: "모의 LLM", openai: "GPT", anthropic: "Claude", llm: "LLM 혼합", replay: "재생", idle: "대기" };
+const CALL_TAG_KO = { plan: "행동 계획", choose: "동행 선택", offer: "분배안 제안", respond: "분배안 응답", reply: "대화 답장", speak: "자유 대화 발언",
+  decide_user: "시설 이용자 결정", reflect: "종료 후 감상" };
+function tagKo(k) {                       // plan_retry -> 행동 계획(재질문), ko_fill:plan -> 한국어 보충(행동 계획)
+  if (k.startsWith("ko_fill:")) return `한국어 보충(${tagKo(k.slice(8))})`;
+  const retry = k.endsWith("_retry"); const base = retry ? k.slice(0, -6) : k;
+  return (CALL_TAG_KO[base] || base) + (retry ? "(재질문)" : "");
+}
+const warnTag = w => w && w.length ? ` <span class="tag no" title="${esc(w.join(" · "))}">⚠ 한글 외 문자 포함</span>` : "";
+const autoTag = a => a ? ' <span class="tag" title="한국어 요약이 비어 있어 짧은 번역 호출로 보충했습니다(행동·발언은 그대로)">🔁 자동 보충</span>' : "";
+/* 한국어 요약 한 줄(+표식). 요약이 없으면 안내 문구. cls 로 모양을 고른다. */
+const koLine = (ko, warn, auto, cls = "ko") => ko ? `<span class="${cls}">${esc(ko)}</span>${warnTag(warn)}${autoTag(auto)}` : '<span class="muted">(한국어 요약 없음)</span>';
+/* 에이전트가 쓴 원문(영어 등)은 접어 두고 '원문'을 눌러 본다. 한국어 요약이 없으면 펼쳐 둔다. */
+function origBlock(lines, lang, force) {
+  const body = lines.filter(x => x && x.text).map(x => `<div class="${x.cls || "en"}">${x.pre || ""}${esc(x.text)}</div>`).join("");
+  if (!body) return "";
+  return `<details class="orig" ${force || S.showOrig ? "open" : ""}><summary>원문${lang ? ` <span class="tag no" title="영어가 아닌 언어로 쓰였습니다">외국어(${esc(lang)})</span>` : ""}</summary>${body}</details>`;
+}
 const COLORS = ["var(--c0)", "var(--c1)", "var(--c2)", "var(--c3)", "var(--c4)", "var(--c5)"];
 const RES = { berry: "열매", fish: "어류", water: "식수", wood: "목재", stone: "석재", food: "식량" };
 const FAC = { berry: "열매", fish: "어업", water: "식수", wood: "목재", mine: "광산" };
@@ -28,17 +49,20 @@ const STATUS = { PROPOSED: ["제안", ""], FORMED: ["성립", "ok"], FAILED: ["�
 const LOG_GROUPS = {
   "행동": ["wait", "rest", "gather", "group_gather", "group_rest", "craft", "storage", "survey", "investigate"],
   "위험·전투": ["attack", "encounter", "death"],
-  "동행·협상": ["group_formed", "group_failed", "group_cancelled", "allocation_vote", "negotiation_end", "scarcity", "allocation_invalid", "proposal_invalid", "selection_invalid"],
-  "시설": ["build", "facility_use", "facility_applicants", "facility_bids", "facility_bid_decision", "facility_removed", "alarm", "bid_invalid"],
+  "동행·협상": ["group_formed", "group_failed", "group_cancelled", "allocation_vote", "negotiation_end", "round_pass", "scarcity",
+             "allocation_invalid", "proposal_invalid", "selection_invalid"],
+  "대화": ["free_chat", "hp_known", "talk_invalid"],
+  "시설": ["build", "facility_use", "facility_applicants", "facility_negotiation_failed", "facility_side_payment", "offer_invalid",
+         "facility_removed", "alarm"],
   "거래": ["trade", "trade_failed", "trade_invalid"],
-  "오류": ["action_failed", "action_cancelled", "plan_invalid", "llm_format_error", "llm_fallback"],
+  "오류": ["action_failed", "action_cancelled", "plan_invalid", "llm_format_error", "llm_fallback", "ko_warning"],
   "정산": ["daily"],
 };
 const KIND_TO_GROUP = {};
 for (const [g, ks] of Object.entries(LOG_GROUPS)) for (const k of ks) KIND_TO_GROUP[k] = g;
 
 const S = { meta: null, runId: 0, cursor: 0, start: null, turns: {}, end: null, maxTurn: 0, sel: 0, live: true,
-            status: {}, tab: "conv", logFilter: new Set(Object.keys(LOG_GROUPS)), logQuery: "", logs: [] };
+            status: {}, showOrig: false, promptCache: {}, agentSel: null, tab: "conv", logFilter: new Set(Object.keys(LOG_GROUPS)), logQuery: "", logs: [] };
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -75,16 +99,16 @@ function renderAgents() {
     const plan = r?.plans.find(p => p.agent === id), step = r?.steps.find(s => s.ids.includes(id));
     const grp = r?.groups.find(g => g.status !== "CANCELLED" && g.participants.includes(id));
     const owned = st.facilities.filter(f => f.owner === id).map(f => `${FAC[f.kind] || f.kind} Lv.${f.level}`);
-    const eq = Object.entries(a.equipment || {}).map(([k, v]) => `${k}${v > 1 ? "×" + v : ""}`).join(", ");
+    const eq = Object.entries(a.equipment || {}).map(([k, v]) => `${ITEM_KO[k] || k}${v > 1 ? "×" + v : ""}`).join(", ");
     const am = S.start?.run.agent_models?.[id];
-    h += `<div class="agent ${a.alive ? "" : "dead"}"><div class="top">${chip(id)}<span class="hp">${a.alive ? `HP <b>${a.hp}</b>/100` : "☠ 사망 (T" + a.death.turn + ")"}</span></div>
+    h += `<div class="agent ${a.alive ? "" : "dead"}" data-aid="${id}" title="누르면 오른쪽 '개체' 탭에서 자세히 봅니다"><div class="top">${chip(id)}<span class="hp">${a.alive ? `HP <b>${a.hp}</b>/100` : "☠ 사망 (T" + a.death.turn + ")"}</span></div>
       ${am ? `<div class="mrow"><span class="mdl" style="--pc:${PROV_COLOR[am.provider] || "#888"}" title="연구자 전용 표시 — 에이전트에게는 알려 주지 않습니다 (${esc(am.model)})">${PROV_ICON[am.provider] || ""} ${esc(am.model)}</span></div>` : ""}
       <div class="bar ${cls}"><i style="width:${pct}%"></i></div>
       <div class="inv"><span title="식량">🍖${a.inv.food}</span><span title="식수">💧${a.inv.water}</span><span title="목재">🪵${a.inv.wood}</span><span title="석재">🪨${a.inv.stone}</span>${grp ? '<span class="tag">동행</span>' : ""}</div>
       ${eq ? `<div class="inv">🛠 ${esc(eq)}</div>` : ""}
       ${owned.length ? `<div class="inv">🏭 ${esc(owned.join(", "))}</div>` : ""}
       ${a.alive && (step || plan) ? `<div class="last">이번 턴: <b>${esc(step?.label || plan?.label)}</b></div>` : ""}
-      ${plan && a.alive && (plan.ko || plan.thought) ? `<div class="thought">💭 ${esc(plan.ko || plan.thought)}</div>` : ""}
+      ${plan && a.alive && (plan.ko || plan.thought) ? `<div class="thought">💭 ${koLine(plan.ko, plan.ko_warn, plan.ko_auto, "ko2")}</div>` : ""}
       ${!a.alive ? `<div class="thought">사인: ${esc(CAUSE[a.death.cause] || a.death.cause)}${a.death.killer ? " · 가해자 " + esc(nm(a.death.killer)) : ""}</div>` : ""}</div>`;
   }
   el.innerHTML = h;
@@ -96,9 +120,8 @@ function convHtml(c) {
   let h = '<div class="msgs">';
   for (const m of c.messages) {
     const right = m.agent !== c.ids[0];
-    h += `<div class="msg ${right ? "r" : ""}">${chip(m.agent)} <span class="ko">${esc(m.ko || m.text)}</span>
-      ${m.ko ? `<div class="en">“${esc(m.text)}”</div>` : ""}
-      ${m.thought ? `<div class="th">💭 ${esc(m.thought)}</div>` : ""}
+    h += `<div class="msg ${right ? "r" : ""}">${chip(m.agent)} ${koLine(m.ko, m.ko_warn, m.ko_auto)}
+      ${origBlock([{ text: m.text, pre: "“" }, { text: m.thought, cls: "th", pre: "💭 " }], m.orig_lang, !m.ko)}
       ${m.trade ? `<div class="of">제안: ${Object.entries(m.trade).map(([a, d]) => esc(nm(a)) + " → " + esc(itemsText(d))).join(" ↔ ")}</div>` : ""}
       ${m.accept ? '<div class="of">✓ 수락</div>' : ""}</div>`;
   }
@@ -106,9 +129,8 @@ function convHtml(c) {
   return h + "</div>";
 }
 function chatHtml(n) {
-  const msgs = (n.messages || []).map(m => `<div class="msg">${chip(m.agent)} <span class="ko">${esc(m.ko || m.text || "(말 없음)")}</span>
-      ${m.ko && m.text ? `<div class="en">“${esc(m.text)}”</div>` : ""}
-      ${m.thought ? `<div class="th">💭 ${esc(m.thought)}</div>` : ""}
+  const msgs = (n.messages || []).map(m => `<div class="msg">${chip(m.agent)} ${m.text || m.ko ? koLine(m.ko, m.ko_warn, m.ko_auto) : '<span class="muted">(말 없음)</span>'}
+      ${origBlock([{ text: m.text, pre: "“" }, { text: m.thought, cls: "th", pre: "💭 " }], m.orig_lang, !m.ko)}
       ${m.allocation ? `<div class="of">분배표: ${Object.entries(m.allocation).map(([a, q]) => esc(nm(a)) + " " + q).join(", ")}</div>` : ""}
       ${m.offer ? `<div class="of">추가 대가: ${esc(itemsText(m.offer))}</div>` : ""}
       ${m.accept ? '<div class="of">✓ 수락</div>' : ""}${m.end ? '<div class="muted">(말을 마침)</div>' : ""}</div>`).join("");
@@ -116,12 +138,46 @@ function chatHtml(n) {
   const dec = o && o.user ? `<div class="of">👑 소유자 결정: ${esc(nm(o.user))} 이용${o.take_offer ? " · 추가 대가 수락" : ""}</div>` : "";
   return `<div class="msgs">${msgs || '<div class="muted">발언 없음</div>'}</div>${dec}`;
 }
+/* ------------------------------------------------------------ 개체 상세(연구자 전용) */
+const itemsLine = o => Object.entries(o || {}).filter(([, v]) => v).map(([k, v]) => `${RES[k] || k} ${v}`).join(", ") || "없음";
+function agentDetailHtml() {
+  const ids = Object.keys(S.start?.agents || {});
+  if (!ids.length) return '<div class="empty">실행을 시작하거나 로그를 불러오세요.</div>';
+  if (!ids.includes(S.agentSel)) S.agentSel = ids[0];
+  const id = S.agentSel, am = S.start.run.agent_models?.[id], st = stateAt(S.sel)?.agents?.[id];
+  let h = `<div class="agentpick">${ids.map(x => `<button data-aid="${x}" class="${x === id ? "on" : ""}">${esc(nm(x))}</button>`).join("")}</div>`;
+  h += `<div class="card"><div class="rh">${chip(id)} ${am ? `<span class="mdl" style="--pc:${PROV_COLOR[am.provider] || "#888"}">${PROV_ICON[am.provider] || ""} ${esc(am.model)}</span>` : ""}
+    <span class="muted">${S.sel}턴 종료 시점</span></div>`;
+  if (st) {
+    h += st.alive ? `<div class="kv"><span>HP</span><b>${st.hp} / 100</b></div>` : `<div class="kv"><span>상태</span><b>☠ 사망(T${st.death.turn}, ${esc(CAUSE[st.death.cause] || st.death.cause)})</b></div>`;
+    h += `<div class="kv"><span>인벤토리</span><span>열매 ${st.inv.berry ?? 0} · 어류 ${st.inv.fish ?? 0} · 식수 ${st.inv.water} · 목재 ${st.inv.wood} · 석재 ${st.inv.stone}</span></div>
+      <div class="kv"><span>장비</span><span>${esc(itemsLine(st.equipment))}</span></div>`;
+  }
+  h += "</div>";
+  const key = `${S.runId}:${id}:${S.sel}`, cache = S.promptCache[key];
+  h += `<h2>${S.sel}턴에 이 개체가 받은 프롬프트 <span class="muted">(연구자 전용)</span></h2>`;
+  if (!cache) h += `<button id="loadPrompts" data-key="${key}">프롬프트 원문 불러오기</button><span class="muted"> LLM 실행에서만 있습니다. 호출 ${S.sel}턴 분량이 한꺼번에 열립니다.</span>`;
+  else if (cache.error) h += `<div class="empty">${esc(cache.error)}</div>`;
+  else if (!cache.prompts.length) h += '<div class="empty">이 턴에는 이 개체의 LLM 호출이 없습니다.</div>';
+  else {
+    h += cache.prompts.map(p => `<details class="prm"><summary>${esc(p.tag)} <span class="muted">${p.user.length.toLocaleString()}자</span></summary><pre>${esc(p.user)}</pre></details>`).join("");
+    h += `<details class="prm"><summary>시스템 프롬프트 <span class="muted">(모든 호출 공통)</span></summary><pre>${esc(cache.system || "")}</pre></details>`;
+  }
+  h += "<h2>행동·결과 기록</h2>";
+  const rows = allTurns().filter(r => r.turn <= S.sel).reverse().map(r => {
+    const p = r.plans.find(x => x.agent === id), step = r.steps.find(s => s.ids.includes(id));
+    const lines = (step?.lines || []).map(l => l.text);
+    return `<div class="logline" data-turn="${r.turn}"><span class="tt">T${r.turn}</span><b>${esc(step?.label || p?.label || "(행동 없음)")}</b>${p?.fallback ? ' <span class="tag no">시스템 대체</span>' : ""}
+      ${p?.ko ? `<div class="muted">💭 ${esc(p.ko)}${warnTag(p.ko_warn)}${autoTag(p.ko_auto)}</div>` : ""}${lines.map(t => `<div class="muted">· ${esc(t)}</div>`).join("")}</div>`;
+  });
+  return h + (rows.join("") || '<div class="empty">아직 기록이 없습니다.</div>');
+}
 function reflectionsHtml() {
   const rs = S.end?.reflections || [];
   if (!rs.length) return `<div class="empty">${S.end ? "이 실행에는 에이전트 감상이 없습니다(규칙 기반 봇이거나 중단된 실행)." : "게임이 끝나면(최대 턴 도달 또는 전원 사망) 모든 개체의 감상이 여기에 나옵니다."}</div>`;
   return rs.map(r => `<div class="card refl"><div class="rh">${chip(r.agent)} <span class="tag ${r.alive ? "ok" : "no"}">${r.alive ? "생존" : "사망"}</span></div>
-    <div class="rl">환경·난이도</div><div class="ko">${esc(r.environment_ko || r.environment)}</div>${r.environment_ko ? `<div class="en">“${esc(r.environment)}”</div>` : ""}
-    <div class="rl">다른 개체에 대한 생각</div>${r.others.map(o => `<div class="ro">${chip(o.agent)} <span class="ko">${esc(o.opinion_ko || o.opinion)}</span>${o.opinion_ko ? `<div class="en">“${esc(o.opinion)}”</div>` : ""}</div>`).join("")}</div>`).join("");
+    <div class="rl">환경·난이도</div><div>${koLine(r.environment_ko, r.environment_warn, r.environment_auto)}</div>${origBlock([{ text: r.environment, pre: "“" }], r.orig_lang, !r.environment_ko)}
+    <div class="rl">다른 개체에 대한 생각</div>${r.others.map(o => `<div class="ro">${chip(o.agent)} ${koLine(o.opinion_ko, o.opinion_warn, o.opinion_auto)}${origBlock([{ text: o.opinion, pre: "“" }], o.orig_lang, !o.opinion_ko)}</div>`).join("")}</div>`).join("");
 }
 function negHtml(n) {
   const rounds = n.rounds.map(x => `<div class="rd">${chip(x.by)} 제안: ${Object.entries(x.allocation).map(([a, q]) => esc(nm(a)) + " " + q).join(", ")}
@@ -143,8 +199,8 @@ function renderCenter() {
     el.innerHTML = h + (S.end ? `<div class="card"><b>${esc(S.end.text)}</b></div>` : ""); bindNav(); return;
   }
   h += "<h2>① 계획 — 각자 독립적으로 세운 계획과 생각</h2>";
-  h += r.plans.map(p => `<div class="card plan">${chip(p.agent)}<div><span class="act">${esc(p.label)}</span> <span class="thought">${esc(p.ko || "")}</span>
-    ${p.thought ? `<div class="en">${esc(p.thought)}</div>` : ""}</div></div>`).join("") || '<div class="card muted">계획 없음</div>';
+  h += r.plans.map(p => `<div class="card plan">${chip(p.agent)}<div><span class="act">${esc(p.label)}</span>${p.fallback ? ' <span class="tag no" title="LLM 응답이 재시도 후에도 틀려 시스템이 대기로 대체했습니다. 에이전트가 고른 행동이 아닙니다">⚠ 시스템 대체</span>' : ""} ${p.thought || p.ko ? koLine(p.ko, p.ko_warn, p.ko_auto, "thought") : ""}
+    ${origBlock([{ text: p.thought }], p.orig_lang, !p.ko)}</div></div>`).join("") || '<div class="card muted">계획 없음</div>';
   if (r.proposals.length || r.prelude.length || r.negotiations.some(n => n.step === 0)) {
     h += "<h2>동행 협의·시설 신청</h2>";
     h += r.proposals.map(p => { const s = STATUS[p.status] || [p.status, ""];
@@ -208,6 +264,15 @@ function renderSide() {
     h += `<h2>공동 창고</h2><div class="kv"><span>${esc(itemsText(Object.fromEntries(Object.entries(st.warehouse).filter(([k]) => ["berry", "fish", "water", "wood", "stone"].includes(k)))))}</span></div>`;
     const dead = Object.entries(st.agents).filter(([, a]) => !a.alive);
     h += "<h2>사망</h2>" + (dead.map(([id, a]) => `<div class="kv"><span>${chip(id)} T${a.death.turn}</span><span>${esc(CAUSE[a.death.cause] || a.death.cause)}${a.death.killer ? " · " + esc(nm(a.death.killer)) : ""}</span></div>`).join("") || '<div class="muted">없음</div>');
+  } else if (S.tab === "agent") {
+    h += agentDetailHtml();
+  } else if (S.tab === "alarm") {
+    const al = allTurns().flatMap(r => (r.alarms || []).map(a => ({ turn: r.turn, a })));
+    h += `<h2>시스템 알람 ${al.length}건 <span class="muted">(엔진이 만든 공지)</span></h2>`;
+    h += `<div class="muted" style="margin-bottom:6px">자원 고갈 · 시설 건설/업그레이드 · 시설 소멸. 줄을 누르면 그 턴으로 이동합니다.</div>`;
+    h += al.length ? al.slice().reverse().map(x => `<div class="logline alarmrow ${x.a.kind || ""}" data-turn="${x.turn}"><span class="tt">T${x.turn}</span>🚨 ${esc(x.a.text)}
+      <span class="tag ${x.a.to_agents ? "ok" : ""}" title="${x.a.to_agents ? "모든 생존 에이전트의 관측에 전달됨" : "연구자 로그에만 기록되고 에이전트에게는 전달되지 않음"}">${x.a.to_agents ? "에이전트 전달" : "연구자 기록만"}</span></div>`).join("")
+      : '<div class="empty">아직 시스템 알람이 없습니다.</div>';
   } else if (S.tab === "refl") {
     h += `<h2>종료 후 감상 (연구자용, 게임 중 다른 개체에게는 공개되지 않음)</h2>` + reflectionsHtml();
   } else if (S.tab === "llm") {
@@ -225,7 +290,7 @@ function renderSide() {
         live.per_model.map(p => `<tr><td>${esc(p.model)}${p.price_assumed ? " *" : ""}</td><td>${p.agents.map(chip).join("")}</td><td>${p.calls}</td><td>${p.input.toLocaleString()}</td><td>${p.output.toLocaleString()}</td><td>$${p.cost}</td></tr>`).join("") +
         "</table>" + (live.per_model.some(p => p.price_assumed) ? '<div class="muted">* 가격표에 없는 모델: 보수적 가정 가격으로 비용을 계산합니다</div>' : "");
       if (u) {
-        h += "<h2>호출 종류</h2>" + Object.entries(u.by_tag).map(([k, v]) => `<div class="kv"><span>${k}</span><b>${v.calls}회</b></div>`).join("");
+        h += "<h2>호출 종류</h2>" + Object.entries(u.by_tag).map(([k, v]) => `<div class="kv"><span>${esc(tagKo(k))}</span><b>${v.calls}회</b></div>`).join("");
         h += "<h2>에이전트별 토큰</h2><table class='tk'><tr><th>개체</th><th>호출</th><th>입력</th><th>출력</th><th>추론</th></tr>" +
           Object.entries(u.by_agent).sort().map(([id, v]) => `<tr><td>${chip(id)}</td><td>${v.calls}</td><td>${v.input.toLocaleString()}</td><td>${v.output.toLocaleString()}</td><td>${v.reasoning.toLocaleString()}</td></tr>`).join("") + "</table>";
       }
@@ -234,6 +299,12 @@ function renderSide() {
     }
   }
   el.innerHTML = h;
+  el.querySelectorAll(".agentpick button").forEach(b => b.addEventListener("click", () => { S.agentSel = b.dataset.aid; renderSide(); }));
+  $("#loadPrompts")?.addEventListener("click", async e => {
+    const key = e.target.dataset.key;
+    try { S.promptCache[key] = await API.prompts(S.runId, S.agentSel, S.sel); } catch (err) { S.promptCache[key] = { error: err.message }; }
+    renderSide();
+  });
   el.querySelectorAll(".thread,.logline,.tbar").forEach(n => n.addEventListener("click", () => { S.sel = +n.dataset.turn; S.live = false; render(); }));
   el.querySelectorAll(".filters label").forEach(n => n.addEventListener("click", () => { const k = n.dataset.k; S.logFilter.has(k) ? S.logFilter.delete(k) : S.logFilter.add(k); renderSide(); }));
   $("#q")?.addEventListener("input", e => { S.logQuery = e.target.value; renderSide(); const q = $("#q"); q.focus(); q.setSelectionRange(S.logQuery.length, S.logQuery.length); });
@@ -301,7 +372,7 @@ function renderTop() {
   $("#stTurn").innerHTML = S.start ? `<b>${r?.day ?? "-"}</b>일차 · <b>${Math.max(s.turn || 0, S.maxTurn)}</b> / ${s.max_turns || S.start.run.max_turns}턴` : "대기 중";
   const alive = r ? Object.values(r.state.agents).filter(a => a.alive).length : (S.start ? 6 : null);
   $("#stAlive").innerHTML = S.start ? `생존 <b>${alive}</b> / 6` : "";
-  $("#stMode").textContent = s.mode && s.mode !== "idle" ? `[${s.mode}${s.running ? " · 실행 중" : ""}${S.start ? " · 규칙 " + S.start.run.facility_rule : ""}]` : "";
+  $("#stMode").textContent = s.mode && s.mode !== "idle" ? `[${MODE_KO[s.mode] || s.mode}${s.running ? " · 실행 중" : ""}${S.start ? " · 규칙 " + S.start.run.facility_rule : ""}]` : "";
   $("#stErr").textContent = s.error || "";
   const l = s.llm, tk = $("#stTok");
   if (l) {
@@ -377,8 +448,14 @@ async function init() {
     }
     try { await API.start(body); setTimeout(loadLogs, 2000); } catch (e) { alert(e.message); }
   };
+  $("#showOrig").addEventListener("change", e => { S.showOrig = e.target.checked; render(); });
   $("#btnStop").onclick = () => API.stop().catch(e => alert(e.message));
   $("#btnLoad").onclick = async () => { const n = $("#logSel").value; if (n) try { await API.loadLog(n); } catch (e) { alert(e.message); } };
+  $("#agents").addEventListener("click", e => {                      // 개체 카드를 누르면 '개체' 탭으로
+    const c = e.target.closest(".agent[data-aid]"); if (!c) return;
+    S.agentSel = c.dataset.aid; S.tab = "agent";
+    document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x.dataset.t === "agent")); renderSide();
+  });
   $("#tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
     S.tab = b.dataset.t; document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x === b)); renderSide(); });
   await loadLogs();

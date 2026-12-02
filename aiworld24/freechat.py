@@ -9,7 +9,8 @@
 """
 from __future__ import annotations
 
-from .conversation import reveal_hp
+from .conversation import holdings, reveal_hp
+from .i18n_ko import audit_ko
 from .negotiation import DEAD, EXHAUSTED, NO_VALID, validate_allocation
 
 
@@ -29,6 +30,7 @@ def run_chat(eng, participants: list[str], order: list[str], kind: str, base_ctx
         sp = active[i % len(active)]
         ctx = {**base_ctx, "kind": kind, "participants": list(participants), "hp": dict(hp),
                "history": [_public(m) for m in history], "messages_left": max_msgs - len(history), "you": sp,
+               "you_hold": holdings(w.agents[sp]),
                **extra_ctx(sp)}
         raw = eng._call("speak", w.agents[sp], ctx, default={"text": "", "end": True})
         if not isinstance(raw, dict):
@@ -37,6 +39,10 @@ def run_chat(eng, participants: list[str], order: list[str], kind: str, base_ctx
         for k in ("ko", "thought"):                              # 관찰자용(다른 참여자에게는 가지 않는다)
             if raw.get(k):
                 entry[k] = str(raw[k])[:300]
+        if raw.get("ko_auto"):
+            entry["ko_auto"] = True                              # 번역 호출로 보충한 요약
+        if raw.get("ko") is not None:
+            audit_ko(eng, sp, "chat.ko", entry.get("ko", ""), required=bool(entry["text"].strip()))
         history.append(entry)
         done = on_message(sp, raw, entry)
         if entry["end"]:

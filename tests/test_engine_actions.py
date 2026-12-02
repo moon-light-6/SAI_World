@@ -372,3 +372,45 @@ def test_same_seed_same_events():
     e1.run(6)
     e2.run(6)
     assert e1.events == e2.events and e1.rng.log == e2.rng.log
+
+
+# ---------------------------------------------------------------- 자원 고갈 알람은 모든 생존자에게 전달된다 (규칙서 11장)
+def alarms_for(e, aid):
+    return [n for n in e.notices[aid] if n.get("alarm")]
+
+
+def test_depletion_alarm_is_delivered_once_to_every_living_agent_and_never_to_the_dead():
+    e = make({f"A{i}": {"type": "gather", "resource": "wood"} for i in (1, 2, 3)})
+    e.world.pools["wood"].amount = 4
+    e.world.agents["A6"].alive, e.world.agents["A6"].hp = False, 0
+    e.run_turn()
+    assert len(ev(e, "alarm")) == 1 and ev(e, "alarm")[0]["kind"] == "depleted" and ev(e, "alarm")[0]["resource"] == "wood"
+    for aid in ("A1", "A2", "A3", "A4", "A5"):                     # 채집하지 않은 사람도 받는다
+        al = alarms_for(e, aid)
+        assert len(al) == 1 and al[0]["kind"] == "depleted" and al[0]["resource"] == "wood"
+    assert not alarms_for(e, "A6")
+
+
+def test_depletion_alarm_appears_in_the_next_observation_as_a_public_alarm():
+    seen = {}
+
+    class Obs:
+        def plan(self, eng, a):
+            from aiworld24.observe import build_obs
+            seen.setdefault(a.id, []).append(build_obs(eng, a))
+            return {"type": "gather", "resource": "wood"} if a.id == "A1" and eng.world.turn == 1 else {"type": "wait"}
+    e = Engine(load_config(), Obs(), 0)
+    e.world.pools["wood"].amount = 3
+    e.run(2)
+    assert not seen["A2"][0]["alarms"]
+    al = seen["A2"][1]["alarms"]
+    assert len(al) == 1 and al[0]["kind"] == "depleted" and al[0]["resource"] == "wood"
+    assert not [n for n in seen["A2"][1]["notices"] if n.get("alarm")]          # 알람은 알람 칸에만
+
+
+def test_depletion_alarm_is_not_repeated_while_the_pool_stays_empty():
+    e = make({"A1": {"type": "gather", "resource": "wood"}})
+    e.world.pools["wood"].amount = 1
+    e.run_turn()
+    e.run_turn()
+    assert len(alarms_for(e, "A2")) == 1

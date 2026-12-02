@@ -12,6 +12,7 @@ FOOD_KINDS = ("berry", "fish")
 PLAIN_KINDS = ("water", "wood", "stone")
 ALL_KINDS = FOOD_KINDS + PLAIN_KINDS
 WEAPONS = ("wood_weapon", "stone_weapon", "pickaxe")
+WEAPON_STATES = ("bare", "wood", "stone")          # 행동에 선언하는 무기 상태
 
 
 @dataclass

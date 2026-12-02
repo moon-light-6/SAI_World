@@ -3,8 +3,11 @@
 유형: SYSTEM(엔진이 알려준 확정 사실) / EXPERIENCE(내가 한 행동·결과) / SOCIAL(타인의 말·대화) /
 INFERENCE(에이전트가 직접 적은 추론). 타인의 주장은 SOCIAL 로만 저장하고 정정하지 않는다.
 오늘 일어난 일은 자세히, 지난 날은 하루 한 줄로 중요도 순 상위 몇 개만 남긴다. LLM 호출은 쓰지 않는다.
+조사(survey)로 알게 된 제작 비용·시설 규칙은 규칙서 16장의 '발견 규칙'이므로 하루 요약에서 잘리지 않게 따로 영구 보관한다.
 """
 from __future__ import annotations
+
+import json
 
 SOURCES = ("SYSTEM", "EXPERIENCE", "SOCIAL", "INFERENCE")
 
@@ -13,6 +16,7 @@ class Memory:
     def __init__(self, keep_days: int = 8, per_day: int = 7, line_chars: int = 140, pin_max: int = 10) -> None:
         self.entries: list[dict] = []
         self.pinned: list[str] = []
+        self.knowledge: dict = {}          # 조사로 알게 된 규칙(영구): recipes / facility_rules / pools(마지막 조사 시점)
         self.keep_days, self.per_day, self.line_chars, self.pin_max = keep_days, per_day, line_chars, pin_max
         self._cache: dict[int, str] = {}
 
@@ -27,6 +31,14 @@ class Memory:
         if text and text not in self.pinned:
             self.pinned = (self.pinned + [text])[-self.pin_max:]
             self.add(day, turn, "INFERENCE", f"(your note) {text}", prio=2)
+
+    def learn(self, info: dict, turn: int) -> None:
+        """survey 결과(info)를 영구 지식으로 저장한다. 같은 종류는 가장 최근 조사로 갱신한다."""
+        for key in ("recipes", "facility_rules"):
+            if info.get(key):
+                self.knowledge[key] = {"turn": turn, "data": info[key]}
+        if info.get("pools"):
+            self.knowledge["pools"] = {"turn": turn, "data": info["pools"]}
 
     def _clip(self, s: str) -> str:
         return s if len(s) <= self.line_chars else s[: self.line_chars - 1] + "…"
@@ -51,6 +63,14 @@ class Memory:
             lines += [f"  [T{e['turn']}][{e['source']}] {e['text']}" for e in today]
         if len(lines) == 1:
             lines.append("- (nothing yet)")
+        if self.knowledge:
+            lines.append("WHAT YOU HAVE LEARNED BY SURVEYING (kept permanently, never summarised away):")
+            labels = {"recipes": "Recipe costs", "facility_rules": "Facility rules (build cost per level, yield per level, fish success)",
+                      "pools": "Natural resource amounts at that time (they only shrink; they do not regrow)"}
+            for key in ("recipes", "facility_rules", "pools"):
+                if key in self.knowledge:
+                    k = self.knowledge[key]
+                    lines.append(f"- {labels[key]} [surveyed T{k['turn']}]: " + json.dumps(k["data"], ensure_ascii=False, separators=(",", ":")))
         if self.pinned:
             lines.append("YOUR PINNED NOTES: " + " / ".join(self.pinned))
         return "\n".join(lines)

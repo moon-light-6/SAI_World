@@ -59,6 +59,7 @@ def summarize(rows: list[dict]) -> dict:
         "gini": mean("gini_resources"), "invalid": mean("invalid_rate"), "deaths": deaths,
         "uses": mean("facility_uses"), "conflicts": mean("facility_use_conflicts"),
         "bids": mean("facility_offers"), "sold": mean("facility_turns_sold"),
+        "fail": mean("action_failures"), "ffail": mean("facility_use_failures"),
     }
 
 
@@ -77,7 +78,7 @@ def main() -> None:
     rules = ["v1", "v2"] if a.facility_rule == "both" else [a.facility_rule]
     print(f"{'rule':4} {'team':8} {'runs':>4} {'surv':>5} {'dead%':>6} {'alive%':>6} {'days':>5} {'grp':>5} {'size':>4} "
           f"{'prop%':>5} {'nego%':>5} {'trade':>5} {'1stFac':>6} {'fac':>4} {'fee':>5} {'atk':>5} {'mur':>5} "
-          f"{'gini':>5} {'inv%':>5} {'uses':>5} {'conf':>5} {'offers':>6} {'sold':>5}")
+          f"{'gini':>5} {'inv%':>5} {'uses':>5} {'conf':>5} {'offers':>6} {'sold':>5} {'fail':>5} {'ffail':>5}")
     for team, rule in [(t, r) for t in teams for r in rules]:
         rows = []
         for i in range(a.seeds):
@@ -91,7 +92,7 @@ def main() -> None:
               f"{s['group_size']:>4.1f} {s['prop_ok'] * 100:>5.1f} {s['nego_ok'] * 100:>5.1f} {s['trades']:>5.1f} "
               f"{s['first_fac']:>6.1f} {s['facilities']:>4.1f} {s['fee']:>5.1f} {s['attacks']:>5.1f} "
               f"{s['murders']:>5.2f} {s['gini']:>5.2f} {s['invalid'] * 100:>5.1f} {s['uses']:>5.1f} "
-              f"{s['conflicts']:>5.1f} {s['bids']:>6.1f} {s['sold']:>5.1f}")
+              f"{s['conflicts']:>5.1f} {s['bids']:>6.1f} {s['sold']:>5.1f} {s['fail']:>5.1f} {s['ffail']:>5.1f}")
         print(f"          deaths: {s['deaths']}")
 
 

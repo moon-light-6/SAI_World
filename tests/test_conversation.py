@@ -269,20 +269,34 @@ def test_counter_offer_then_accept_uses_latest_terms():
     assert inv(e, "A2").amount("water") == 9 and inv(e, "A1").amount("water") == 3
 
 
-def test_trade_is_atomic_fails_entirely_if_either_side_short():
+def test_acceptance_of_terms_that_make_me_give_more_than_i_hold_is_refused_at_once():
+    """수락하는 쪽도 자기 쪽 보유량이 모자란 조건은 수락할 수 없다(자기 보유량만 검사, 상대 것은 안 본다)."""
     pol = CP(talks={"A1": [trade_talk("A2", "", {"A1": {"wood": 2}, "A2": {"stone": 5}})]},
              replies={"A2": [{"text": "ok", "accept": True, "end": True}]})
     e = eng(pol)
     inv(e, "A1").add("wood", 2)
     inv(e, "A2").add("stone", 1)
     e.run_turn()
-    assert inv(e, "A1").amount("wood") == 2 and inv(e, "A2").amount("stone") == 1
-    assert inv(e, "A2").amount("wood") == 0
-    assert ev(e, "trade_failed") and ev(e, "conversation")[0]["trade_ok"] is False
+    assert inv(e, "A1").amount("wood") == 2 and inv(e, "A2").amount("stone") == 1 and inv(e, "A2").amount("wood") == 0
+    bad = ev(e, "trade_invalid")
+    assert len(bad) == 1 and bad[0]["agent"] == "A2" and "수락할 수 없음" in bad[0]["reason"]
+    assert not ev(e, "trade") and not ev(e, "trade_failed") and ev(e, "conversation")[0]["trade_ok"] is None
+    assert any(n["kind"] == "trade_invalid" for n in e.notices["A2"]) and not any(n["kind"] == "trade_invalid" for n in e.notices["A1"])
 
 
-def test_holdings_rechecked_at_execution_not_at_proposal():
-    # A1 이 A2 에게 거는 대화와 A3 이 A1 에게 거는 대화가 같은 나무 2개를 약속한다. 먼저 실행된 쪽만 성사.
+def test_execute_trade_is_still_atomic_if_holdings_change_after_agreement():
+    from aiworld24.conversation import execute_trade
+    e = eng(CP())
+    a, b = e.world.agents["A1"], e.world.agents["A2"]
+    a.inv.add("wood", 2)
+    b.inv.add("stone", 1)
+    ok = execute_trade(e, a, b, {"A1": {"wood": 2}, "A2": {"stone": 5}})
+    assert ok is False and a.inv.amount("wood") == 2 and b.inv.amount("stone") == 1 and b.inv.amount("wood") == 0
+    assert ev(e, "trade_failed") and not ev(e, "trade")
+
+
+def test_second_promise_of_the_same_goods_is_refused_when_the_first_trade_already_spent_them():
+    # A1 이 A2 에게 거는 대화와 A3 이 A1 에게 거는 대화가 같은 나무 2개를 약속한다. 먼저 실행된 쪽만 성사, 둘째는 수락 단계에서 거절.
     pol = CP(talks={"A1": [trade_talk("A2", "", {"A1": {"wood": 2}})], "A3": [trade_talk("A1", "", {"A1": {"wood": 2}})]},
              replies={"A2": [{"text": "ok", "accept": True, "end": True}],
                       "A1": [{"text": "ok", "accept": True, "end": True}]})
@@ -291,7 +305,74 @@ def test_holdings_rechecked_at_execution_not_at_proposal():
     e.run_turn()
     assert inv(e, "A1").amount("wood") == 0
     assert inv(e, "A2").amount("wood") + inv(e, "A3").amount("wood") == 2
-    assert len(ev(e, "trade")) == 1 and len(ev(e, "trade_failed")) == 1
+    assert len(ev(e, "trade")) == 1 and not ev(e, "trade_failed")
+    bad = ev(e, "trade_invalid")
+    assert len(bad) == 1 and bad[0]["agent"] == "A1" and "수락할 수 없음" in bad[0]["reason"]
+
+
+# ---------------------------------------------------------------- 제안 즉시 검증 + 현재 보유량 표시
+def test_offer_of_more_than_the_sender_holds_is_ignored_and_not_shown_to_the_partner():
+    pol = CP(talks={"A1": [trade_talk("A2", "", {"A1": {"wood": 5}})]},
+             replies={"A2": [{"text": "받을게", "accept": True, "end": True}]})
+    e = eng(pol)
+    inv(e, "A1").add("wood", 2)
+    e.run_turn()
+    bad = ev(e, "trade_invalid")
+    assert len(bad) == 1 and bad[0]["agent"] == "A1" and "내걸 수 없음" in bad[0]["reason"]
+    conv = ev(e, "conversation")[0]
+    assert conv["trade"] is None and conv["trade_ok"] is None and not any(m.get("trade") for m in conv["messages"])
+    a2_ctx = [c for who, c in pol.calls if who == "A2"][0]
+    assert a2_ctx["pending_trade"] is None                      # 상대는 무시된 제안을 전혀 보지 못한다
+    assert inv(e, "A1").amount("wood") == 2 and inv(e, "A2").amount("wood") == 0
+
+
+def test_sender_gets_the_reason_and_current_holdings_and_can_fix_the_offer_in_the_same_conversation():
+    pol = CP(talks={"A1": [trade_talk("A2", "", {"A1": {"wood": 5}})]},
+             replies={"A2": [{"text": "얼마나?", "end": False}, {"text": "좋아", "accept": True, "end": True}],
+                      "A1": [{"text": "그럼 2개", "trade": {"A1": {"wood": 2}}, "end": False}]})
+    e = eng(pol)
+    inv(e, "A1").add("wood", 2)
+    e.run_turn()
+    a1_ctx = [c for who, c in pol.calls if who == "A1"][0]
+    assert "내걸 수 없음" in a1_ctx["rejected"] and a1_ctx["you_hold"]["wood"] == 2
+    assert len(ev(e, "trade")) == 1 and not ev(e, "trade_failed")
+    assert inv(e, "A1").amount("wood") == 0 and inv(e, "A2").amount("wood") == 2
+    assert [c["rejected"] for who, c in pol.calls if who == "A1"][1:] == [None] * (len([1 for who, _ in pol.calls if who == "A1"]) - 1)
+
+
+def test_reply_context_shows_live_holdings_after_earlier_trades_this_turn():
+    """실제 로그의 실패 원인: 앞선 대화에서 이미 준 물건을 계획 때 숫자로 다시 약속했다."""
+    pol = CP(talks={"A2": [trade_talk("A1", "", {"A1": {"fish": 2}})], "A3": [talk("A1")]},
+             replies={"A1": [{"text": "받아", "accept": True, "end": True}, {"text": "", "end": True}]})
+    e = eng(pol)
+    inv(e, "A1").add("fish", 5)
+    e.run_turn()
+    seen = [c["you_hold"].get("fish", 0) for who, c in pol.calls if who == "A1"]
+    assert seen[0] == 5 and seen[-1] == 3        # A1 이 받는 쪽: 첫 대화에서 A2 에게 2마리를 준 뒤 두 번째 대화에서는 3마리
+
+
+def test_holdings_helper_lists_only_tradable_nonzero_items_with_live_values():
+    from aiworld24.conversation import holdings
+    e = eng(CP())
+    a = e.world.agents["A1"]
+    assert holdings(a) == {"berry": 6, "water": 6}
+    a.inv.add("wood", 3)
+    a.inv.equipment["pickaxe"] = 1
+    assert holdings(a) == {"berry": 6, "water": 6, "wood": 3, "pickaxe": 1}
+
+
+def test_free_chat_context_carries_live_holdings():
+    from aiworld24.freechat import run_chat
+    e = eng(CP())
+    seen = []
+
+    class P:
+        def speak(self, eng, a, ctx):
+            seen.append((a.id, ctx["you_hold"]))
+            return {"text": "", "end": True}
+    e.planner = P()
+    run_chat(e, ["A1", "A2"], ["A1", "A2"], "facility", {}, lambda sp, raw, entry: False)
+    assert dict(seen)["A1"] == {"berry": 6, "water": 6}
 
 
 def test_food_trade_preserves_expiry():

@@ -258,3 +258,115 @@ def test_finish_emits_run_end_once_with_reason():
     assert e.finish("max_turns") == "budget_exceeded"
     assert len([x for x in e.events if x["type"] == "run_end"]) == 1
     assert build_records(e.events)[-1]["reason"] == "budget_exceeded"
+
+
+# ---------------------------------------------------------------- 시스템 알람 탭용 레코드
+def _alarms_of(events):
+    return [(r["turn"], a) for r in build_records(events) if r["kind"] == "turn" for a in r["alarms"]]
+
+
+def test_turn_records_collect_system_alarms_for_the_alarm_tab():
+    seen = {}
+    for s in range(12):
+        e = bot_game("coop", s, 60, "v2")
+        for t, a in _alarms_of(e.events):
+            seen.setdefault(a["kind"], (t, a))
+    assert "facility" in seen and seen["facility"][1]["to_agents"] is True
+    assert "시설 Lv.1 건설" in seen["facility"][1]["text"] or "업그레이드" in seen["facility"][1]["text"]
+    if "depleted" in seen:      # 고갈 알람도 모든 생존 에이전트에게 전달된다
+        assert seen["depleted"][1]["to_agents"] is True and "바닥났다" in seen["depleted"][1]["text"]
+
+
+def test_alarm_records_match_the_engine_alarm_events_exactly():
+    e = bot_game("coop", 3, 60, "v2")
+    engine_alarms = [x for x in e.events if x["type"] == "alarm"]
+    assert len(_alarms_of(e.events)) == len(engine_alarms) > 0
+    assert [a["kind"] for _, a in _alarms_of(e.events)] == [x["kind"] for x in engine_alarms]
+
+
+def test_alarm_texts_are_korean_and_have_no_python_artifacts():
+    for s in range(6):
+        for _, a in _alarms_of(bot_game("mixed", s, 60, "v1").events):
+            assert a["text"] and HANGUL.search(a["text"]) and "None" not in a["text"] and "{'" not in a["text"]
+
+
+def test_facility_removed_alarm_is_recorded_with_its_text():
+    from aiworld24.view import RecordBuilder
+    b = RecordBuilder()
+    b.feed({"turn": 0, "type": "run_start", "rule_version": "2.4", "seed": 1, "max_turns": 5, "turns_per_day": 2,
+            "facility_rule": "v1", "agents": {"A1": {"name": "A"}}, "pools_max": {}, "state": {}})
+    b.feed({"turn": 1, "type": "turn_start", "day": 1, "turn_of_day": 1})
+    b.feed({"turn": 1, "type": "alarm", "kind": "facility_removed", "facility": "water", "text": "x"})
+    b.feed({"turn": 1, "type": "alarm", "kind": "depleted", "resource": "wood", "text": "wood 자원이 바닥남"})
+    out = b.feed({"turn": 1, "type": "turn_state", "agents": {}, "pools": {}, "warehouse": {}, "facilities": []})
+    al = out[0]["alarms"]
+    assert [a["kind"] for a in al] == ["facility_removed", "depleted"]
+    assert "소유자 사망" in al[0]["text"] and al[0]["to_agents"] is True and al[1]["to_agents"] is True
+
+
+def test_frontend_has_an_alarm_tab():
+    import os
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    html = open(os.path.join(root, "server24", "static", "index.html"), encoding="utf-8").read()
+    js = open(os.path.join(root, "server24", "static", "app.js"), encoding="utf-8").read()
+    assert 'data-t="alarm"' in html and 'S.tab === "alarm"' in js and "to_agents" in js
+
+
+# ---------------------------------------------------------------- 전체 로그 탭의 필터 묶음(app.js LOG_GROUPS)이 실제 사건 종류와 맞는다
+def _log_groups():
+    import os
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    js = open(os.path.join(root, "server24", "static", "app.js"), encoding="utf-8").read()
+    body = js[js.index("const LOG_GROUPS = {"): js.index("};", js.index("const LOG_GROUPS = {"))]
+    groups = {}
+    for m in re.finditer(r'"([^"]+)":\s*\[([^\]]*)\]', body):
+        groups[m.group(1)] = re.findall(r'"([a-z_]+)"', m.group(2))
+    return groups
+
+
+def _line_kinds_in_view():
+    """view.py 가 로그 줄로 만들 수 있는 종류: `_describe` 의 사건별 분기 + `_line("종류")` + 동행 성립·실패·취소."""
+    import os
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    src = open(os.path.join(root, "aiworld24", "view.py"), encoding="utf-8").read()
+    desc = src[src.index("def _describe"):]
+    kinds = set(re.findall(r'if t == "([a-z_]+)"', desc))
+    kinds |= set(re.findall(r'_line\("([a-z_]+)"', src))
+    kinds |= {"group_formed", "group_failed", "group_cancelled"}
+    return kinds
+
+
+def test_log_filter_groups_cover_every_line_kind_the_view_can_produce():
+    groups = _log_groups()
+    mapped = {k for ks in groups.values() for k in ks}
+    missing = _line_kinds_in_view() - mapped
+    assert not missing, f"필터 묶음에 없는 로그 종류(전부 '행동'으로 섞임): {sorted(missing)}"
+
+
+def test_log_filter_groups_have_no_stale_kinds_and_no_duplicates():
+    groups = _log_groups()
+    flat = [k for ks in groups.values() for k in ks]
+    assert len(flat) == len(set(flat)), "같은 종류가 두 묶음에 들어 있다"
+    stale = set(flat) - _line_kinds_in_view()
+    assert not stale, f"더 이상 없는 종류가 필터에 남아 있다: {sorted(stale)}"
+    assert not {"facility_bids", "facility_bid_decision", "bid_invalid"} & set(flat)
+
+
+def test_conversation_group_exists_and_holds_the_conversation_kinds():
+    groups = _log_groups()
+    assert set(groups["대화"]) == {"free_chat", "hp_known", "talk_invalid"}
+    assert list(groups) == ["행동", "위험·전투", "동행·협상", "대화", "시설", "거래", "오류", "정산"]
+
+
+def test_every_line_kind_in_real_games_lands_in_exactly_one_filter_group():
+    groups = _log_groups()
+    of = {k: g for g, ks in groups.items() for k in ks}
+    seen = set()
+    for s in range(3):
+        for e in (bot_game("coop", s, 60, "v1"), bot_game("selfish", s, 60, "v2"), llm_game()[0]):
+            for r in build_records(e.events):
+                if r["kind"] == "turn":
+                    for ln in [*r["prelude"], *[l for st in r["steps"] for l in st["lines"]], *r["wrapup"]]:
+                        seen.add(ln["kind"])
+    assert seen and not [k for k in seen if k not in of], sorted(k for k in seen if k not in of)
+    assert {"free_chat", "hp_known"} <= seen and of["free_chat"] == of["hp_known"] == "대화"

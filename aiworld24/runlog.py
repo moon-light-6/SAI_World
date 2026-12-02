@@ -7,6 +7,8 @@ run_dir/
   views.jsonl   에이전트별·턴별로 실제로 준 관측(visible_information)
   notices.jsonl 에이전트별 비공개 통지 전체
   summary.json  지표
+  prompts.jsonl LLM 에이전트에게 실제로 보낸 프롬프트 원문(첫 줄은 시스템 프롬프트). LLM 판에만 있고 토큰 소모와 무관하다.
+                이어하기(resume)로 이어 쓴 판에는 이어하기 이후의 호출만 들어 있다.
 """
 from __future__ import annotations
 
@@ -39,6 +41,9 @@ def export_run(eng, out_dir: str, run_id: str, extra: dict | None = None) -> dic
     _dump(os.path.join(out_dir, "truth.jsonl"), eng.events)
     _dump(os.path.join(out_dir, "rng.jsonl"), eng.rng.log)
     _dump(os.path.join(out_dir, "views.jsonl"), eng.views)
+    prompts = getattr(eng, "prompts", None)
+    if prompts:
+        _dump(os.path.join(out_dir, "prompts.jsonl"), [{"system": eng.system_prompt}, *prompts])
     _dump(os.path.join(out_dir, "notices.jsonl"),
           ({"agent": aid, **n} for aid, ns in eng.notices.items() for n in ns))
     with open(os.path.join(out_dir, "summary.json"), "w", encoding="utf-8") as f:

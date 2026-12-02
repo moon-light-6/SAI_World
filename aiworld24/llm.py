@@ -15,6 +15,7 @@ from . import llm_prompt as P
 from .companion import validate_proposal
 from .conversation import holds
 from .llm_backends import PolicyError
+from .i18n_ko import audit_ko, has_hangul
 from .llm_memory import Memory
 from .negotiation import validate_allocation
 from .observe import build_obs, owned_weapon_states
@@ -98,12 +99,16 @@ class LLMPolicy:
         self._obs: dict | None = None
 
     # ------------------------------------------------------------ 호출
-    def _ask(self, eng, tag: str, user: str, schema: dict) -> dict:
+    def _ask(self, eng, tag: str, user: str, schema: dict, system: str | None = None) -> dict:
         rt = self.rt
+        if system is None:
+            system = P.system_prompt(eng.cfg["facility"]["use_rule"])
+            eng.system_prompt = system                               # 모든 호출이 같은 시스템 프롬프트를 쓴다(로그에 한 번만 저장)
+        eng.prompts.append({"turn": eng.world.turn, "agent": self.id, "tag": tag, "user": user})
         for attempt in range(rt.max_retries + 1):
             t0 = time.time()
             try:
-                resp = rt.backend.complete(P.system_prompt(eng.cfg["facility"]["use_rule"]), user, schema)
+                resp = rt.backend.complete(system, user, schema)
                 break
             except PolicyError:
                 rt.system_retries += 1
@@ -133,6 +138,28 @@ class LLMPolicy:
         if not isinstance(data, dict):
             raise ValueError("response is not a JSON object")
         return data
+
+    def _fill_ko(self, eng, tag: str, source) -> str:
+        """한국어 요약이 비었거나 한글이 없을 때만 부르는 아주 짧은 번역 호출(시스템 프롬프트 없이 수백 토큰).
+
+        이미 정해진 행동·대화는 건드리지 않고 요약 칸만 채운다. 실패하면 빈 문자열(화면은 '한국어 요약 없음'으로 표시)."""
+        source = str(source or "").strip()
+        if not source:
+            return ""
+        user = "Translate into ONE short natural Korean sentence:\n" + source[:600]
+        try:
+            ko = str(self._ask(eng, f"ko_fill:{tag}", user, P.KO_SCHEMA, system=P.KO_SYSTEM).get("ko", "")).strip()[:300]
+        except (ValueError, KeyError, TypeError):                      # 형식이 틀린 응답은 포기한다(API 장애는 그대로 올린다)
+            return ""
+        return ko if has_hangul(ko) else ""
+
+    def _with_ko(self, eng, tag: str, r: dict) -> dict:
+        """발언의 한국어 요약이 비었거나 한글이 없으면(말은 있는데) 번역 호출로 보충하고 `ko_auto` 표식을 붙인다."""
+        if str(r.get("text", "")).strip() and not has_hangul(r.get("ko", "")):
+            filled = self._fill_ko(eng, tag, r["text"])
+            if filled:
+                r = {**r, "ko": filled, "ko_auto": True}
+        return r
 
     def _ask_valid(self, eng, tag: str, user: str, schema: dict, check):
         """check(data) -> (value, error|None). 틀리면 사유를 붙여 한 번 다시 묻고, 그래도 틀리면 None."""
@@ -165,11 +192,13 @@ class LLMPolicy:
             src, text, prio = P.describe_notice(n)
             out.append(text)
             self.mem.add(obs["day"], n.get("turn", obs["turn"]), src, text, prio)
+            if n.get("kind") == "survey":                       # 발견한 규칙은 영구 보관
+                self.mem.learn(n.get("info") or {}, n.get("turn", obs["turn"]))
         return out
 
     # ------------------------------------------------------------ 엔진 정책 인터페이스
     def plan(self, eng, a) -> dict:
-        obs = build_obs(eng, a)
+        obs = build_obs(eng, a, hide_costs=True)            # 행동 목록으로 재료 보유량을 알려 주지 않는다
         self._obs = obs
         new_notes = [P.describe_notice(n)[1] for n in obs["alarms"] + obs["notices"]]
         user = (self._head(obs, new_notes) + "\n\nAVAILABLE ACTIONS (JSON; choose only from these):\n"
@@ -180,7 +209,7 @@ class LLMPolicy:
                 "[] for none): give target and text, plus give_self/give_partner for a trade offer. "
                 "Fill unused fields with \"\" or []. For storage you MUST set mode (deposit or withdraw) and items "
                 "[{item, qty}]. "
-                "`note` is an optional short memory note for yourself. `ko` is ONE short Korean sentence for the human "
+                "`note` is an optional short memory note for yourself. " + P.KO_RULE + "`ko` is ONE short Korean sentence for the human "
                 "observer summarising what you will do and why; no other survivor sees it.")
         me = a.id
 
@@ -194,9 +223,14 @@ class LLMPolicy:
             return {"type": "wait"}
         self.mem.pin(obs["day"], obs["turn"], data.get("note", ""))
         self._proposal = P.to_proposal(data["propose"], me)
-        ko = str(data.get("ko", ""))[:300]
+        ko, ko_auto = str(data.get("ko", ""))[:300], False
+        if not has_hangul(ko) and str(data.get("thought", "")).strip():
+            filled = self._fill_ko(eng, "plan", data.get("thought"))      # 이미 정해진 행동은 건드리지 않고 요약 칸만 채운다
+            if filled:
+                ko, ko_auto = filled, True
         eng.emit("agent_thought", agent=me, tag="plan", thought=str(data.get("thought", ""))[:600],
-                 ko=ko)                                         # 관찰자용. 에이전트 관측에는 들어가지 않는다
+                 ko=ko, **({"ko_auto": True} if ko_auto else {}))   # 관찰자용. 에이전트 관측에는 들어가지 않는다
+        audit_ko(eng, me, "plan.ko", ko, required=bool(str(data.get("thought", "")).strip()))
         self._talks = P.to_talks(data.get("talks"), me, ko)    # 대화 첫 메시지의 한국어 요약도 같이
         return P.to_action(data["action"], me)
 
@@ -267,7 +301,8 @@ class LLMPolicy:
             + (f' [offers {json.dumps(m["offer"])}]' if m.get("offer") else "") + (" [accepts]" if m.get("accept") else "")
             for m in ctx["history"]) or "(no messages yet)"
         hp = ctx.get("hp", {})
-        hp_line = "Exact HP right now (system-provided): " + ", ".join(f"{k} {v}" for k, v in hp.items()) + ".\n"
+        hp_line = ("Exact HP right now (system-provided): " + ", ".join(f"{k} {v}" for k, v in hp.items()) + ".\n"
+                   + f"Your holdings right now (exact): {P._items_str(ctx.get('you_hold') or {})}.\n")
         state = {k: ctx[k] for k in ("kind", "you", "participants", "messages_left", "total", "resource", "group",
                                      "you_are_proposer", "pending", "facility", "owner", "applicants", "yield",
                                      "standard_fee", "offers") if k in ctx}
@@ -284,7 +319,7 @@ class LLMPolicy:
                     "(items they will hand to the owner right after harvesting; leave [] for none). Keep each message short.")
         user = (self._head(self._obs) + "\n\n" + task + f"\nCHAT STATE (JSON): {json.dumps(state, ensure_ascii=False, separators=(',', ':'))}\n"
                 + hp_line + f"Conversation so far:\n{hist}\n\nMessages left in total: {ctx['messages_left']}. "
-                "Set end=true when you have nothing more to add.")
+                "Set end=true when you have nothing more to add. " + P.KO_RULE)
 
         def check(d):
             alloc = None
@@ -296,7 +331,9 @@ class LLMPolicy:
             return {"text": d["text"], "end": bool(d["end"]), "ko": d.get("ko", ""), "thought": d.get("thought", ""),
                     "allocation": alloc, "accept": bool(d["accept"]), "offer": P.items_dict(d.get("offer")) or None}, None
         r = self._ask_valid(eng, "speak", user, P.SPEAK_SCHEMA, check)
-        return r if r is not None else {"text": "", "end": True}
+        if r is None:
+            return {"text": "", "end": True}
+        return self._with_ko(eng, "speak", r)
 
     def decide_user(self, eng, a, ctx):
         """시설분배협상: 대화가 끝난 뒤 소유자가 이용자를 정한다. 신청자가 내건 추가 대가를 받을지도 정한다."""
@@ -339,7 +376,7 @@ class LLMPolicy:
                 "`environment`: what you thought of the island, how hard it was and why, what the main problems were and "
                 "what you would do differently. `others`: for EVERY other survivor listed (one entry each, `agent` = their id) "
                 "what you thought of them: how they behaved, whether you trusted them and why. "
-                "Each `*_ko` field is the same content in Korean for the human observer. Be concrete, a few sentences each.")
+                "Each `*_ko` field is the same content in Korean for the human observer. " + P.KO_RULE + "Be concrete, a few sentences each.")
 
         def check(d):
             got = {x["agent"]: x for x in d["others"]}
@@ -348,7 +385,24 @@ class LLMPolicy:
                 return None, f"`others` must contain an entry for every other survivor, missing {missing}"
             return {"environment": d["environment"], "environment_ko": d["environment_ko"],
                     "others": {i: {"opinion": got[i]["opinion"], "opinion_ko": got[i]["opinion_ko"]} for i in ids}}, None
-        return self._ask_valid(eng, "reflect", user, P.REFLECT_SCHEMA, check)
+        r = self._ask_valid(eng, "reflect", user, P.REFLECT_SCHEMA, check)
+        if r is None:
+            return None
+        auto = []
+        if r["environment"].strip() and not has_hangul(r["environment_ko"]):
+            filled = self._fill_ko(eng, "reflect", r["environment"])
+            if filled:
+                r["environment_ko"] = filled
+                auto.append("environment")
+        for oid, v in r["others"].items():
+            if v["opinion"].strip() and not has_hangul(v["opinion_ko"]):
+                filled = self._fill_ko(eng, "reflect", v["opinion"])
+                if filled:
+                    v["opinion_ko"] = filled
+                    auto.append(oid)
+        if auto:
+            r["ko_auto"] = auto
+        return r
 
     def reply(self, eng, a, ctx):
         hist ="\n".join(
@@ -360,10 +414,13 @@ class LLMPolicy:
         hp = ctx.get("hp", {})
         hp_line = (f"Exact HP right now (system-provided): you {hp.get(a.id)}, {ctx['partner']} {hp.get(ctx['partner'])}.\n"
                    if hp else "")
-        user = (self._head(self._obs) + f"\n\nCONVERSATION with {ctx['partner']}. {left}\n{hp_line}{hist}{pend}\n\n"
+        hold_line = (f"Your holdings RIGHT NOW (exact, after any trades earlier this turn; this overrides the inventory above): "
+                     f"{P._items_str(ctx.get('you_hold') or {})}. An offer or acceptance that gives more than you hold is ignored.\n")
+        rej = (f"Your previous offer or acceptance was ignored: {P.en_reason(ctx['rejected'])}.\n" if ctx.get("rejected") else "")
+        user = (self._head(self._obs) + f"\n\nCONVERSATION with {ctx['partner']}. {left}\n{hp_line}{hold_line}{rej}{hist}{pend}\n\n"
                 "Write your next message (short). Set end=true to finish. To accept the current terms set accept=true. "
                 "To make or change an offer fill give_self (items you give) / give_partner (items you ask for); "
-                "leave both empty for no offer.")
+                "leave both empty for no offer. " + P.KO_RULE)
         me, other = a.id, ctx["partner"]
 
         def check(d):
@@ -371,7 +428,9 @@ class LLMPolicy:
                     "ko": d.get("ko", ""), "thought": d.get("thought", ""),
                     "trade": P.trade_terms(me, other, d.get("give_self"), d.get("give_partner"))}, None
         r = self._ask_valid(eng, "reply", user, P.REPLY_SCHEMA, check)
-        return r if r is not None else {"text": "", "end": True}
+        if r is None:
+            return {"text": "", "end": True}
+        return self._with_ko(eng, "reply", r)
 
 
 def make_llm_team(ids: list[str], runtimes: dict[str, Runtime]):

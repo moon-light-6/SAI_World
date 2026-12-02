@@ -80,10 +80,13 @@ def run_mixed(a, cfg, ids) -> dict:
                 alive = sum(x.alive for x in eng.world.agents.values())
                 print(f"  turn {eng.world.turn:>3} alive {alive} calls {sum(r.calls for r in rts)} "
                       f"tokens {sum(r.input_tokens + r.output_tokens for r in rts)} cost ${sum(r.cost for r in rts):.4f}")
-    except PolicyError as e:
-        eng.end_reason = "system_error"
-        print(f"system_error: {e}")
-    eng.finish("max_turns" if eng.end_reason is None else None)
+    except (Exception, KeyboardInterrupt) as e:               # API 장애뿐 아니라 어떤 오류·중단도 로그는 남긴다
+        eng.end_reason = "researcher_abort" if isinstance(e, KeyboardInterrupt) else "system_error"
+        print(f"{eng.end_reason}: {type(e).__name__}: {e}")
+    try:
+        eng.finish("max_turns" if eng.end_reason is None else None)
+    except Exception as e:  # noqa: BLE001
+        print(f"finish failed: {type(e).__name__}: {e}")
     s = comp.aggregate_summary(rts, by_model)
     out = a.out or os.path.join("logs", f"llm_mixed_s{a.seed}")
     summary = export_run(eng, out, f"llm-mixed-{a.seed}-{a.facility_rule}",
@@ -207,6 +210,10 @@ def run(a) -> dict:
     except (Exception, KeyboardInterrupt) as e:
         eng.end_reason = "researcher_abort" if isinstance(e, KeyboardInterrupt) else "system_error"
         print(f"{eng.end_reason}: {type(e).__name__}: {e}", flush=True)
+        try:
+            eng.finish()                                   # run_end 를 남긴다(종료 사유는 위에서 정한 값, 감상은 받지 않음)
+        except Exception:  # noqa: BLE001
+            pass
         # A failed/interrupting turn may have used tokens. Keep its audit logs,
         # but never overwrite the last fully completed state checkpoint.
     if eng.end_reason is None:

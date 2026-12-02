@@ -183,8 +183,9 @@ def test_end_record_carries_reflections_for_the_viewer():
     end = [r for r in build_records(e.events) if r["kind"] == "end"][0]
     assert len(end["reflections"]) == 6
     r0 = end["reflections"][0]
-    assert set(r0) == {"agent", "alive", "environment", "environment_ko", "others"}
-    assert len(r0["others"]) == 5 and set(r0["others"][0]) == {"agent", "opinion", "opinion_ko"}
+    assert set(r0) == {"agent", "alive", "environment", "environment_ko", "environment_warn", "environment_auto", "orig_lang",
+                       "others"}
+    assert len(r0["others"]) == 5 and set(r0["others"][0]) == {"agent", "opinion", "opinion_ko", "opinion_warn", "opinion_auto", "orig_lang"}
     assert not [r for r in build_records(e.events) if r.get("kind") not in ("start", "turn", "end")]
 
 

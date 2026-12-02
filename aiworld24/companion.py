@@ -6,6 +6,8 @@
 """
 from __future__ import annotations
 
+from .state import WEAPON_STATES
+
 GROUP_ACTIONS = ("gather", "rest")
 
 # 4.4 실패 코드
@@ -30,7 +32,7 @@ def validate_proposal(eng, proposer: str, p) -> str | None:
     if (act["type"] == "gather" and act.get("resource") == "stone" and proposer in eng.world.agents
             and eng.world.agents[proposer].inv.equipment["pickaxe"] <= 0):
         return "곡괭이가 없으면 석재 채굴 동행을 제안할 수 없음"      # 사용자 결정: 제안 시 제안자 검사
-    if not isinstance(parts, list) or any(x not in eng.world.agents for x in parts):
+    if not isinstance(parts, list) or any(not isinstance(x, str) or x not in eng.world.agents for x in parts):
         return "참여자 목록이 올바르지 않음"
     if len(set(parts)) != len(parts):
         return "참여자가 중복됨"
@@ -101,7 +103,7 @@ def run_formation(eng, plans: dict[str, dict]) -> tuple[list[dict], set[str]]:
             continue
         raw = eng._call("choose", w.agents[aid], opts)
         pid, weapon = (raw.get("proposal"), raw.get("weapon", "bare")) if isinstance(raw, dict) else (raw, "bare")
-        if pid in enabled:
+        if isinstance(pid, str) and pid in enabled and weapon in WEAPON_STATES:     # 알 수 없는 무기는 선택 오류
             choice[aid], weapons[aid] = pid, weapon
         else:
             choice[aid] = None

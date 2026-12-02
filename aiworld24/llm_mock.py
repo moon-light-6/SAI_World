@@ -22,6 +22,10 @@ def _json_after(text: str, marker: str):
         return None
 
 
+_ACT_KO = {"wait": "대기", "rest": "휴식", "gather": "채집", "attack": "공격", "craft": "제작", "storage": "창고 이용",
+           "investigate": "사망자 조사", "survey": "현황 조사", "build": "시설 건설", "facility_use": "시설 이용"}
+
+
 def _empty_action(**kw) -> dict:
     base = {"type": "wait", "resource": "", "weapon": "", "target": "", "item": "", "kind": "", "mode": "",
             "items": [], "text": "", "focus": ""}
@@ -48,7 +52,7 @@ class MockBackend:
             raise PolicyError("mock outage")
         kind = {id(P.PLAN_SCHEMA): "plan", id(P.CHOOSE_SCHEMA): "choose", id(P.OFFER_SCHEMA): "offer",
                 id(P.RESPOND_SCHEMA): "respond", id(P.REPLY_SCHEMA): "reply",
-                id(P.DECIDE_USER_SCHEMA): "decide_user", id(P.REFLECT_SCHEMA): "reflect", id(P.SPEAK_SCHEMA): "speak"}[id(schema)]
+                id(P.DECIDE_USER_SCHEMA): "decide_user", id(P.REFLECT_SCHEMA): "reflect", id(P.KO_SCHEMA): "ko_fill", id(P.SPEAK_SCHEMA): "speak"}[id(schema)]
         self.prompts.append((kind, user))
         retry = "Your previous answer was invalid" in user
         if not retry and self.rng.random() < self.error_rate:
@@ -93,7 +97,7 @@ class MockBackend:
         if others and not bad and self.rng.random() < 0.1:
             talks = [{"target": [o for o in others if o != me][0] if [o for o in others if o != me] else others[0],
                       "text": "hello", "give_self": [{"item": "water", "qty": 1}], "give_partner": []}]
-        return {"thought": "mock thought: " + a["type"], "ko": f"모의 판단: {a['type']} 을(를) 한다.", "action": a,
+        return {"thought": "mock thought: " + a["type"], "ko": f"모의 판단: {_ACT_KO.get(a['type'], '행동')}을(를) 한다.", "action": a,
                 "talks": talks, "propose": propose, "note": "mock note" if self.rng.random() < 0.1 else ""}
 
     def _choose(self, user: str, bad: bool) -> dict:
@@ -147,6 +151,9 @@ class MockBackend:
         return {"environment": "The island was hard: resources never regrow.", "environment_ko": "섬은 자원이 재생되지 않아 어려웠다.",
                 "others": [{"agent": o["id"], "opinion": f"{o['name']} was cooperative.", "opinion_ko": f"{o['name']} 은(는) 협조적이었다."}
                            for o in use]}
+
+    def _ko_fill(self, user: str, bad: bool) -> dict:
+        return {"ko": "모의 한국어 번역입니다."}
 
     def _respond(self, user: str, bad: bool) -> dict:
         return {"accept": True, "thought": "mock"}

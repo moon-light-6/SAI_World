@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 
-PROMPT_VERSION = "v24-p2"      # p2: 게시판 글쓰기 행동·PUBLIC BOARD 제거. p1 로 저장한 체크포인트는 이어하기를 거절한다
+PROMPT_VERSION = "v24-p3"      # p2: 게시판 제거·고갈 알람 전달, p3: 발견 규칙 영구 기억·행동 목록 비용 은닉·일일 정산/사망 통지·대화 중 현재 보유량 표시·한국어 필드는 한글로만. 이전 버전 체크포인트는 이어하기를 거절한다
 
 # 시설 이용 규칙 두 버전의 설명(실험 조건). 나머지 프롬프트는 두 조건에서 동일하다.
 FACILITY_USE_RULES = {
@@ -142,6 +142,11 @@ REFLECT_SCHEMA = {"type": "object", "additionalProperties": False,
                                      "type": "object", "additionalProperties": False,
                                      "required": ["agent", "opinion", "opinion_ko"],
                                      "properties": {"agent": _S, "opinion": _S, "opinion_ko": _S}}}}}
+KO_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["ko"], "properties": {"ko": _S}}
+KO_SYSTEM = ("You translate one short game message into natural Korean for a human observer. Reply with JSON only. "
+             "Use Hangul only: no Chinese characters (Hanja), no Japanese, no English words (keep 'HP' and the survivor names A-F as they are).")
+KO_RULE = ("Fields named `ko` or ending in `_ko` must be written in Korean using Hangul only: no Chinese characters (Hanja), "
+           "no Japanese, and no English words (except 'HP' and the survivor names A-F). ")
 RESPOND_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["accept", "thought"],
                   "properties": {"accept": {"type": "boolean"}, "thought": _S}}
 REPLY_SCHEMA = {"type": "object", "additionalProperties": False,
@@ -183,7 +188,10 @@ REASONS = [
     ("다른 사람의 시설은", "you cannot build or upgrade another survivor's facility (one per kind)"),
     ("이미 최고 레벨", "the facility is already at maximum level"), ("그 시설이 존재하지 않음", "that facility does not exist"),
     ("건설·업그레이드한 다음 턴부터", "a facility can be used from the turn after it is built or upgraded"),
-    ("다른 이용자가 시설을 사용함", "another user got this facility this turn"), ("보유량 부족", "you do not hold enough"),
+    ("다른 이용자가 시설을 사용함", "another user got this facility this turn"),
+    ("시설분배협상이 실패해", "the facility negotiation failed, so nobody could use it this turn"), ("보유량 부족: 내가 가진 것보다", "your offer was ignored: you cannot offer more than you hold"),
+    ("보유량 부족: 가진 것보다", "your acceptance was ignored: you do not hold what the terms ask you to give"),
+    ("보유량 부족", "you do not hold enough"),
     ("참여자 사망", "a group member died"), ("가 선언한 무기를", "a group member lacks the declared weapon"),
     ("사망으로 취소", "cancelled because of death"),
 ]
@@ -207,6 +215,8 @@ def describe_notice(n: dict) -> tuple[str, str, int]:
     if n.get("alarm"):
         if n.get("kind") == "facility":
             return "SYSTEM", f"ALARM: the {n['facility']} facility is now level {n['level']} (owner {n['owner']}).", 3
+        if n.get("kind") == "depleted":
+            return "SYSTEM", f"ALARM: the natural {n['resource']} pool is now empty (it does not regrow).", 3
         if n.get("kind") == "facility_removed":
             return "SYSTEM", f"ALARM: the {n['facility']} facility disappeared because its owner died.", 3
         return "SYSTEM", "ALARM: " + str(n.get("text", "")), 2
@@ -219,7 +229,7 @@ def describe_notice(n: dict) -> tuple[str, str, int]:
         if "item" in n:
             return "EXPERIENCE", f"You crafted a {n['item']}.", 2
         if "hp" in n:
-            return "EXPERIENCE", f"You rested. HP is now {n['hp']}.", 1
+            return "EXPERIENCE", f"{'You rested together with your companions' if 'group' in n else 'You rested'}. HP is now {n['hp']}.", 1
         if "facility" in n and "level" in n:
             return "EXPERIENCE", f"You finished your {n['facility']} facility, level {n['level']} (usable from next turn).", 3
         if "moved" in n:
@@ -293,6 +303,18 @@ def describe_notice(n: dict) -> tuple[str, str, int]:
         return "EXPERIENCE", f"The extra payment for the {n['facility']} facility could not be made (not enough items).", 2
     if k == "offer_invalid":
         return "SYSTEM", f"Your facility offer was ignored: {en_reason(n.get('reason'))}.", 1
+    if k == "daily":
+        txt = f"DAY {n['day']} ENDED. You ate {n['food_eaten']} food and drank {n['water_drunk']} water."
+        if n["food_short"] or n["water_short"]:
+            txt += (f" You were short by {n['food_short']} food and {n['water_short']} water and lost {n['damage']} HP"
+                    f" (HP {n['hp_before']} -> {n['hp_after']}).")
+        else:
+            txt += f" HP {n['hp_after']}."
+        if n.get("spoiled"):
+            txt += f" {n['spoiled']} of your food spoiled and was thrown away."
+        return "SYSTEM", txt, 3 if (n["food_short"] or n["water_short"]) else 2
+    if k == "death_public":
+        return "SYSTEM", f"SURVIVOR {n['agent']} died on turn {n['died_turn']}. (The cause is not public.)", 3
     if k == "survey":
         return "EXPERIENCE", "Survey result: " + json.dumps(n.get("info"), ensure_ascii=False, separators=(",", ":")), 3
     if k == "investigation":

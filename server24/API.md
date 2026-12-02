@@ -22,6 +22,7 @@
 | GET | `/api/v1/status` | 현재 실행 상태(진행·종료 사유·LLM 사용량) |
 | GET | `/api/v1/records?run_id=&after=` | 레코드를 `after` 번째부터 최대 200개. `{run_id, next, total, done, records}` |
 | GET | `/api/v1/logs` | 저장된 실행 목록(재생 가능 여부 포함) |
+| GET | `/api/v1/prompts` | 연구자 전용. `run_id`, `agent`, `turn`(생략 가능) → 그 개체가 실제로 받은 프롬프트 원문 `{system, prompts:[{turn, agent, tag, user}]}`. LLM 실행(진행 중·방금 끝난 판은 서버 메모리, 저장 로그 재생은 `prompts.jsonl`)만. 없으면 404 |
 | POST | `/api/v1/logs/load` | 저장된 로그를 현재 화면용 실행으로 불러온다. `{name}` |
 
 ### StartReq
@@ -65,7 +66,8 @@
                  messages?:[{agent, text, ko?, thought?, end, allocation?, accept?, offer?}],   // format=chat
                  outcome?:{user, take_offer, offer}, facility?}], // context="facility"(시설분배협상): 소유자 결정 결과
                                                                   // step 0 = 실행 전, n = 그 실행 단위 중
-  queue:[{n, ids, group, type, label}],                          // 엔진이 정한 실행 순서(에이전트에겐 비공개)
+  queue:[{n, ids, group, type, label}],
+  alarms:[{kind, text, to_agents, data}],                        // 이 턴의 시스템 알람(자원 고갈·시설 건설/소멸). to_agents=에이전트에게도 전달됨                          // 엔진이 정한 실행 순서(에이전트에겐 비공개)
   prelude:[Line], steps:[Step], wrapup:[Line], deaths:[{agent, cause}],
   state:State, usage:Usage, llm:{calls,input,output,cost} }      // usage=누적, llm=이번 턴
 Step = { n, unit:"solo"|"group", ids, group, type, action, label, lines:[Line], conversation:Conv|null }
@@ -85,6 +87,12 @@ Usage = { calls, input, output, reasoning, cost, seconds, by_agent:{id:{calls,in
   `[{agent, alive, environment, environment_ko, others:[{agent, opinion, opinion_ko}]}]` — 환경·난이도에 대한 감상과
   다른 에이전트 각각에 대한 생각. 규칙 기반 봇이거나 다른 사유로 끝났으면 `[]`. 게임 중 어떤 에이전트에게도 공개되지 않는다.
 - `usage`: 종료 후 감상 호출까지 포함한 누적 사용량(턴 레코드의 `usage` 와 같은 형태).
+
+## 한국어 출력 표식
+- 턴 레코드 `plans[]`, `steps[].conversation.messages[]`, `negotiations[].messages[]`: `ko_warn: [문자열]`(한국어 요약의 한글 외 문자 설명, 없으면 `[]`), `ko_auto: bool`(번역 호출로 보충한 요약), `orig_lang: string|null`(원문이 영어·한국어가 아닌 언어일 때 그 이름).
+- 종료 레코드 `reflections[]`: `environment_warn`, `environment_auto`, `orig_lang`, `others[]` 의 `opinion_warn`, `opinion_auto`, `orig_lang`.
+- 연구 로그 사건 `ko_warning` `{agent, field, issues, text}` (`issues`: `missing`·`no_hangul`·문자 체계별 예시). 화면 로그 줄 종류도 `ko_warning`.
+- 번역 호출은 `llm_call` 의 `tag: "ko_fill:plan|reply|speak|reflect"` 로 구분된다(`usage.by_tag` 에도 나온다).
 
 ## 에이전트별 모델 구성 (llm 모드)
 - `GET /meta` 의 `composition`: `{slots:[{slot, model, provider, provider_label, count, key_ok, error}], num_agents, total, error}` —

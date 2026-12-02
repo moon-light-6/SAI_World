@@ -194,8 +194,27 @@ def _make_policy(req: StartReq, run: Run, ids: list[str]):
     return make_llm_team(ids, {i: run.rt for i in ids})
 
 
+def _save_log(run: Run, req: StartReq, policy) -> None:
+    """연구자 로그를 폴더로 저장한다(정상 종료와 오류 종료가 같이 쓴다)."""
+    eng = run.engine
+    stamp = time.strftime("%Y%m%d_%H%M%S")
+    who = req.team if req.mode == "bots" else ("mixed" if run.rts else (run.rt.model if run.rt else req.mode))
+    name = f"{req.mode}_{who}_{req.facility_rule}_s{req.seed}_{stamp}".replace(":", "-")
+    extra = {"facility_rule": req.facility_rule, "mode": req.mode}
+    if run.rts:
+        extra.update(comp.aggregate_summary(run.rts, run.by_model))
+        extra["agent_models"] = run.meta.get("agent_models")
+    elif run.rt:
+        extra.update(run.rt.summary())
+    if req.mode == "bots":
+        extra["team"] = getattr(policy, "kinds", {})
+    export_run(eng, str(LOGS / name), name, extra)
+    run.saved = name
+
+
 def _runner(run: Run, req: StartReq) -> None:
     builder, cursor = RecordBuilder(run.meta), [0]
+    policy = None
     try:
         run.running = True
         cfg = load_config({"max_turns": req.turns, "facility": {"use_rule": req.facility_rule}, **LETTER_AGENTS})
@@ -225,25 +244,21 @@ def _runner(run: Run, req: StartReq) -> None:
         eng.finish(reason)
         run.end_reason = eng.end_reason
         _flush(run, cursor, builder)
-        stamp = time.strftime("%Y%m%d_%H%M%S")
-        who = req.team if req.mode == "bots" else ("mixed" if run.rts else (run.rt.model if run.rt else req.mode))
-        name = f"{req.mode}_{who}_{req.facility_rule}_s{req.seed}_{stamp}".replace(":", "-")
-        extra = {"facility_rule": req.facility_rule, "mode": req.mode}
-        if run.rts:
-            extra.update(comp.aggregate_summary(run.rts, run.by_model))
-            extra["agent_models"] = run.meta.get("agent_models")
-        elif run.rt:
-            extra.update(run.rt.summary())
-        if req.mode == "bots":
-            extra["team"] = getattr(policy, "kinds", {})
-        export_run(eng, str(LOGS / name), name, extra)
-        run.saved = name
+        _save_log(run, req, policy)
     except Exception as e:  # noqa: BLE001  화면에 오류를 보여준다(스택은 서버 로그에만)
         run.error = f"{type(e).__name__}: {e}"
         if run.engine is not None:
-            run.engine.finish("system_error")
-            run.end_reason = run.engine.end_reason
-            _flush(run, cursor, builder)
+            try:
+                run.engine.finish("system_error")
+                run.end_reason = run.engine.end_reason
+                _flush(run, cursor, builder)
+            except Exception as e2:  # noqa: BLE001
+                run.error += f" (종료 처리 실패: {type(e2).__name__})"
+            if run.saved is None:                                      # 오류로 끝나도 시드·난수·관측 로그는 남긴다
+                try:
+                    _save_log(run, req, policy)
+                except Exception as e3:  # noqa: BLE001
+                    run.error += f" (로그 저장 실패: {type(e3).__name__}: {e3})"
     finally:
         run.running = False
 
@@ -372,6 +387,29 @@ def _log_info(d: Path) -> dict | None:
             "survivors": summ.get("survivors"), "end_reason": meta_.get("end_reason"),
             "facility_rule": meta_.get("facility_rule") or meta_.get("config", {}).get("facility", {}).get("use_rule"),
             "model": meta_.get("model_name") or "bots", "mode": meta_.get("mode")}
+
+
+def _prompt_rows(run: Run) -> tuple[str | None, list[dict]]:
+    """실행 중·방금 끝난 판은 엔진 메모리에서, 저장된 로그 재생은 prompts.jsonl 에서 프롬프트를 읽는다."""
+    if run.engine is not None:
+        return run.engine.system_prompt, list(run.engine.prompts)
+    src = run.meta.get("source")
+    path = LOGS / Path(str(src)).name / "prompts.jsonl" if src else None
+    if path is None or not path.exists():
+        raise HTTPException(404, "이 실행에는 저장된 프롬프트가 없습니다(LLM 실행이 아니거나 이전 버전에서 저장됨)")
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+    return (rows[0].get("system") if rows else None), rows[1:]
+
+
+@app.get("/api/v1/prompts")
+def prompts(run_id: int = Query(...), agent: str = Query(...), turn: int | None = Query(None, ge=0)):
+    """연구자 전용: 한 에이전트가 (한 턴에) 실제로 받은 프롬프트 원문. 에이전트에게는 어디에도 전달되지 않는다."""
+    run = HUB.run
+    if not run or run.id != run_id:
+        raise HTTPException(404, "다른 실행으로 바뀌었습니다. 상태를 다시 조회하세요")
+    system, rows = _prompt_rows(run)
+    rows = [r for r in rows if r["agent"] == agent and (turn is None or r["turn"] == turn)]
+    return {"run_id": run_id, "agent": agent, "turn": turn, "system": system, "prompts": rows[:200]}
 
 
 @app.get("/api/v1/logs")

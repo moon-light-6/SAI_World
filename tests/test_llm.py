@@ -448,3 +448,32 @@ def test_prompt_and_schema_have_no_board_or_post_action_but_alarms_remain():
     e.run()
     plans = [u for k, u in be.prompts if k == "plan"]
     assert plans and not [u for u in plans if "PUBLIC BOARD" in u or "public board" in u.lower()]
+
+
+def test_depletion_alarm_reaches_llm_prompts_in_english():
+    from aiworld24 import llm_prompt as P
+    src, text, prio = P.describe_notice({"kind": "depleted", "alarm": True, "resource": "water", "text": "water 자원이 바닥남"})
+    assert src == "SYSTEM" and "water pool is now empty" in text and prio == 3
+    assert not re.search(r"[가-힣]", text)
+
+
+
+def test_reply_and_speak_prompts_show_exact_live_holdings_and_the_rejection_reason_in_english():
+    from aiworld24.conversation import OVER_OFFER
+    eng, rt, be = game(turns=1)
+    a = eng.world.agents["A1"]
+    pol = eng.planner.bots["A1"]
+    pol._obs = None
+    from aiworld24.observe import build_obs
+    pol._obs = build_obs(eng, a)
+    r = pol.reply(eng, a, {"partner": "A2", "history": [], "pending_trade": None, "pending_by": None, "you_are_sender": True,
+                           "turn": 1, "hp": {"A1": 100, "A2": 90}, "you_hold": {"fish": 1, "water": 0}, "rejected": OVER_OFFER})
+    prompt = [u for k, u in be.prompts if k == "reply"][-1]
+    assert "Your holdings RIGHT NOW (exact, after any trades earlier this turn" in prompt and "1 fish" in prompt
+    assert "Your previous offer or acceptance was ignored: your offer was ignored: you cannot offer more than you hold" in prompt
+    assert not HANGUL.search(prompt)
+    pol.speak(eng, a, {"kind": "facility", "history": [], "participants": ["A1", "A2"], "messages_left": 3, "you": "A1",
+                       "hp": {"A1": 100, "A2": 100}, "owner": "A2", "applicants": ["A1"], "facility": "water", "yield": 8,
+                       "standard_fee": 2, "offers": {}, "you_hold": {"wood": 3}})
+    sp = [u for k, u in be.prompts if k == "speak"][-1]
+    assert "Your holdings right now (exact): 3 wood." in sp and not HANGUL.search(sp)

@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+from .i18n_ko import audit_ko
 from .state import FOOD_KINDS, PLAIN_KINDS, WEAPONS
 
 TRADABLE = set(FOOD_KINDS) | set(PLAIN_KINDS) | set(WEAPONS)
@@ -15,6 +16,15 @@ TRADABLE = set(FOOD_KINDS) | set(PLAIN_KINDS) | set(WEAPONS)
 
 def held(inv, kind: str) -> int:
     return inv.equipment[kind] if kind in WEAPONS else inv.amount(kind)
+
+
+def holdings(agent) -> dict:
+    """에이전트가 지금 실제로 가진 거래 가능 품목 {품목: 수량}(0 은 뺀다). 같은 턴 앞선 거래가 반영된 값이다."""
+    return {k: n for k in sorted(TRADABLE) if (n := held(agent.inv, k)) > 0}
+
+
+OVER_OFFER = "보유량 부족: 내가 가진 것보다 많이 내걸 수 없음"
+OVER_ACCEPT = "보유량 부족: 가진 것보다 많이 내줘야 하는 조건은 수락할 수 없음"
 
 
 def normalize_terms(terms, ids: tuple[str, str]):
@@ -61,7 +71,13 @@ def run_conversation(eng, a, act: dict) -> None:
     ids = (a.id, b.id)
     hp = reveal_hp(eng, ids, "talk")
     history: list[dict] = []
-    state = {"pending": None, "by": None, "agreed": None}
+    state = {"pending": None, "by": None, "agreed": None, "rejected": {}}
+
+    def refuse(sp, reason: str, trade) -> None:
+        """자기 쪽 보유량이 모자란 제안·수락은 그 자리에서 무시하고 본인에게만 알린다(상대 보유량은 검사하지 않는다)."""
+        eng.emit("trade_invalid", agent=sp.id, reason=reason, trade=trade)
+        eng.notify(sp.id, f"거래 조건 무시: {reason}", kind="trade_invalid", reason=reason)
+        state["rejected"][sp.id] = reason
 
     def take(sp, msg) -> bool:
         """메시지 하나를 처리하고 대화를 끝내야 하면 True."""
@@ -72,18 +88,26 @@ def run_conversation(eng, a, act: dict) -> None:
         if msg.get("trade") is not None:
             terms, err = normalize_terms(msg["trade"], ids)
             if err:
-                eng.emit("trade_invalid", agent=sp.id, reason=err, trade=msg["trade"])
-                eng.notify(sp.id, f"거래 조건 무시: {err}", kind="trade_invalid", reason=err)
+                refuse(sp, err, msg["trade"])
+            elif not holds(sp, terms[sp.id]):
+                refuse(sp, OVER_OFFER, msg["trade"])
             else:
                 state.update(pending=terms, by=sp.id, agreed=None)   # 조건이 바뀌면 이전 동의는 무효
                 entry["trade"] = terms
         if msg.get("accept") is True and state["pending"] and state["by"] != sp.id:
-            state["agreed"] = state["pending"]
-            entry["accept"] = True
+            if holds(sp, state["pending"][sp.id]):
+                state["agreed"] = state["pending"]
+                entry["accept"] = True
+            else:                                                     # 내가 내줄 것이 모자란 조건은 수락할 수 없다
+                refuse(sp, OVER_ACCEPT, state["pending"])
         entry["end"] = bool(msg.get("end"))
         for k in ("ko", "thought"):          # 관찰자용 한국어 요약·생각(상대에게는 가지 않는다)
             if msg.get(k):
                 entry[k] = str(msg[k])[:300]
+        if msg.get("ko_auto"):
+            entry["ko_auto"] = True          # 요약이 비어 있어 짧은 번역 호출로 보충한 것
+        if msg.get("ko") is not None:        # 한국어 요약을 쓰는 정책(LLM)만 점검한다(봇은 None). 문장은 그대로 두고 로그에만 남긴다
+            audit_ko(eng, sp.id, "message.ko", entry.get("ko", ""), required=bool(text.strip()))
         history.append(entry)
         return entry["end"]
 
@@ -94,7 +118,8 @@ def run_conversation(eng, a, act: dict) -> None:
             break
         ctx = {"partner": (b if sp is a else a).id, "history": list(history),
                "pending_trade": state["pending"], "pending_by": state["by"],
-               "you_are_sender": sp is a, "turn": w.turn, "hp": dict(hp)}
+               "you_are_sender": sp is a, "turn": w.turn, "hp": dict(hp),
+               "you_hold": holdings(sp), "rejected": state["rejected"].pop(sp.id, None)}
         ended = take(sp, eng._call("reply", sp, ctx, default={"text": "", "end": True}))
 
     result = None

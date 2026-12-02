@@ -52,14 +52,14 @@ def equal_split(rng, label: str, members: list[str], total: int) -> dict[str, in
 def negotiate(eng, members: list[str], total: int, first: str, ctx: dict) -> dict:
     """결과: {"ok", "allocation", "reason", "rounds", "proposals"(유효 제출 수)}. 자원 이동은 하지 않는다."""
     w = eng.world
-    # 협상 참여자끼리는 서로의 HP 를 정확히 안다(동행 그룹 공개, 사용자 결정 ★-23)
-    base_ctx = {**ctx, "participants": list(members), "total": total,
-                "member_hp": {m: w.agents[m].hp for m in members}}
+    base_ctx = {**ctx, "participants": list(members), "total": total}
     result = {"ok": False, "allocation": None, "reason": None, "rounds": 0, "proposals": 0}
     if any(not w.agents[m].alive for m in members):
         result["reason"] = DEAD
         _finish(eng, members, base_ctx, result)
         return result
+    # 협상 참여자끼리는 서로의 HP 를 정확히 안다(사용자 결정). 다른 협상과 같이 시작 때 시스템이 알려 준다(hp_known)
+    base_ctx["member_hp"] = dict(reveal_hp(eng, members, ctx.get("kind", "scarcity")))
 
     used: set[str] = set()
     history: list[dict] = []   # {"by", "allocation", "accepted"}  (당사자에게만 공개)

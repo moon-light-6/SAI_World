@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from typing import Iterable
 
+from .i18n_ko import SURVEY_FOCUS, issue_labels, ko_issues, original_language
+
 API_VERSION = 1
 
 ACT = {"gather": "채집", "rest": "휴식", "attack": "공격", "storage": "공동 창고", "investigate": "사망자 조사",
@@ -59,8 +61,23 @@ def action_label(action: dict | None, nm=lambda x: x) -> str:
     elif t == "storage":
         s += f"({'입고' if a.get('mode') == 'deposit' else '출고'})"
     elif t == "survey":
-        s += f"({a.get('focus', 'all')})"
+        s += f"({SURVEY_FOCUS.get(a.get('focus', 'all'), a.get('focus', 'all'))})"
     return s
+
+
+def _ko_warn(ko, source_exists: bool, names=()) -> list[str]:
+    """한국어 필드의 한글 외 문자 설명(없으면 빈 목록). 비어 있는 것은 경고가 아니라 '(한국어 요약 없음)' 안내로 따로 보여 준다.
+    에이전트 표시 이름(names)은 영어여도 허용한다."""
+    issues = ko_issues(ko, required=False, names=names)
+    return issue_labels(issues) if issues else []
+
+
+def _decorate_msg(m: dict, names=()) -> dict:
+    """대화 메시지에 화면 표식을 붙인다: 한국어 요약의 한글 외 문자, 자동 보충 여부, 원문이 영어가 아닌 외국어인지."""
+    m["ko_warn"] = _ko_warn(m.get("ko"), bool(m.get("text")), names)
+    m["ko_auto"] = bool(m.get("ko_auto"))
+    m["orig_lang"] = original_language(m.get("text"), m.get("thought"))
+    return m
 
 
 class RecordBuilder:
@@ -113,9 +130,14 @@ class RecordBuilder:
                      "agents": {i: {"name": a["name"], "index": n} for n, (i, a) in enumerate(e["agents"].items())},
                      "pools_max": e["pools_max"], "state": e["state"]}]
         if t == "reflection":          # 종료 후 감상: 곧 이어지는 run_end 의 종료 레코드에 실어 보낸다
-            self.reflections.append({"agent": e["agent"], "alive": e["alive"], "environment": e["environment"],
-                                     "environment_ko": e["environment_ko"],
-                                     "others": [{"agent": k, **v} for k, v in e["others"].items()]})
+            auto = set(e.get("ko_auto") or [])
+            self.reflections.append({
+                "agent": e["agent"], "alive": e["alive"], "environment": e["environment"],
+                "environment_ko": e["environment_ko"], "environment_warn": _ko_warn(e["environment_ko"], bool(e["environment"]), self.names.values()),
+                "environment_auto": "environment" in auto, "orig_lang": original_language(e["environment"]),
+                "others": [{"agent": k, **v, "opinion_warn": _ko_warn(v.get("opinion_ko"), bool(v.get("opinion")), self.names.values()),
+                            "opinion_auto": k in auto, "orig_lang": original_language(v.get("opinion"))}
+                           for k, v in e["others"].items()]})
             return []
         if t == "run_end":
             return [{"v": API_VERSION, "kind": "end", "turn": e["turn"], "reason": e["reason"], "alive": e["alive"],
@@ -129,7 +151,7 @@ class RecordBuilder:
             self.cur = {"v": API_VERSION, "kind": "turn", "turn": e["turn"], "day": e["day"],
                         "turn_of_day": e["turn_of_day"], "plans": [], "proposals": [], "selections": {},
                         "groups": [], "negotiations": [], "queue": [], "prelude": [], "steps": [], "wrapup": [],
-                        "deaths": [], "llm": {"calls": 0, "input": 0, "output": 0, "cost": 0.0}}
+                        "deaths": [], "alarms": [], "llm": {"calls": 0, "input": 0, "output": 0, "cost": 0.0}}
             self.thoughts = {}
             return []
         if self.cur is None:
@@ -142,20 +164,40 @@ class RecordBuilder:
             rec["usage"] = {k: (dict(v) if isinstance(v, dict) else v) for k, v in self.usage.items()}
             self.cur = None
             return [rec]
+        if t == "alarm":
+            self._collect_alarm(e)
         self._route(e)
         return []
+
+    def _collect_alarm(self, e: dict) -> None:
+        """시스템 알람을 턴 레코드의 `alarms` 에 모은다(화면의 '알람' 탭). `to_agents`: 에이전트의 관측에도 전달된 알람인가."""
+        k = e.get("kind")
+        if k == "depleted":
+            text = f"{RES.get(e.get('resource'), e.get('resource'))} 자원이 바닥났다"
+        elif k == "facility":
+            text = (f"{FAC.get(e.get('facility'), e.get('facility'))} 시설 Lv.{e.get('level')} "
+                    f"{'건설' if e.get('level') == 1 else '업그레이드'} (소유자 {self.nm(e.get('owner'))})")
+        elif k == "facility_removed":
+            text = f"{FAC.get(e.get('facility'), e.get('facility'))} 시설이 소유자 사망으로 사라졌다"
+        else:
+            text = str(e.get("text") or k or "알람")
+        self.cur["alarms"].append({"kind": k, "text": text, "to_agents": "text" in e,
+                                   "data": {x: y for x, y in e.items() if x not in ("turn", "type")}})
 
     # ------------------------------------------------------------ 사건별 처리
     def _route(self, e: dict) -> None:
         cur, t = self.cur, e["type"]
         nm = self.nm
         if t == "agent_thought":
-            self.thoughts[e["agent"]] = {"thought": e["thought"], "ko": e["ko"]}
+            self.thoughts[e["agent"]] = {"thought": e["thought"], "ko": e["ko"], "ko_auto": bool(e.get("ko_auto"))}
         elif t == "plan":
             th = self.thoughts.get(e["agent"], {})
+            fb = bool(e.get("fallback"))                      # 재질문 후에도 틀려 시스템이 대기로 대체함(에이전트의 선택이 아님)
             cur["plans"].append({"agent": e["agent"], "type": e["action"].get("type"), "action": e["action"],
-                                 "label": action_label(e["action"], nm), "thought": th.get("thought", ""),
-                                 "ko": th.get("ko", "")})
+                                 "label": "대기(응답 오류로 대체)" if fb else action_label(e["action"], nm),
+                                 "thought": th.get("thought", ""), "ko": th.get("ko", ""), "fallback": fb,
+                                 "ko_warn": _ko_warn(th.get("ko", ""), bool(th.get("thought")), self.names.values()),
+                                 "ko_auto": bool(th.get("ko_auto")), "orig_lang": original_language(th.get("thought"))})
         elif t == "llm_call":
             self._usage(e)
         elif t == "proposals":
@@ -182,7 +224,7 @@ class RecordBuilder:
         elif t == "free_chat":
             # 자유 대화 협상의 원문. 곧 이어지는 negotiation_end 와 합쳐 하나의 협상 레코드로 만든다.
             self._chat = {"chat": e["chat"], "group": e.get("group"), "participants": list(e["participants"]),
-                          "messages": [{**m, "agent": m["from"]} for m in e["messages"]], "outcome": e["outcome"]}
+                          "messages": [_decorate_msg({**m, "agent": m["from"]}, self.names.values()) for m in e["messages"]], "outcome": e["outcome"]}
             if e["chat"] == "facility":                  # 시설분배협상은 합의표 없이 소유자 결정으로 끝나므로 바로 기록
                 self._facility_negotiation(e)
         elif t in ("allocation_vote", "negotiation_end"):
@@ -190,11 +232,11 @@ class RecordBuilder:
         elif t == "group_cancelled":
             for g in cur["groups"]:
                 if g["id"] == e["group"]:
-                    g["status"], g["cancel_reason"] = "CANCELLED", e["reason"]
+                    g["status"], g["cancel_reason"] = "CANCELLED", FAIL_CODE.get(e["reason"], e["reason"])
             where = "협상 단계" if e["stage"] == "negotiation" else "실행 직전"
-            self._push(self._line(t, f"✖ 동행 {e['group']} 취소({where}): {e['reason']}", "bad",
+            self._push(self._line(t, f"✖ 동행 {e['group']} 취소({where}): {FAIL_CODE.get(e['reason'], e['reason'])}", "bad",
                                   self.groups.get(e["group"], []), {k: e[k] for k in ("group", "reason", "stage")}))
-        elif t == "queue":
+        elif t in ("queue", "queue_update"):      # queue_update: 실행 중 취소된 동행의 원래 계획을 끼워 넣어 갱신된 큐
             cur["queue"] = [self._queue_item(n + 1, it) for n, it in enumerate(e["items"])]
             self.where = "steps"
         elif t == "unit_start":
@@ -206,8 +248,9 @@ class RecordBuilder:
         elif t == "turn_wrapup":
             self.where, self.step = "wrapup", None
         elif t == "conversation":
-            msgs = [{"agent": m["from"], "text": m["text"], "ko": m.get("ko", ""), "thought": m.get("thought", ""),
-                     "trade": m.get("trade"), "accept": bool(m.get("accept")), "end": bool(m.get("end"))}
+            msgs = [_decorate_msg({"agent": m["from"], "text": m["text"], "ko": m.get("ko", ""), "thought": m.get("thought", ""),
+                                   "trade": m.get("trade"), "accept": bool(m.get("accept")), "end": bool(m.get("end")),
+                                   "ko_auto": bool(m.get("ko_auto"))}, self.names.values())
                     for m in e["messages"]]
             conv = {"ids": [e["sender"], e["receiver"]], "messages": msgs, "trade": e["trade"],
                     "trade_ok": e["trade_ok"]}
@@ -327,6 +370,9 @@ class RecordBuilder:
     def _describe(self, e: dict) -> tuple[str, str, list]:
         nm, t = self.nm, e["type"]
         a = e.get("agent")
+        if t == "ko_warning":
+            return (f"⚠ {nm(a)} 한국어 요약({e['field']})에 한글 외 문자 포함: " + ", ".join(issue_labels(e["issues"])),
+                    "warn", [a])
         if t == "plan_invalid":
             return f"⛔ {nm(a)} 계획 거절: {e['reason']} (이번 턴 행동 없음)", "bad", [a]
         if t == "wait":
@@ -362,7 +408,7 @@ class RecordBuilder:
             short = f" (부족분 {items_text(e['short'])})" if e["short"] else ""
             return f"📦 {nm(a)} 공동 창고 {mode}: {items_text(e['moved'])}{short}", "warn" if e["short"] else "", [a]
         if t == "survey":
-            return f"🔎 {nm(a)} 현황 조사({e['focus']})", "", [a]
+            return f"🔎 {nm(a)} 현황 조사({SURVEY_FOCUS.get(e['focus'], e['focus'])})", "", [a]
         if t == "investigate":
             return f"🔎 {nm(a)} {nm(e['target'])} 사망 조사", "", [a]
         if t == "encounter":

@@ -122,3 +122,19 @@ table.tk th{color:var(--muted);font-weight:600} table.tk td:first-child,table.tk
 .agent .inv{margin-top:5px}
 .agent .last{margin-top:5px;overflow-wrap:anywhere}
 .agent .thought{margin-top:4px;overflow-wrap:anywhere;line-height:1.35}
+
+.alarmrow .tag{margin-left:6px;font-size:11px}
+.alarmrow.depleted{border-left:3px solid #d9534f;padding-left:6px}
+.alarmrow.facility,.alarmrow.facility_removed{border-left:3px solid #e0a030;padding-left:6px}
+
+.agent[data-aid]{cursor:pointer}
+.agentpick{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}
+.agentpick button.on{background:var(--c0);color:#fff}
+.prm{border:1px solid var(--line);border-radius:6px;margin:4px 0;background:var(--panel2)}
+.prm summary{cursor:pointer;padding:3px 8px;font-weight:700}
+.prm pre{white-space:pre-wrap;word-break:break-word;max-height:360px;overflow:auto;margin:0;padding:6px 8px;font-size:12px}
+
+details.orig{margin:2px 0}
+details.orig>summary{cursor:pointer;color:var(--muted);font-size:12px}
+details.orig .en{font-size:12px;color:var(--muted);font-style:italic;white-space:pre-wrap;word-break:break-word}
+.ko2{font-size:13px}

@@ -17,8 +17,12 @@ def owned_weapon_states(a) -> list[str]:
     return ["bare"] + [s for s, item in WEAPON_STATE.items() if a.inv.equipment[item] > 0]
 
 
-def available_actions(eng, a) -> dict:
-    """엔진이 매 턴 주는 가능한 행동 목록. 저가 모델이 규칙을 덜 틀리도록 하는 장치(실험계획서 4장)."""
+def available_actions(eng, a, hide_costs: bool = False) -> dict:
+    """엔진이 매 턴 주는 가능한 행동 목록. 저가 모델이 규칙을 덜 틀리도록 하는 장치(실험계획서 4장).
+
+    hide_costs=True(LLM)면 제작·건설을 재료가 충분한지와 상관없이 구조상 가능한 것은 모두 나열한다. 목록에 나타나는 것만으로
+    재료 보유량(비용)을 추론하지 못하게 하려는 것이다(비용은 조사·시도로 알게 됨, 규칙서 15장). 부족하면 실행 때 '재료 부족'으로 실패한다.
+    규칙 기반 봇은 기존처럼 재료가 충분한 것만 받는다."""
     w, cfg = eng.world, eng.cfg
     inv = a.inv
     others = [x.id for x in w.agents.values() if x.alive and x.id != a.id]
@@ -29,7 +33,7 @@ def available_actions(eng, a) -> dict:
     acts["gather"] = {"resource": res, "weapon": weapons}
     if others:
         acts["attack"] = {"target": others, "weapon": weapons}
-    craftable = [k for k, cost in cfg["recipes"].items() if all(inv.amount(i) >= n for i, n in cost.items())]
+    craftable = [k for k, cost in cfg["recipes"].items() if hide_costs or all(inv.amount(i) >= n for i, n in cost.items())]
     if craftable:
         acts["craft"] = {"item": craftable}
     held = {k: inv.amount(k) for k in ALL_KINDS if inv.amount(k) > 0}
@@ -58,7 +62,7 @@ def available_actions(eng, a) -> dict:
             cost, lv = fcfg["build_cost"][f.level], f.level + 1
         else:
             continue
-        if all(inv.amount(i) >= n for i, n in cost.items()):
+        if hide_costs or all(inv.amount(i) >= n for i, n in cost.items()):
             buildable[kind] = {"to_level": lv, "cost": cost}
     if buildable:
         acts["build"] = {"kind": buildable}
@@ -68,7 +72,7 @@ def available_actions(eng, a) -> dict:
     return acts
 
 
-def build_obs(eng, a, record: bool = True) -> dict:
+def build_obs(eng, a, record: bool = True, hide_costs: bool = False) -> dict:
     """에이전트 a 가 이번 턴 계획을 세울 때 볼 수 있는 정보. 읽은 통지는 커서를 옮겨 다시 주지 않는다."""
     w = eng.world
     all_notes = eng.notices[a.id]
@@ -85,7 +89,7 @@ def build_obs(eng, a, record: bool = True) -> dict:
         "notices": [n for n in new if not n.get("alarm")],
         "warehouse": dict(eng.public["warehouse"]),
         "facilities": {k: {"level": f.level, "owner": f.owner} for k, f in w.facilities.items()},
-        "actions": available_actions(eng, a),
+        "actions": available_actions(eng, a, hide_costs),
         # 대화는 메인 행동이 아니다: 내가 거는 대화만 턴당 최대 max_per_turn 회(행동권 0), 상대마다 한 번
         "talk": {"max_per_turn": eng.cfg["conversation"]["max_per_turn"],
                  "targets": [x.id for x in w.agents.values() if x.alive and x.id != a.id],

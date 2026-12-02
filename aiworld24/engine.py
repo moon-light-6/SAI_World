@@ -13,14 +13,14 @@ from .companion import run_formation
 from .config import load_config
 from .conversation import holds, normalize_items, normalize_terms, run_conversation, transfer
 from .freechat import finish_chat, negotiate_group_chat, run_chat
+from .i18n_ko import audit_ko
 from .negotiation import equal_split, expected_total, floor_split, negotiate, negotiate_rounds
 from .rng import GameRng
-from .state import FOOD_KINDS, PLAIN_KINDS, WEAPONS, Facility, World
+from .state import FOOD_KINDS, PLAIN_KINDS, WEAPON_STATES, WEAPONS, Facility, World
 
 IMPLEMENTED = {"wait", "rest", "gather", "attack", "craft", "storage", "investigate", "survey",
                "build", "facility_use"}   # 대화(talk)는 메인 행동이 아니다: 별도 신청(`talks`)으로 턴당 최대 2회
 SURVEY_FOCUS = ("all", "pools", "recipes", "facilities")
-WEAPON_STATES = ("bare", "wood", "stone")
 WEAPON_ITEM = {"wood": "wood_weapon", "stone": "stone_weapon"}
 STORABLE = set(FOOD_KINDS) | set(PLAIN_KINDS) | set(WEAPONS)
 
@@ -45,7 +45,11 @@ class Engine:
         self._pos = 0                                # 큐에서 지금 실행 중인 위치
         self.rolls: dict = {}                        # 미리 굴린 희망량(턴 단위 캐시)
         self.allot: dict = {}                        # 자원 부족 협상으로 확정된 단위별 몫
+        self.prompts: list[dict] = []                # LLM 에이전트에게 실제로 보낸 프롬프트 원문(연구자 로그 prompts.jsonl)
+        self.system_prompt: str | None = None
+        self._death_announced: set[str] = set()      # 사망을 이미 알린 에이전트
         self.fac_loser: set[str] = set()             # 이번 턴 시설 이용자로 뽑히지 못한 신청자
+        self.fac_nobody: set[str] = set()            # 시설분배협상이 실패해 아무도 못 쓰게 된 시설의 신청자
         self.fac_payments: dict[str, dict] = {}      # 시설분배협상으로 정한 추가 대가(시설 -> 대금), 수확 직후 이전
         self.cursor: dict[str, int] = {i: 0 for i in self.world.agents}   # 에이전트가 이미 읽은 통지 수
         self.views: list[dict] = []                  # 에이전트에게 실제로 준 관측(연구자 로그에 따로 저장)
@@ -110,8 +114,13 @@ class Engine:
             for oid, v in (raw.get("others") or {}).items():
                 if oid in ids and oid != a.id and isinstance(v, dict):
                     others[oid] = {"opinion": str(v.get("opinion", ""))[:cap], "opinion_ko": str(v.get("opinion_ko", ""))[:cap]}
+            auto = [k for k in (raw.get("ko_auto") or []) if k == "environment" or k in others]
             self.emit("reflection", agent=a.id, alive=a.alive, environment=str(raw.get("environment", ""))[:cap],
-                      environment_ko=str(raw.get("environment_ko", ""))[:cap], others=others)
+                      environment_ko=str(raw.get("environment_ko", ""))[:cap], others=others, **({"ko_auto": auto} if auto else {}))
+            if "environment_ko" in raw:                                       # 한국어 필드 점검(문장은 그대로 두고 로그에만 남긴다)
+                audit_ko(self, a.id, "reflection.environment_ko", raw.get("environment_ko"), required=bool(raw.get("environment")))
+                for oid, v in others.items():
+                    audit_ko(self, a.id, f"reflection.opinion_ko[{oid}]", v["opinion_ko"], required=bool(v["opinion"]))
 
     def _call(self, name: str, agent, *args, default=None):
         """정책 객체의 메서드를 부른다. planner 가 함수이면 plan 으로만 쓴다."""
@@ -179,8 +188,9 @@ class Engine:
         """대화 신청 한 건의 구조 검증. 상대는 살아 있는 다른 사람, 내용은 문자열, 거래 조건은 두 당사자 키."""
         if not isinstance(spec, dict):
             return "대화 신청 형식이 올바르지 않음"
-        tgt = self.world.agents.get(spec.get("target"))
-        if tgt is None or spec.get("target") == agent_id:
+        target = spec.get("target")
+        tgt = self.world.agents.get(target) if isinstance(target, str) else None
+        if tgt is None or target == agent_id:
             return "대화 상대가 올바르지 않음"
         if not tgt.alive:
             return "사망한 상대와는 대화할 수 없음"
@@ -200,20 +210,22 @@ class Engine:
             if not isinstance(raw, list):
                 raw = []
             seen: set[str] = set()
-            for n, spec in enumerate(raw):
-                reason = None
-                if n >= limit:
-                    reason = f"대화는 턴당 최대 {limit}회까지 신청할 수 있음"
-                elif not isinstance(spec, dict) or spec.get("target") in seen:
-                    reason = "같은 상대에게 한 턴에 두 번 대화할 수 없음" if isinstance(spec, dict) \
-                        else "대화 신청 형식이 올바르지 않음"
+            kept = 0                                   # 유효해서 받아들인 신청 수만 센다(잘못된 신청이 횟수를 먹지 않는다)
+            for spec in raw:
+                if not isinstance(spec, dict):
+                    reason = "대화 신청 형식이 올바르지 않음"
+                elif isinstance(spec.get("target"), str) and spec["target"] in seen:
+                    reason = "같은 상대에게 한 턴에 두 번 대화할 수 없음"
                 else:
                     reason = self.validate_talk(a.id, spec)
+                if reason is None and kept >= limit:
+                    reason = f"대화는 턴당 최대 {limit}회까지 신청할 수 있음"
                 if reason:
                     self.emit("talk_invalid", agent=a.id, talk=spec, reason=reason)
                     self.notify(a.id, f"대화 신청 거절: {reason}", kind="talk_invalid", reason=reason)
                     continue
                 seen.add(spec["target"])
+                kept += 1
                 out.append((a.id, dict(spec)))
         return out
 
@@ -266,14 +278,18 @@ class Engine:
     def _collect_plans(self) -> dict[str, dict]:
         plans = {}
         for a in self.world.alive_agents():
+            mark = len(self.events)
             act = self._call("plan", a)
+            fallback = any(x["type"] == "llm_fallback" and x.get("agent") == a.id and x.get("tag") == "plan"
+                           for x in self.events[mark:])           # 재질문 후에도 틀려 시스템이 대기로 대체한 경우
             reason = self.validate_plan(a.id, act)
             if reason:
                 self.emit("plan_invalid", agent=a.id, action=act, reason=reason)
                 self.notify(a.id, f"행동 검증 실패: {reason}", kind="plan_invalid", reason=reason)
                 continue  # 자동 대체하지 않는다: 이번 턴 행동 없음
             plans[a.id] = act
-            self.emit("plan", agent=a.id, action=dict(act))     # original_plan (규칙서 21.2 로그 필수 항목)
+            self.emit("plan", agent=a.id, action=dict(act),     # original_plan (규칙서 21.2 로그 필수 항목)
+                      **({"fallback": True} if fallback else {}))
         return plans
 
     def _build_queue(self, units: list[dict]) -> list[dict]:
@@ -285,6 +301,12 @@ class Engine:
         for p in sorted(by_p, reverse=True):
             idx = self.rng.shuffle(f"order:p{p}", by_p[p]) if len(by_p[p]) > 1 else by_p[p]
             queue += [units[i] for i in idx]
+        items = self._queue_items(queue)
+        self.emit("queue", order=[(i["ident"], i["type"]) for i in items], items=items)
+        return queue
+
+    @staticmethod
+    def _queue_items(queue: list[dict]) -> list[dict]:
         def item(u: dict) -> dict:
             if u["kind"] == "group":
                 return {"ident": u["group"]["id"], "type": u["type"], "ids": list(u["group"]["participants"]),
@@ -293,9 +315,7 @@ class Engine:
                 return {"ident": u["agent"], "type": "talk", "ids": [u["agent"], u["act"]["target"]],
                         "target": u["act"]["target"]}
             return {"ident": u["agent"], "type": u["type"], "ids": [u["agent"]]}
-        items = [item(u) for u in queue]
-        self.emit("queue", order=[(i["ident"], i["type"]) for i in items], items=items)
-        return queue
+        return [item(u) for u in queue]
 
     # ------------------------------------------------------------ 동행: 협상과 그룹 실행
     def _settle_groups(self, formed: list[dict]) -> list[dict]:
@@ -323,9 +343,33 @@ class Engine:
             if self.world.agents[m].alive:
                 self.notify(m, f"동행 취소: {reason}", kind="group_cancelled", group=g["id"], reason=reason)
         if self.cfg["group_external_event"] == "cancel_and_restore":
-            for m in g["participants"]:
-                if m in self.original_plans:
-                    self._execute(m, self.original_plans[m])
+            self._restore_plans(g)
+
+    def _restore_plans(self, g: dict) -> None:
+        """취소된 그룹의 구성원은 원래 개인 계획으로 돌아가 **자기 우선도 자리**에서 실행한다(규칙서 3.1-9: 개인 행동 단위 등록).
+
+        이미 지나간 우선도(그룹보다 높은 우선도의 계획)와 사망자의 계획은 놓친 자리를 되돌릴 수 없으므로 지금 바로 처리한다.
+        나머지는 남은 큐에서 같은 우선도 뒤에 끼워 넣고, 화면용으로 갱신된 큐(`queue_update`)를 기록한다.
+        """
+        prio = self.cfg["priority"]
+        here = prio[g["action"]["type"]]
+        inserted = False
+        for m in g["participants"]:
+            act = self.original_plans.get(m)
+            if act is None:
+                continue
+            p = prio[act["type"]]
+            if p > here or not self.world.agents[m].alive:
+                self._execute(m, act)
+                continue
+            at = self._pos + 1
+            while at < len(self._queue) and prio[self._queue[at]["type"]] >= p:
+                at += 1
+            self._queue.insert(at, {"kind": "solo", "agent": m, "act": act, "type": act["type"], "restored": True})
+            inserted = True
+        if inserted:
+            items = self._queue_items(self._queue)
+            self.emit("queue_update", order=[(i["ident"], i["type"]) for i in items], items=items)
 
     # ------------------------------------------------------------ 자원 부족 협상 (9장, 사용자 결정: 잔량 소진 시점)
     def _solo_roll(self, a, res: str) -> int:
@@ -438,8 +482,10 @@ class Engine:
         if act["type"] == "rest":
             for m in members:
                 a = w.agents[m]
+                before = a.hp
                 a.hp = min(self.cfg["hp_max"], a.hp + self.cfg["heal"]["rest"])
                 self.resting.add(m)
+                self.result(m, f"동행 휴식으로 HP {before} -> {a.hp}", hp=a.hp, group=g["id"])
             return self.emit("group_rest", group=g["id"], members=list(members))
         res = act["resource"]
         success, potential = self._group_roll(g)
@@ -468,7 +514,7 @@ class Engine:
                         resource=res, got=alloc[m], pool_remaining=pool.amount, group=g["id"])
         if pool.amount == 0 and not pool.depleted_alerted and given > 0:
             pool.depleted_alerted = True
-            self.emit("alarm", kind="depleted", resource=res)
+            self._announce(f"{res} 자원이 바닥남", kind="depleted", resource=res)     # 11장: 모든 생존자에게 공개
         enc = wildlife.roll_encounter(w, self.rng, res, dict(g["weapons"]))
         died = wildlife.apply_encounter(w, enc)
         if enc["encountered"]:
@@ -492,9 +538,17 @@ class Engine:
             spoiled = daily.purge_spoilage(w)          # 18.1: 소비·피해 다음, 재생 앞
             regen = daily.regenerate_pools(w)
             self.emit("daily", day=w.day, records=recs, spoiled=spoiled, regen=regen)
+            lost = {s["agent"]: s["discarded"] for s in spoiled}
+            dcfg = self.cfg["daily"]
             for r in recs:
                 if r["died"]:
                     self.emit("death", agent=r["agent"], cause=r["death_cause"])
+                else:                                           # 본인에게만: 오늘 소비·부족으로 인한 HP 손실·부패 폐기
+                    self.notify(r["agent"], f"{w.day}일차 정산: HP {r['hp_before']} -> {r['hp_after']}", kind="daily",
+                                day=w.day, food_eaten=dcfg["food"] - r["food_short"], water_drunk=dcfg["water"] - r["water_short"],
+                                food_short=r["food_short"], water_short=r["water_short"], damage=r["damage"],
+                                hp_before=r["hp_before"], hp_after=r["hp_after"], spoiled=lost.get(r["agent"], 0))
+        self._announce_deaths()
         self._flush_world_events()
         self.public = {"warehouse": w.warehouse.snapshot(), "turn": w.turn}   # 턴 종료 시 전체 재고 공개(12장)
         if not w.alive_agents() and self.cfg["stop_when_all_dead"]:
@@ -505,8 +559,9 @@ class Engine:
         return state == "bare" or a.inv.equipment[WEAPON_ITEM[state]] > 0
 
     def _fail(self, a, act: dict, reason: str) -> None:
-        self.emit("action_failed", agent=a.id, action=act["type"], reason=reason)
-        self.notify(a.id, f"{act['type']} 실패: {reason}", kind="fail", action=act["type"], reason=reason)
+        kind = act.get("type", "talk")                  # 대화 신청에는 type 키가 없다
+        self.emit("action_failed", agent=a.id, action=kind, reason=reason)
+        self.notify(a.id, f"{kind} 실패: {reason}", kind="fail", action=kind, reason=reason)
 
     def _die(self, a, cause: str, killer: str | None = None) -> None:
         daily.kill(self.world, a, cause, killer)
@@ -550,7 +605,7 @@ class Engine:
                     got=got, pool_remaining=pool.amount)
         if pool.amount == 0 and not pool.depleted_alerted and expected > 0:
             pool.depleted_alerted = True
-            self.emit("alarm", kind="depleted", resource=res)  # 11장: 같은 고갈 상태에서 1회만
+            self._announce(f"{res} 자원이 바닥남", kind="depleted", resource=res)     # 11장: 같은 고갈 상태에서 1회만, 모든 생존자에게 공개
         enc = wildlife.roll_encounter(self.world, self.rng, res, {a.id: state})
         died = wildlife.apply_encounter(self.world, enc)
         if enc["encountered"]:
@@ -600,6 +655,15 @@ class Engine:
         for ag in self.world.alive_agents():
             self.notify(ag.id, text, alarm=True, **kw)
 
+    def _announce_deaths(self) -> None:
+        """이번 턴에 죽은 에이전트를 생존자 전원에게 알린다. 사망은 공개지만 사인(공격자·굶주림 등)은 공개하지 않는다."""
+        w = self.world
+        for a in w.agents.values():
+            if not a.alive and a.death_turn == w.turn and a.id not in self._death_announced:
+                self._death_announced.add(a.id)
+                for ag in w.alive_agents():
+                    self.notify(ag.id, f"{a.id} 사망(턴 {w.turn})", kind="death_public", agent=a.id, died_turn=w.turn)
+
     def _flush_world_events(self) -> None:
         w = self.world
         while w.removed_facilities:
@@ -616,7 +680,7 @@ class Engine:
             대화(참여자 수 x 3 발화) 뒤 소유자가 이용자를 정한다(소유자가 신청하지 않았어도 소유자가 정한다).
         v2: 선정 없음. 원하는 사람은 전부 이용한다.
         """
-        self.fac_loser, self.fac_payments = set(), {}
+        self.fac_loser, self.fac_payments, self.fac_nobody = set(), {}, set()
         if self.cfg["facility"]["use_rule"] == "v2":
             return
         by_kind: dict[str, list[str]] = {}
@@ -629,6 +693,8 @@ class Engine:
                 continue
             win = self._facility_chat(f, ids)
             self.fac_loser |= {i for i in ids if i != win}
+            if win is None:
+                self.fac_nobody |= set(ids)
 
     def _facility_chat(self, f, ids: list[str]) -> str | None:
         """시설분배협상: 신청자 전원과 소유자가 자유 대화를 한 뒤 소유자가 이용자를 정한다. 행동권은 쓰지 않는다.
@@ -741,6 +807,8 @@ class Engine:
         if w.turn < f.ready_turn:
             return self._fail(a, act, "건설·업그레이드한 다음 턴부터 이용할 수 있음")
         single = self.cfg["facility"]["use_rule"] == "v1"   # v2 는 한 턴에 여러 명이 쓸 수 있다
+        if single and a.id in self.fac_nobody:
+            return self._fail(a, act, "시설분배협상이 실패해 이번 턴 아무도 이용하지 못함")
         if single and (a.id in self.fac_loser or f.used_turn == w.turn):
             return self._fail(a, act, "이번 턴에는 다른 이용자가 시설을 사용함")
         if not self._weapon_ok(a, state):

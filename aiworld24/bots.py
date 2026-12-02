@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import random
 
+from .conversation import holdings
 from .observe import build_obs, owned_weapon_states
 
 
@@ -103,11 +104,11 @@ class BotBase:
 
     def _surplus_offer(self, a, qty: int = 2) -> dict | None:
         """가장 많이 가진 자원(3개 이상)을 qty 개 내놓는다. 없으면 None."""
-        y = self.obs.get(a.id, {}).get("you")
+        y = holdings(a)                              # 계획 때 관측이 아니라 지금 실제로 가진 것(앞선 거래 반영)
         if not y:
             return None
-        key = max(("water", "wood", "berry", "fish", "stone"), key=lambda k: y[k])
-        return {key: min(qty, y[key])} if y[key] >= 3 else None
+        key = max(("water", "wood", "berry", "fish", "stone"), key=lambda k: y.get(k, 0))
+        return {key: min(qty, y[key])} if y.get(key, 0) >= 3 else None
 
     # ------------------------------------------------------------ 공용 생존 루틴
     reserve = 3   # 이 수량 아래로 떨어지면 생존 행동을 먼저 한다
@@ -335,7 +336,11 @@ class CooperativeBot(BotBase):
             return []
         y, others = o["you"], alive_others(o)
         if (y["food"] > 8 or y["water"] > 8) and others and self.rng.random() < 0.2:
-            give = {"water": 2} if y["water"] > 8 else {"berry": 2}
+            live = holdings(a)
+            give = {"water": 2} if y["water"] > 8 and live.get("water", 0) >= 2 else \
+                {"berry": 2} if live.get("berry", 0) >= 2 else {"fish": 2} if live.get("fish", 0) >= 2 else None
+            if give is None:                         # 식량이 있어도 열매·어류가 2개씩 안 되면 약속하지 않는다
+                return []
             return [{"target": self.rng.choice(others), "text": "나눠 쓰자", "trade": {y["id"]: give}}]
         return []
 
