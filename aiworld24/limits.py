@@ -1,18 +1,17 @@
-"""토큰·비용 상한의 기본값을 .env 에서 읽는다.
+"""토큰·비용 상한의 기본값을 .env 에서 읽는다. **설정하지 않으면 무제한**이다.
 
-    MAX_TOKENS_TOTAL=2000000     # 판 전체(모든 모델 합계) 입력+출력 토큰 상한
-    MAX_COST_USD=3               # 판 전체 비용 상한(USD, 가격을 아는/가정한 모델 기준). 비우면 상한 없음
+    MAX_TOKENS_TOTAL=2000000     # 판 전체(모든 모델 합계) 입력+출력 토큰 상한. 비우면 무제한
+    MAX_COST_USD=3               # 판 전체 비용 상한(USD, 가격을 아는/가정한 모델 기준). 비우면 무제한
 
-화면 입력칸·명령줄 옵션(--max-tokens-total, --max-cost)을 직접 주면 그 값이 우선이다. 서버는 안전을 위해
-토큰 상한을 [10,000, 3,000,000] 으로 제한한다(범위를 벗어난 .env 값은 가장 가까운 값으로 맞춘다).
+`0`, `unlimited`, `none`, `무제한` 으로 무제한을 명시할 수도 있다. 화면 입력칸(무제한 체크)·명령줄 옵션을 직접 주면
+그 값이 우선이다. 형식이 틀린 값은 **무제한으로 해석하지 않고** 유료 실행을 거절한다(오타로 비용 상한이 사라지는 것을 막는다).
 """
 from __future__ import annotations
 
 import os
 
-TOKENS_MIN, TOKENS_MAX = 10_000, 3_000_000
-SERVER_DEFAULT_TOKENS = 600_000
-CLI_DEFAULT_TOKENS = 2_500_000
+TOKENS_MIN = 10_000                         # 숫자로 주는 토큰 상한의 최소값
+UNLIMITED_WORDS = {"0", "unlimited", "none", "inf", "무제한"}
 
 
 def _get(env, name: str) -> str | None:
@@ -24,45 +23,64 @@ def _get(env, name: str) -> str | None:
     return None
 
 
-def env_tokens(env=None, clamp: tuple[int, int] | None = None) -> tuple[int | None, str | None]:
-    """(.env 의 토큰 상한, 경고). 설정이 없으면 (None, None). 형식이 틀리면 (None, 경고).
-    clamp=(최소, 최대) 를 주면 범위 밖 값을 맞추고 경고를 남긴다."""
+def _tokens(env):
+    """(값|None, 메시지|None, 잘못된 값인가). None 값은 무제한."""
     raw = _get(env, "MAX_TOKENS_TOTAL")
-    if raw is None:
-        return None, None
+    if raw is None or raw.lower() in UNLIMITED_WORDS:
+        return None, None, False
     try:
         v = int(raw.replace(",", "").replace("_", ""))
         if v <= 0:
             raise ValueError
     except ValueError:
-        return None, f"MAX_TOKENS_TOTAL 는 양의 정수여야 합니다(현재 '{raw}'). 무시하고 기본값을 씁니다"
-    if clamp and not clamp[0] <= v <= clamp[1]:
-        fixed = min(max(v, clamp[0]), clamp[1])
-        return fixed, f"MAX_TOKENS_TOTAL={v} 는 허용 범위 {clamp[0]:,}~{clamp[1]:,} 를 벗어나 {fixed:,} 로 맞췄습니다"
-    return v, None
+        return None, f"MAX_TOKENS_TOTAL 는 양의 정수이거나 비워 두어야 합니다(현재 '{raw}')", True
+    if v < TOKENS_MIN:
+        return TOKENS_MIN, f"MAX_TOKENS_TOTAL={v} 는 너무 작아 최소값 {TOKENS_MIN:,} 로 맞췄습니다", False
+    return v, None, False
 
 
-def env_cost(env=None) -> tuple[float | None, str | None]:
-    """(.env 의 비용 상한 USD, 경고)."""
+def _cost(env):
     raw = _get(env, "MAX_COST_USD")
-    if raw is None:
-        return None, None
+    if raw is None or raw.lower() in UNLIMITED_WORDS:
+        return None, None, False
     try:
         v = float(raw)
         if v <= 0:
             raise ValueError
     except ValueError:
-        return None, f"MAX_COST_USD 는 0 보다 큰 숫자여야 합니다(현재 '{raw}'). 무시합니다"
-    return min(v, 100.0), (f"MAX_COST_USD={v} 는 최대 100 으로 맞췄습니다" if v > 100 else None)
+        return None, f"MAX_COST_USD 는 0 보다 큰 숫자이거나 비워 두어야 합니다(현재 '{raw}')", True
+    return v, None, False
 
 
-def server_tokens(env=None) -> int:
-    return env_tokens(env, (TOKENS_MIN, TOKENS_MAX))[0] or SERVER_DEFAULT_TOKENS
+def env_tokens(env=None) -> tuple[int | None, str | None]:
+    """(.env 의 토큰 상한, 경고). 상한이 없으면(무제한) 값은 None."""
+    v, msg, _ = _tokens(env)
+    return v, msg
+
+
+def env_cost(env=None) -> tuple[float | None, str | None]:
+    v, msg, _ = _cost(env)
+    return v, msg
+
+
+def server_tokens(env=None) -> int | None:
+    return _tokens(env)[0]
 
 
 def server_cost(env=None) -> float | None:
-    return env_cost(env)[0]
+    return _cost(env)[0]
 
 
 def warnings(env=None) -> list[str]:
-    return [w for w in (env_tokens(env, (TOKENS_MIN, TOKENS_MAX))[1], env_cost(env)[1]) if w]
+    """화면·터미널에 보여 줄 .env 설정 문제(잘못된 값, 보정한 값)."""
+    return [m for m in (_tokens(env)[1], _cost(env)[1]) if m]
+
+
+def problems(env=None) -> dict[str, str]:
+    """잘못된 값으로 상한이 정해지지 않은 항목 {필드: 메시지}. 필드: max_tokens_total / max_cost."""
+    out = {}
+    if _tokens(env)[2]:
+        out["max_tokens_total"] = _tokens(env)[1]
+    if _cost(env)[2]:
+        out["max_cost"] = _cost(env)[1]
+    return out

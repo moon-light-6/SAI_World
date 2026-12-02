@@ -41,7 +41,6 @@ from aiworld24.view import API_VERSION, RecordBuilder, build_records  # noqa: E4
 LOGS = Path(os.environ.get("AIWORLD_LOGS_DIR", ROOT / "logs"))
 FRONTEND = Path(os.environ.get("AIWORLD_FRONTEND_DIR", ROOT / "server24" / "static"))
 MAX_TURNS = 60
-MAX_TOKENS = 3_000_000
 PAGE = 200                      # 한 번에 내주는 레코드 수
 for _p in (ROOT / ".env", ROOT.parent / ".env"):
     load_env(_p)
@@ -152,9 +151,9 @@ class StartReq(BaseModel):
     seed: int = Field(1, ge=0, le=10 ** 9)
     facility_rule: Literal["v1", "v2"] = "v1"
     delay: float = Field(0.3, ge=0, le=5)                              # 턴 사이 대기(초): 관찰용
-    # LLM 모드 토큰·비용 상한(판 전체 합계). 기본값은 .env 의 MAX_TOKENS_TOTAL / MAX_COST_USD, 없으면 60만 토큰·상한 없음
-    max_tokens_total: int = Field(default_factory=limits.server_tokens, ge=10_000, le=MAX_TOKENS)
-    max_cost: float | None = Field(default_factory=limits.server_cost, ge=0, le=100)
+    # LLM 모드 토큰·비용 상한(판 전체 합계). null 이면 무제한. 기본값은 .env 의 MAX_TOKENS_TOTAL / MAX_COST_USD(없으면 무제한)
+    max_tokens_total: int | None = Field(default_factory=limits.server_tokens, ge=10_000)
+    max_cost: float | None = Field(default_factory=limits.server_cost, ge=0)
     model: str | None = Field(None, max_length=64, pattern=r"^[A-Za-z0-9._:\-]+$")
     confirm_paid: bool = False                                          # 비용이 드는 모드는 반드시 true
     models: list[ModelEntry] | None = Field(None, max_length=6)       # llm 모드: 화면에서 만든 구성(공급자·모델·개수)
@@ -285,7 +284,7 @@ def health():
 def meta():
     return {
         "api_version": API_VERSION, "modes": MODES, "teams": TEAMS, "facility_rules": RULES,
-        "limits": {"max_turns": MAX_TURNS, "max_tokens_total": MAX_TOKENS, "env_warnings": limits.warnings()},
+        "limits": {"max_turns": MAX_TURNS, "max_tokens_total": None, "env_warnings": limits.warnings()},
         "defaults": StartReq().model_dump(exclude={"confirm_paid", "model", "composition", "models"}),
         "composition": comp.public_view(comp.read_composition(), load_config()["num_agents"]),   # llm 모드의 .env 초기 구성
         "keys": {"openai": bool(os.environ.get("OPENAI_API_KEY")),
@@ -301,6 +300,11 @@ def start(req: StartReq):
     paid = next(m["paid"] for m in MODES if m["id"] == req.mode)
     if paid and not req.confirm_paid:
         raise HTTPException(400, "비용이 드는 모드입니다. confirm_paid=true 로 명시적으로 확인해야 시작합니다.")
+    if paid:                                                     # .env 의 상한 값이 잘못됐는데 요청이 그것에 기대면 막는다
+        bad = limits.problems()
+        for field, msg in bad.items():
+            if field not in req.model_fields_set:
+                raise HTTPException(400, f"{msg}. 오타로 상한이 없어지는 것을 막기 위해 시작하지 않습니다 — .env 를 고치거나 화면에서 직접 지정하세요")
     assignment = None
     if req.mode == "llm":
         assignment = _composition_for(req)                   # 개수 합이 에이전트 수와 다르면 여기서 400

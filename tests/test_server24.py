@@ -140,7 +140,7 @@ def test_new_run_replaces_old_one_and_old_cursor_gets_404(client):
 # ---------------------------------------------------------------- 검증
 @pytest.mark.parametrize("body", [
     {"turns": 0}, {"turns": 61}, {"seed": -1}, {"facility_rule": "v3"}, {"mode": "gpt"}, {"team": "x"},
-    {"delay": -1}, {"delay": 99}, {"max_tokens_total": 5}, {"max_tokens_total": 10 ** 9},
+    {"delay": -1}, {"delay": 99}, {"max_tokens_total": 5},
     {"model": "bad model; rm -rf"}, {"max_cost": -1},
 ])
 def test_invalid_requests_are_rejected_with_422(client, body):
@@ -163,7 +163,7 @@ def test_paid_modes_need_explicit_confirmation_and_a_key(client, monkeypatch):
 def test_mock_llm_run_reports_usage_thoughts_and_korean_summary(client):
     assert start(client, mode="mock", turns=4).status_code == 201
     s = wait_done(client)
-    assert s["llm"]["model"] == "mock" and s["llm"]["calls"] > 0 and s["llm"]["limit"] == 600_000
+    assert s["llm"]["model"] == "mock" and s["llm"]["calls"] > 0 and s["llm"]["limit"] is None
     recs, _ = all_records(client, 1)
     turn = recs[2]
     assert turn["plans"][0]["thought"].startswith("mock thought") and "모의 판단" in turn["plans"][0]["ko"]
