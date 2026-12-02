@@ -222,6 +222,25 @@ def test_encounter_follows_gather_and_keeps_resources():
     assert hit
 
 
+def test_encounter_is_told_to_the_gatherer_with_animal_outcome_and_hp():
+    seen = {"hit": False, "miss": False}
+    for seed in range(120):
+        e = make({"A1": {"type": "gather", "resource": "wood"}}, seed=seed)
+        e.run_turn()
+        enc = ev(e, "encounter")
+        notes = [n for n in e.notices["A1"] if n.get("kind") == "encounter"]
+        if not enc:
+            assert not notes
+            continue
+        assert len(notes) == 1 and notes[0]["animal"] == enc[0]["animal"] and notes[0]["doing"] == "wood"
+        assert notes[0]["defeated"] == bool(enc[0]["defeated"])
+        assert notes[0]["damage"] == (0 if enc[0]["defeated"] else enc[0]["damage_each"])
+        assert notes[0]["hp"] == e.world.agents["A1"].hp
+        assert "p_defeat" not in notes[0] and "p_encounter" not in notes[0]            # 확률은 알려 주지 않는다
+        seen["hit" if enc[0]["defeated"] else "miss"] = True
+    assert seen["hit"] and seen["miss"]
+
+
 def test_no_encounter_for_rest_or_craft():
     for seed in range(40):
         e = make({"A1": {"type": "rest"}, "A2": {"type": "craft", "item": "pickaxe"}}, seed=seed)

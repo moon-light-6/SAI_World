@@ -34,6 +34,15 @@ def ev(e, t):
 
 
 # ---------------------------------------------------------------- 시스템 프롬프트 위생 (공개 규칙만)
+def test_encounter_notice_is_described_for_the_agent_and_remembered_with_high_priority():
+    src, txt, prio = P.describe_notice({"kind": "encounter", "animal": "bear", "defeated": False, "damage": 60, "hp": 40,
+                                        "doing": "wood", "group": False})
+    assert src == "EXPERIENCE" and prio == 3 and "gathering wood" in txt and "bear" in txt and "lost 60 HP (HP now 40)" in txt
+    _, ok, p2 = P.describe_notice({"kind": "encounter", "animal": "snake", "defeated": True, "damage": 0, "hp": 100,
+                                   "doing": "facility_use", "group": True})
+    assert "using a facility" in ok and "with your companions" in ok and "drove it off" in ok and p2 == 2
+
+
 def test_system_prompt_is_english_and_hides_secret_numbers():
     s = P.SYSTEM_PROMPT
     assert not HANGUL.search(s)

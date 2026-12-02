@@ -522,6 +522,7 @@ class Engine:
                       ("animal", "p_defeat", "defeated", "damage_each")}, died=died)
             for d in died:
                 self.emit("death", agent=d, cause="animal")
+            self._notify_encounter(enc, res, group=True)
 
     def _execute(self, aid: str, act: dict) -> None:
         a = self.world.agents[aid]
@@ -613,6 +614,24 @@ class Engine:
                       ("animal", "p_defeat", "defeated", "damage_each")}, died=died)
             for d in died:
                 self.emit("death", agent=d, cause="animal")
+            self._notify_encounter(enc, res)
+
+    ANIMAL_KO = {"snake": "뱀", "boar": "멧돼지", "bear": "곰"}
+
+    def _notify_encounter(self, enc: dict, doing: str, group: bool = False) -> None:
+        """야생동물 조우를 참여자 본인에게 알린다(어떤 동물인지, 퇴치했는지, 잃은 HP). 죽은 사람에게는 보내지 않는다.
+
+        조우·퇴치 확률은 알려 주지 않는다(정확한 확률은 비공개). doing: 채집한 자원 이름 또는 'facility_use'."""
+        animal = enc["animal"]
+        dmg = 0 if enc["defeated"] else enc["damage_each"]
+        for m in enc["members"]:
+            a = self.world.agents[m]
+            if not a.alive:
+                continue
+            what = "시설 이용" if doing == "facility_use" else f"{doing} 채집"
+            outcome = "퇴치함" if enc["defeated"] else f"퇴치 실패, HP {dmg} 감소(현재 HP {a.hp})"
+            self.notify(m, f"{what} 중 {self.ANIMAL_KO[animal]} 조우: {outcome}", kind="encounter", animal=animal,
+                        defeated=bool(enc["defeated"]), damage=dmg, hp=a.hp, doing=doing, group=group)
 
     def _give(self, a, kind: str, qty: int) -> None:
         if kind in FOOD_KINDS:
@@ -842,6 +861,7 @@ class Engine:
                       ("animal", "p_defeat", "defeated", "damage_each")}, died=died)
             for d in died:
                 self.emit("death", agent=d, cause="animal")
+            self._notify_encounter(enc, "facility_use")
 
     def x_survey(self, a, act) -> None:
         """자원·시설 현황 조사(사용자 결정). 결과는 조사한 본인에게만 통지한다(15장).

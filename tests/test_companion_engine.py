@@ -262,6 +262,23 @@ def test_undeclared_weapon_cancels_group():
 
 
 # ---------------------------------------------------------------- 야생동물 (그룹 단위 1회, N분할)
+def test_group_encounter_is_told_to_every_living_member_only():
+    for seed in range(200):
+        e = simple(["A1", "A2", "A3"], "wood", seed)
+        e.world.turn = 40
+        e.run_turn()
+        enc = ev(e, "encounter")
+        if enc and not enc[0]["defeated"]:
+            for m in ("A1", "A2", "A3"):
+                notes = [n for n in e.notices[m] if n.get("kind") == "encounter"]
+                assert len(notes) == 1 and notes[0]["group"] is True and notes[0]["damage"] == enc[0]["damage_each"]
+                assert notes[0]["hp"] == e.world.agents[m].hp
+            for m in ("A4", "A5", "A6"):
+                assert not [n for n in e.notices[m] if n.get("kind") == "encounter"]
+            return
+    pytest.fail("퇴치 실패 사례 없음")
+
+
 def test_group_encounter_rolled_once_and_damage_split_by_n():
     for seed in range(200):
         e = simple(["A1", "A2", "A3"], "wood", seed)

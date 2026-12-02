@@ -231,6 +231,18 @@ def test_facility_use_can_trigger_encounter_with_damage():
     assert hit
 
 
+def test_facility_encounter_is_told_to_the_user():
+    for seed in range(80):
+        e = eng({"A1": use("water")}, seed)
+        make_fac(e, "water", 1, "A1")
+        e.run_turn()
+        if ev(e, "encounter"):
+            notes = [n for n in e.notices["A1"] if n.get("kind") == "encounter"]
+            assert len(notes) == 1 and notes[0]["doing"] == "facility_use"
+            return
+    pytest.fail("조우 사례 없음")
+
+
 def test_facility_use_not_available_to_groups():
     from aiworld24.companion import validate_proposal
     e = eng()

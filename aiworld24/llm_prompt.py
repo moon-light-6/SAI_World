@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 
-PROMPT_VERSION = "v24-p3"      # p2: 게시판 제거·고갈 알람 전달, p3: 발견 규칙 영구 기억·행동 목록 비용 은닉·일일 정산/사망 통지·대화 중 현재 보유량 표시·한국어 필드는 한글로만. 이전 버전 체크포인트는 이어하기를 거절한다
+PROMPT_VERSION = "v24-p4"      # p2: 게시판 제거·고갈 알람 전달, p3: 발견 규칙 영구, p4: 야생동물 조우 통지 기억·행동 목록 비용 은닉·일일 정산/사망 통지·대화 중 현재 보유량 표시·한국어 필드는 한글로만. 이전 버전 체크포인트는 이어하기를 거절한다
 
 # 시설 이용 규칙 두 버전의 설명(실험 조건). 나머지 프롬프트는 두 조건에서 동일하다.
 FACILITY_USE_RULES = {
@@ -244,6 +244,13 @@ def describe_notice(n: dict) -> tuple[str, str, int]:
     if k == "attacked":
         d = f" for {n['damage']} damage (HP now {n['hp']})" if n.get("damage") else ""
         return "EXPERIENCE", f"{n['attacker']} attacked you{d}!", 3
+    if k == "encounter":
+        where = "using a facility" if n.get("doing") == "facility_use" else f"gathering {n.get('doing')}"
+        who = "with your companions " if n.get("group") else ""
+        if n.get("defeated"):
+            return "EXPERIENCE", f"While {where} {who}you met a {n['animal']} and drove it off.", 2
+        return "EXPERIENCE", (f"While {where} {who}you met a {n['animal']} and could not drive it off: you lost "
+                              f"{n['damage']} HP (HP now {n['hp']})."), 3
     if k == "group_failed":
         return "SYSTEM", f"Companion proposal {n.get('proposal')} did not form ({', '.join(n.get('codes', []))}).", 2
     if k == "group_cancelled":
