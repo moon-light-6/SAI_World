@@ -117,7 +117,7 @@ def test_full_mock_game_runs_and_all_prompts_are_english_only():
     assert e.end_reason == "max_turns" and rt.calls == be.calls
     bad = [(k, m.group(0)) for k, u in be.prompts for m in [HANGUL.search(u)] if m]
     assert not bad, bad[:3]
-    assert {k for k, _ in be.prompts} <= {"plan", "choose", "offer", "respond", "reply", "speak"}
+    assert {k for k, _ in be.prompts} <= {"plan", "choose", "offer", "respond", "reply", "speak", "reflect"}
     assert "speak" in {k for k, _ in be.prompts}            # 동행협상은 자유 대화(speak)로 진행된다
 
 
@@ -170,11 +170,15 @@ def test_prompt_does_not_leak_other_agents_private_data_or_pools():
     e.run()
     line_re = re.compile(r"^OTHER SURVIVORS: (A\d \w+( \[dead\])?)(, A\d \w+( \[dead\])?)*$".replace(r"A\d \w+", r"A\d \(\w+\)"))
     for kind, u in be.prompts:
+        if kind == "reflect":                                  # 종료 후 감상 프롬프트는 관측 머리말이 없다
+            continue
         line = [l for l in u.split("\n") if l.startswith("OTHER SURVIVORS:")][0]
         assert line_re.match(line), line                       # 타인은 id·이름·생존 여부만
         assert "Remaining in the natural pool" not in u.split("MEMORY")[0].split("NEW SINCE")[0]
     # 자연 자원 잔량은 본인의 채집 결과·조사 통지로만 알 수 있고, 다른 에이전트의 통지는 섞이지 않는다
     for k, u in be.prompts:
+        if k == "reflect":
+            continue
         me = re.search(r"YOU: (A\d)", u).group(1)
         for other in IDS:
             if other != me:
@@ -207,8 +211,8 @@ def test_still_invalid_after_retry_falls_back_to_wait_and_is_counted():
             return Result("not json at all", 100, 5, "end")
     e, rt, be = game(Stubborn(5), turns=3)
     e.run()
-    assert rt.fallbacks == 6 * 3 and rt.format_errors == 6 * 3 * 2
-    assert len(ev(e, "llm_fallback")) == 18 and len(ev(e, "llm_format_error")) == 36
+    assert rt.fallbacks == 6 * 3 + 6 and rt.format_errors == 6 * 3 * 2 + 6 * 2      # 종료 후 감상 6번도 같이 실패
+    assert len(ev(e, "llm_fallback")) == 24 and len(ev(e, "llm_format_error")) == 48
     assert all(x["order"] and all(t == "wait" for _, t in x["order"]) for x in ev(e, "queue"))
     assert not ev(e, "plan_invalid")                   # 엔진에는 대기로 전달되어 오류로 세지 않는다
 
@@ -220,7 +224,7 @@ def test_refusal_and_length_stops_are_treated_as_format_errors():
             return Result("", 10, 0, "refusal")
     e, rt, be = game(Refuse(1), turns=2)
     e.run()
-    assert rt.fallbacks == 12
+    assert rt.fallbacks == 12 + 6                            # 턴 계획 12번 + 종료 후 감상 6번
 
 
 # ---------------------------------------------------------------- 장애 구분

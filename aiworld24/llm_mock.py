@@ -48,7 +48,7 @@ class MockBackend:
             raise PolicyError("mock outage")
         kind = {id(P.PLAN_SCHEMA): "plan", id(P.CHOOSE_SCHEMA): "choose", id(P.OFFER_SCHEMA): "offer",
                 id(P.RESPOND_SCHEMA): "respond", id(P.REPLY_SCHEMA): "reply",
-                id(P.DECIDE_USER_SCHEMA): "decide_user", id(P.SPEAK_SCHEMA): "speak"}[id(schema)]
+                id(P.DECIDE_USER_SCHEMA): "decide_user", id(P.REFLECT_SCHEMA): "reflect", id(P.SPEAK_SCHEMA): "speak"}[id(schema)]
         self.prompts.append((kind, user))
         retry = "Your previous answer was invalid" in user
         if not retry and self.rng.random() < self.error_rate:
@@ -140,6 +140,13 @@ class MockBackend:
                 return {**base, "text": "I will pay for the turn.", "ko": "이용권 대가로 물을 내건다.", "end": True,
                         "offer": [{"item": "water", "qty": 1 if not bad else 99}]}
         return base
+
+    def _reflect(self, user: str, bad: bool) -> dict:
+        others = _json_after(user, "OTHER SURVIVORS (JSON): ") or []
+        use = others[1:] if bad else others            # bad=True 는 일부 누락을 흉내 낸다
+        return {"environment": "The island was hard: resources never regrow.", "environment_ko": "섬은 자원이 재생되지 않아 어려웠다.",
+                "others": [{"agent": o["id"], "opinion": f"{o['name']} was cooperative.", "opinion_ko": f"{o['name']} 은(는) 협조적이었다."}
+                           for o in use]}
 
     def _respond(self, user: str, bad: bool) -> dict:
         return {"accept": True, "thought": "mock"}

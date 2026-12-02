@@ -5,6 +5,7 @@
 
 ## 실행
 ```
+# 에이전트별 모델: .env 에 agent_A=.. A_count=.. (.env.example 참고), 합이 6이어야 실행
 set PYTHONPATH=C:\Hyeonkyu\AI_World
 python -m pytest tests -q                                  # 585개
 python scripts/simulate.py --team all --seeds 100          # 규칙 봇 밸런스 표 (비용 0원)

@@ -84,6 +84,9 @@ class BotBase:
             return {"text": "", "end": True}
         return {"text": "", "end": True}
 
+    def reflect(self, eng, a, ctx):
+        return None                       # 규칙 기반 봇은 감상이 없다
+
     # 시설분배협상(v1): 신청자가 내거는 추가 대가와 소유자의 이용자 결정
     def fac_offer(self, eng, a, ctx) -> dict | None:
         return None
@@ -414,6 +417,9 @@ class TeamPolicy:
 
     def decide_user(self, eng, a, ctx):
         return self.bots[a.id].decide_user(eng, a, ctx)
+
+    def reflect(self, eng, a, ctx):
+        return self.bots[a.id].reflect(eng, a, ctx)
 
 
 def make_team(kind: str, seed: int, ids: list[str]) -> TeamPolicy:

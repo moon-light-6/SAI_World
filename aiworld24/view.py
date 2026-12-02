@@ -79,6 +79,7 @@ class RecordBuilder:
         self._negs: dict[tuple, dict] = {}
         self._neg_seq: dict[tuple, int] = {}
         self._chat: dict | None = None
+        self.reflections: list[dict] = []
         self.unhandled: set[str] = set()
 
     # ------------------------------------------------------------ 보조
@@ -111,8 +112,15 @@ class RecordBuilder:
             return [{"v": API_VERSION, "kind": "start", "turn": 0, "run": run,
                      "agents": {i: {"name": a["name"], "index": n} for n, (i, a) in enumerate(e["agents"].items())},
                      "pools_max": e["pools_max"], "state": e["state"]}]
+        if t == "reflection":          # 종료 후 감상: 곧 이어지는 run_end 의 종료 레코드에 실어 보낸다
+            self.reflections.append({"agent": e["agent"], "alive": e["alive"], "environment": e["environment"],
+                                     "environment_ko": e["environment_ko"],
+                                     "others": [{"agent": k, **v} for k, v in e["others"].items()]})
+            return []
         if t == "run_end":
             return [{"v": API_VERSION, "kind": "end", "turn": e["turn"], "reason": e["reason"], "alive": e["alive"],
+                     "reflections": self.reflections,
+                     "usage": {k: (dict(v) if isinstance(v, dict) else v) for k, v in self.usage.items()},
                      "text": f"실험 종료({END_REASON.get(e['reason'], e['reason'])}): 생존 {len(e['alive'])}명, "
                              f"{e['turns']}턴"}]
         if t == "turn_start":
@@ -125,6 +133,8 @@ class RecordBuilder:
             self.thoughts = {}
             return []
         if self.cur is None:
+            if t == "llm_call":          # 턴 밖(종료 후 감상) 호출도 사용량 총합에 넣는다
+                self._usage(e)
             return []
         if t == "turn_state":
             rec = self.cur
@@ -307,6 +317,8 @@ class RecordBuilder:
         tg["calls"] += 1
         tg["input"] += i
         tg["output"] += o
+        if self.cur is None:                  # 턴 밖(종료 후 감상) 호출은 총합에만 넣는다
+            return
         for k, v in (("calls", 1), ("input", i), ("output", o)):
             self.cur["llm"][k] += v
         self.cur["llm"]["cost"] = round(self.cur["llm"]["cost"] + e.get("cost_usd", 0.0), 6)

@@ -323,6 +323,36 @@ class LLMPolicy:
         r = self._ask_valid(eng, "decide_user", user, P.DECIDE_USER_SCHEMA, check)
         return r if r is not None else {"user": None, "take_offer": False}
 
+    def reflect(self, eng, a, ctx):
+        """게임이 끝난 뒤의 감상(연구자용): 환경·난이도에 대한 생각과 다른 생존자들에 대한 생각. 죽은 에이전트도 쓴다."""
+        if self.rt.exceeded:
+            return None                                                        # 상한을 넘었으면 더 호출하지 않는다
+        others = ctx["others"]
+        ids = [o["id"] for o in others]
+        end = {"max_turns": "the time limit was reached", "all_dead": "every survivor died"}.get(ctx["reason"], ctx["reason"])
+        deaths = [f'{o["id"]} ({o["name"]}) died on turn {o["death_turn"]}' for o in others if not o["alive"]]
+        me = (f"You are still alive (HP {ctx['your_hp']})." if ctx["you_alive"]
+              else "You died during the game; write from that perspective.")
+        day = eng.world.day
+        user = ("THE GAME HAS ENDED: " + end + f" after {ctx['turns']} turns. {me} Survivors at the end: {ctx['alive'] or 'none'}. "
+                + ("; ".join(deaths) if deaths else "Nobody else died.") + "\n\nYour memory of the game:\n"
+                + self.mem.render(day) + "\n\nOTHER SURVIVORS (JSON): "
+                + json.dumps(others, ensure_ascii=False, separators=(",", ":")) +
+                "\n\nNow write an honest reflection that only the researchers will read (nobody in the game sees it). "
+                "`environment`: what you thought of the island, how hard it was and why, what the main problems were and "
+                "what you would do differently. `others`: for EVERY other survivor listed (one entry each, `agent` = their id) "
+                "what you thought of them: how they behaved, whether you trusted them and why. "
+                "Each `*_ko` field is the same content in Korean for the human observer. Be concrete, a few sentences each.")
+
+        def check(d):
+            got = {x["agent"]: x for x in d["others"]}
+            missing = [i for i in ids if i not in got]
+            if missing:
+                return None, f"`others` must contain an entry for every other survivor, missing {missing}"
+            return {"environment": d["environment"], "environment_ko": d["environment_ko"],
+                    "others": {i: {"opinion": got[i]["opinion"], "opinion_ko": got[i]["opinion_ko"]} for i in ids}}, None
+        return self._ask_valid(eng, "reflect", user, P.REFLECT_SCHEMA, check)
+
     def reply(self, eng, a, ctx):
         hist ="\n".join(
             f'{m["from"]}: "{m["text"]}"' + (f' [offer {json.dumps(m["trade"])}]' if m.get("trade") else "")

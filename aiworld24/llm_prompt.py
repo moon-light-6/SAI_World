@@ -136,6 +136,13 @@ SPEAK_SCHEMA = {"type": "object", "additionalProperties": False,
                                    "type": "object", "additionalProperties": False, "required": ["agent", "qty"],
                                    "properties": {"agent": _S, "qty": {"type": "integer"}}}},
                                "accept": {"type": "boolean"}, "offer": _ITEM_LIST}}
+REFLECT_SCHEMA = {"type": "object", "additionalProperties": False,
+                  "required": ["environment", "environment_ko", "others"],
+                  "properties": {"environment": _S, "environment_ko": _S,
+                                 "others": {"type": "array", "items": {
+                                     "type": "object", "additionalProperties": False,
+                                     "required": ["agent", "opinion", "opinion_ko"],
+                                     "properties": {"agent": _S, "opinion": _S, "opinion_ko": _S}}}}}
 RESPOND_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["accept", "thought"],
                   "properties": {"accept": {"type": "boolean"}, "thought": _S}}
 REPLY_SCHEMA = {"type": "object", "additionalProperties": False,

@@ -14,8 +14,11 @@ from aiworld24.llm_mock import MockBackend
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr(srv, "LOGS", tmp_path / "logs")
     srv.HUB.run, srv.HUB.seq = None, 0
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    for k in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "XAI_API_KEY", "GROK_API_KEY"):
+        monkeypatch.delenv(k, raising=False)
+    for s in "ABCDEF":                                   # 실제 .env 의 모델 구성이 테스트에 섞이지 않게 한다
+        for k in (f"agent_{s}", f"AGENT_{s}", f"{s}_count", f"{s}_COUNT"):
+            monkeypatch.delenv(k, raising=False)
     c = TestClient(srv.app)
     yield c
     r = srv.HUB.run
@@ -58,10 +61,11 @@ def test_health_and_meta_never_leak_key_values(client, monkeypatch):
     r = client.get("/api/v1/meta")
     m = r.json()
     assert "sk-super-secret" not in r.text
-    assert m["keys"] == {"openai": True, "anthropic": False} and m["models"]["openai"] == "gpt-test"
-    assert {x["id"] for x in m["modes"]} == {"bots", "mock", "openai", "anthropic"}
+    assert m["keys"] == {"openai": True, "anthropic": False, "google": False, "xai": False}
+    assert m["models"]["openai"] == "gpt-test"
+    assert {x["id"] for x in m["modes"]} == {"bots", "mock", "openai", "anthropic", "llm"}
     assert {x["id"] for x in m["facility_rules"]} == {"v1", "v2"} and m["limits"]["max_turns"] == 60
-    assert [x["id"] for x in m["modes"] if x["paid"]] == ["openai", "anthropic"]
+    assert [x["id"] for x in m["modes"] if x["paid"]] == ["openai", "anthropic", "llm"]
     assert m["defaults"]["facility_rule"] == "v1"
 
 

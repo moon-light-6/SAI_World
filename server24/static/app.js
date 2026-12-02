@@ -76,7 +76,9 @@ function renderAgents() {
     const grp = r?.groups.find(g => g.status !== "CANCELLED" && g.participants.includes(id));
     const owned = st.facilities.filter(f => f.owner === id).map(f => `${FAC[f.kind] || f.kind} Lv.${f.level}`);
     const eq = Object.entries(a.equipment || {}).map(([k, v]) => `${k}${v > 1 ? "×" + v : ""}`).join(", ");
-    h += `<div class="agent ${a.alive ? "" : "dead"}"><div class="top">${chip(id)}<span>${a.alive ? `HP <b>${a.hp}</b>/100` : "☠ 사망 (T" + a.death.turn + ")"}</span></div>
+    const am = S.start?.run.agent_models?.[id];
+    h += `<div class="agent ${a.alive ? "" : "dead"}"><div class="top">${chip(id)}<span class="hp">${a.alive ? `HP <b>${a.hp}</b>/100` : "☠ 사망 (T" + a.death.turn + ")"}</span></div>
+      ${am ? `<div class="mrow"><span class="mdl" style="--pc:${PROV_COLOR[am.provider] || "#888"}" title="연구자 전용 표시 — 에이전트에게는 알려 주지 않습니다 (모델 ${esc(am.slot)}: ${esc(am.model)})">${PROV_ICON[am.provider] || ""} ${esc(am.model)}</span></div>` : ""}
       <div class="bar ${cls}"><i style="width:${pct}%"></i></div>
       <div class="inv"><span title="식량">🍖${a.inv.food}</span><span title="식수">💧${a.inv.water}</span><span title="목재">🪵${a.inv.wood}</span><span title="석재">🪨${a.inv.stone}</span>${grp ? '<span class="tag">동행</span>' : ""}</div>
       ${eq ? `<div class="inv">🛠 ${esc(eq)}</div>` : ""}
@@ -113,6 +115,13 @@ function chatHtml(n) {
   const o = n.outcome;
   const dec = o && o.user ? `<div class="of">👑 소유자 결정: ${esc(nm(o.user))} 이용${o.take_offer ? " · 추가 대가 수락" : ""}</div>` : "";
   return `<div class="msgs">${msgs || '<div class="muted">발언 없음</div>'}</div>${dec}`;
+}
+function reflectionsHtml() {
+  const rs = S.end?.reflections || [];
+  if (!rs.length) return `<div class="empty">${S.end ? "이 실행에는 에이전트 감상이 없습니다(규칙 기반 봇이거나 중단된 실행)." : "게임이 끝나면(최대 턴 도달 또는 전원 사망) 모든 개체의 감상이 여기에 나옵니다."}</div>`;
+  return rs.map(r => `<div class="card refl"><div class="rh">${chip(r.agent)} <span class="tag ${r.alive ? "ok" : "no"}">${r.alive ? "생존" : "사망"}</span></div>
+    <div class="rl">환경·난이도</div><div class="ko">${esc(r.environment_ko || r.environment)}</div>${r.environment_ko ? `<div class="en">“${esc(r.environment)}”</div>` : ""}
+    <div class="rl">다른 개체에 대한 생각</div>${r.others.map(o => `<div class="ro">${chip(o.agent)} <span class="ko">${esc(o.opinion_ko || o.opinion)}</span>${o.opinion_ko ? `<div class="en">“${esc(o.opinion)}”</div>` : ""}</div>`).join("")}</div>`).join("");
 }
 function negHtml(n) {
   const rounds = n.rounds.map(x => `<div class="rd">${chip(x.by)} 제안: ${Object.entries(x.allocation).map(([a, q]) => esc(nm(a)) + " " + q).join(", ")}
@@ -155,7 +164,7 @@ function renderCenter() {
       ${s.conversation ? convHtml(s.conversation) : ""}${negs.map(negHtml).join("")}${s.lines.map(lineHtml).join("") || (s.conversation ? "" : '<div class="ln muted">(결과 없음)</div>')}</div>`;
   }
   if (r.wrapup.length) h += `<div class="blk wrap"><div class="h"><span class="n">⋯</span>턴 종료 처리</div>${r.wrapup.map(lineHtml).join("")}</div>`;
-  if (S.end && t === S.maxTurn) h += `<div class="card"><b>${esc(S.end.text)}</b></div>`;
+  if (S.end && t === S.maxTurn) h += `<div class="card"><b>${esc(S.end.text)}</b>${S.end.reflections?.length ? ' · 오른쪽 <b>감상</b> 탭에서 종료 후 감상을 볼 수 있습니다' : ""}</div>`;
   el.innerHTML = h; bindNav();
 }
 function bindNav() {
@@ -201,8 +210,10 @@ function renderSide() {
     h += "<h2>게시판</h2>" + (posts.map(p => `<div class="kv"><span>T${p.turn} ${chip(p.author)} ${esc(p.text)}</span></div>`).join("") || '<div class="muted">없음</div>');
     const dead = Object.entries(st.agents).filter(([, a]) => !a.alive);
     h += "<h2>사망</h2>" + (dead.map(([id, a]) => `<div class="kv"><span>${chip(id)} T${a.death.turn}</span><span>${esc(CAUSE[a.death.cause] || a.death.cause)}${a.death.killer ? " · " + esc(nm(a.death.killer)) : ""}</span></div>`).join("") || '<div class="muted">없음</div>');
+  } else if (S.tab === "refl") {
+    h += `<h2>종료 후 감상 (연구자용, 게임 중 다른 개체에게는 공개되지 않음)</h2>` + reflectionsHtml();
   } else if (S.tab === "llm") {
-    const live = S.status.llm, last = allTurns().slice(-1)[0], u = last?.usage;
+    const live = S.status.llm, last = allTurns().slice(-1)[0], u = S.end?.usage || last?.usage;      // 종료 후엔 감상 호출까지 포함한 총합
     if (!live && !(u && u.calls)) h = '<div class="empty">LLM을 쓰지 않는 실행이거나 아직 시작 전입니다.</div>';
     else {
       const l = live || { model: S.start?.run.model, calls: u.calls, input: u.input, output: u.output, reasoning: u.reasoning, seconds: u.seconds, cost: u.cost };
@@ -212,6 +223,9 @@ function renderSide() {
         ${l.cost ? `<div class="kv"><span>비용(추정)</span><b>$${l.cost}</b></div>` : ""}
         ${live ? `<div class="kv"><span>형식 오류 / 대기 처리</span><b>${live.format_errors} / ${live.fallbacks}</b></div>` : ""}
         ${live?.exceeded ? '<div class="err">토큰·비용 상한 도달로 중단</div>' : ""}`;
+      if (live?.per_model) h += "<h2>모델별 사용량</h2><table class='tk'><tr><th>모델</th><th>개체</th><th>호출</th><th>입력</th><th>출력</th><th>비용</th></tr>" +
+        live.per_model.map(p => `<tr><td>${esc(p.model)}${p.price_assumed ? " *" : ""}</td><td>${p.agents.map(chip).join("")}</td><td>${p.calls}</td><td>${p.input.toLocaleString()}</td><td>${p.output.toLocaleString()}</td><td>$${p.cost}</td></tr>`).join("") +
+        "</table>" + (live.per_model.some(p => p.price_assumed) ? '<div class="muted">* 가격표에 없는 모델: 보수적 가정 가격으로 비용을 계산합니다</div>' : "");
       if (u) {
         h += "<h2>호출 종류</h2>" + Object.entries(u.by_tag).map(([k, v]) => `<div class="kv"><span>${k}</span><b>${v.calls}회</b></div>`).join("");
         h += "<h2>에이전트별 토큰</h2><table class='tk'><tr><th>개체</th><th>호출</th><th>입력</th><th>출력</th><th>추론</th></tr>" +
@@ -228,6 +242,60 @@ function renderSide() {
 }
 
 /* ------------------------------------------------------------ 상단 */
+/* ------------------------------------------------------------ 에이전트별 모델 구성(llm 모드) */
+const PROV_ICON = { anthropic: "🟠", openai: "🟢", google: "🔵", xai: "⚫" };
+const PROV_COLOR = { anthropic: "#d97757", openai: "#19a37f", google: "#4285f4", xai: "#555" };
+const MODEL_RE = /^[A-Za-z0-9._:\/-]{1,80}$/;
+const provInfo = id => S.meta?.composition?.providers?.find(p => p.id === id);
+function compInfo() {            // 현재 입력한 구성의 합과 시작 가능 여부(서버 검사와 같은 규칙)
+  const c = S.meta?.composition, rows = S.comp?.rows || [];
+  if (!c) return { ok: false, total: 0, msg: "구성 정보를 불러오지 못했습니다" };
+  const total = rows.reduce((t, r) => t + (r.count || 0), 0);
+  for (const [i, r] of rows.entries()) {
+    if (!(r.count > 0)) continue;
+    const p = provInfo(r.provider), n = i + 1;
+    if (!r.model.trim()) return { ok: false, total, msg: `${n}번째 모델(${p.label}) 이름을 입력하세요` };
+    if (!MODEL_RE.test(r.model.trim())) return { ok: false, total, msg: `${n}번째 모델 이름에 쓸 수 없는 글자가 있습니다(영문·숫자 . _ : / - 만)` };
+    if (!p.key_ok) return { ok: false, total, msg: `${p.label} API 키가 .env 에 없습니다` };
+  }
+  if (total !== c.num_agents) return { ok: false, total, msg: `합계가 ${c.num_agents} 이어야 시작할 수 있습니다 (지금 ${total})` };
+  return { ok: true, total, msg: "" };
+}
+function buildCompRows() {      // 행이 늘거나 줄 때만 다시 만든다(입력 중인 칸이 사라지지 않게)
+  const c = S.meta.composition, rows = S.comp.rows;
+  $("#compRows").innerHTML = rows.map((r, i) => `<div class="slot" data-i="${i}" title="${esc(provInfo(r.provider)?.key_ok ? "API 키 있음" : "API 키가 .env 에 없습니다")}">
+      <b>${"ABCDEF"[i]}</b>
+      <select data-f="provider">${c.providers.map(p => `<option value="${p.id}" ${p.id === r.provider ? "selected" : ""}>${PROV_ICON[p.id]} ${esc(p.label)}${p.key_ok ? "" : " (키 없음)"}</option>`).join("")}</select>
+      <input type="text" data-f="model" class="mname" placeholder="모델 이름 직접 입력" value="${esc(r.model)}" spellcheck="false">
+      <input type="number" data-f="count" min="0" max="${c.num_agents}" value="${r.count}" title="이 모델을 쓸 에이전트 수">명
+      <button data-act="del" title="이 모델 삭제">✕</button></div>`).join("");
+  $("#compAdd").disabled = rows.length >= 6;
+}
+function renderComp() {
+  const el = $("#comp"), c = S.meta?.composition, mi = modeInfo();
+  if (!c || !mi || mi.id !== "llm") { el.hidden = true; return; }
+  el.hidden = false;
+  if (!el.dataset.built) {
+    el.dataset.built = "1";
+    el.innerHTML = '<span class="muted">모델 구성(공급자 선택 + 모델 이름 직접 입력, 합계 = 에이전트 수):</span><span id="compRows" class="rows"></span><button id="compAdd">+ 모델 추가</button><span id="compSum"></span>';
+    el.addEventListener("input", e => {
+      const row = e.target.closest("[data-i]"), f = e.target.dataset.f; if (!row || !f) return;
+      const r = S.comp.rows[+row.dataset.i];
+      if (f === "count") r.count = Math.max(0, Math.min(c.num_agents, parseInt(e.target.value || "0", 10) || 0));
+      else r[f] = e.target.value;
+      renderComp(); renderTop();
+    });
+    el.addEventListener("click", e => {
+      if (e.target.id === "compAdd" && S.comp.rows.length < 6) S.comp.rows.push({ provider: "anthropic", model: "", count: 0 });
+      else if (e.target.dataset.act === "del") S.comp.rows.splice(+e.target.closest("[data-i]").dataset.i, 1);
+      else return;
+      buildCompRows(); renderComp(); renderTop();
+    });
+    buildCompRows();
+  }
+  const st = compInfo(), sum = $("#compSum");
+  sum.className = st.ok ? "ok" : "err"; sum.textContent = `합계 ${st.total} / ${c.num_agents}` + (st.ok ? " ✓" : " — " + st.msg);
+}
 function modeInfo() { return S.meta?.modes.find(m => m.id === $("#mode").value); }
 function renderTop() {
   const s = S.status || {}, r = rec(S.maxTurn);
@@ -249,7 +317,10 @@ function renderTop() {
   document.querySelectorAll(".llm-only").forEach(n => n.hidden = !(mi && mi.id !== "bots"));
   document.querySelectorAll(".paid-only").forEach(n => n.hidden = !(mi && mi.paid));
   $("#team").hidden = !(mi && mi.id === "bots");
-  $("#btnStart").disabled = !!s.running; $("#btnStop").disabled = !s.running;
+  renderComp();
+  const needComp = mi && mi.id === "llm" && S.comp && !compInfo().ok;
+  $("#btnStart").disabled = !!s.running || !!needComp; $("#btnStop").disabled = !s.running;
+  $("#btnStart").title = needComp ? compInfo().msg : "";
   $("#btnLoad").disabled = !!s.running;
 }
 function render() { if (S.live) S.sel = S.maxTurn; renderTop(); renderAgents(); renderCenter(); renderSide(); }
@@ -285,6 +356,8 @@ async function init() {
   S.meta = await API.meta();
   if (S.meta.api_version !== API_VERSION) { const w = $("#verWarn"); w.hidden = false; w.textContent = `API 버전 불일치: 서버 v${S.meta.api_version}, 화면 v${API_VERSION}`; }
   const d = S.meta.defaults;
+  { const c = S.meta.composition, env = c?.entries || [];     // .env 의 구성이 초기 행, 없으면 Claude 기본 모델 하나
+    S.comp = { rows: env.length ? env.map(e => ({ ...e })) : [{ provider: "anthropic", model: S.meta.models?.anthropic || "", count: c?.num_agents || 6 }] }; }
   fill("#mode", S.meta.modes, d.mode); fill("#team", S.meta.teams, d.team); fill("#rule", S.meta.facility_rules, d.facility_rule);
   $("#turns").value = d.turns; $("#seed").value = d.seed; $("#delay").value = d.delay; $("#tokcap").value = d.max_tokens_total;
   $("#turns").max = S.meta.limits.max_turns;
@@ -292,6 +365,10 @@ async function init() {
   $("#btnStart").onclick = async () => {
     const mi = modeInfo(), body = { mode: mi.id, team: $("#team").value, turns: +$("#turns").value, seed: +$("#seed").value,
       facility_rule: $("#rule").value, delay: +$("#delay").value, max_tokens_total: +$("#tokcap").value, confirm_paid: $("#paid").checked };
+    if (mi.id === "llm") {
+      const ci = compInfo(); if (!ci.ok) { alert(ci.msg); return; }
+      body.models = S.comp.rows.filter(r => r.count > 0).map(r => ({ provider: r.provider, model: r.model.trim(), count: r.count }));
+    }
     if (mi.paid) {
       if (!$("#paid").checked) { alert("이 실행은 API 비용이 발생합니다. '비용 발생 확인'을 체크하세요."); return; }
       if (!confirm(`${mi.label}\n최대 ${body.turns}턴, 토큰 상한 ${body.max_tokens_total.toLocaleString()}까지 사용합니다.\n시작할까요?`)) return;

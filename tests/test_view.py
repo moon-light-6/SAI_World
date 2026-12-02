@@ -188,11 +188,11 @@ def test_llm_plans_have_thought_and_ko_summary_and_usage_accumulates():
     for r in turns:
         for p in r["plans"]:
             assert p["thought"].startswith("mock thought") and HANGUL.search(p["ko"])
-    last = turns[-1]["usage"]
+    last = [r for r in recs if r["kind"] == "end"][0]["usage"]          # 종료 후 감상 호출까지 포함한 총합
     assert last["calls"] == rt.calls and last["input"] == rt.input_tokens and last["output"] == rt.output_tokens
     assert sum(v["calls"] for v in last["by_agent"].values()) == rt.calls
     assert sum(v["calls"] for v in last["by_tag"].values()) == rt.calls
-    assert sum(r["llm"]["calls"] for r in turns) == rt.calls
+    assert sum(r["llm"]["calls"] for r in turns) == rt.calls - rt.by_tag["reflect"]["calls"]   # 턴별 합계에는 종료 후 감상 호출이 없다
     assert [r["usage"]["calls"] for r in turns] == sorted(r["usage"]["calls"] for r in turns)
 
 

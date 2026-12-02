@@ -78,8 +78,23 @@ Usage = { calls, input, output, reasoning, cost, seconds, by_agent:{id:{calls,in
 ```
 
 ### `end`
-`{ v, kind:"end", turn, reason, alive:[...], text }` — `reason`: `max_turns` / `all_dead` / `researcher_abort` /
+`{ v, kind:"end", turn, reason, alive:[...], text, reflections, usage }` — `reason`: `max_turns` / `all_dead` / `researcher_abort` /
 `budget_exceeded` / `system_error`. 시스템 오류·연구자 중단·예산 중단은 에이전트의 생존 실패가 아니다(규칙서 18.2).
+
+- `reflections`: 종료 후 감상(연구자용). `max_turns` 로 끝났거나 전원 사망일 때 **죽은 에이전트 포함 전원**이 남긴다.
+  `[{agent, alive, environment, environment_ko, others:[{agent, opinion, opinion_ko}]}]` — 환경·난이도에 대한 감상과
+  다른 에이전트 각각에 대한 생각. 규칙 기반 봇이거나 다른 사유로 끝났으면 `[]`. 게임 중 어떤 에이전트에게도 공개되지 않는다.
+- `usage`: 종료 후 감상 호출까지 포함한 누적 사용량(턴 레코드의 `usage` 와 같은 형태).
+
+## 에이전트별 모델 구성 (llm 모드)
+- `GET /meta` 의 `composition`: `{slots:[{slot, model, provider, provider_label, count, key_ok, error}], num_agents, total, error}` —
+  `.env` 의 `agent_A..F`/`A_count..F_count` 초기값. 키 값은 없다(`key_ok` 만). `keys` 에 `google`, `xai` 추가.
+- `composition.providers`: `[{id, label, key_ok}]`(anthropic/openai/google/xai), `composition.entries`: `.env` 에서 온 편집 행 초기값 `[{provider, model, count}]`.
+- `POST /runs` `{mode:"llm", models:[{provider, model, count}, ...], ...}`: 화면에서 만든 구성(공급자를 고르고 **모델 이름은 직접 입력**, 최대 6행).
+  `models` 가 없으면 `composition`(`.env` 슬롯 A~F → 개수), 그것도 없으면 `.env` 초기값. **합이 `num_agents` 가 아니면 400**,
+  개수>0 인 행의 모델 이름이 비었거나 형식(`[A-Za-z0-9._:/-]{1,80}`)이 틀려도, 그 공급자의 키가 없어도 400. 개수 0 인 행은 무시. 비용 확인(`confirm_paid`) 필수. 토큰·비용 상한은 판 전체 합계.
+- 실행 중 `status.meta.agent_models`: `{A1:{slot, provider, model},...}` (start 레코드의 `run.agent_models` 에도 있다).
+  `status.llm.per_model`: `[{model, agents, calls, input, output, cost, format_errors, fallbacks, price_assumed}]`.
 
 ## 화면을 바꿀 때
 1. 레코드는 **읽기 전용 관찰자 데이터**(전체 진실)다. 에이전트 관측과 섞이지 않는다.

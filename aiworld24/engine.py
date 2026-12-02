@@ -25,6 +25,9 @@ WEAPON_ITEM = {"wood": "wood_weapon", "stone": "stone_weapon"}
 STORABLE = set(FOOD_KINDS) | set(PLAIN_KINDS) | set(WEAPONS)
 
 
+REFLECT_REASONS = ("max_turns", "all_dead")     # 이 사유로 끝난 판에서만 종료 후 감상을 받는다
+
+
 class Engine:
     def __init__(self, cfg: dict | None = None, planner: Callable | None = None, seed: int = 0) -> None:
         self.cfg = cfg or load_config()
@@ -82,9 +85,35 @@ class Engine:
             self.end_reason = reason or "max_turns"
         if not self._ended:
             self._ended = True
+            if self.end_reason in REFLECT_REASONS:
+                self._collect_reflections()
             self.emit("run_end", reason=self.end_reason, turns=self.world.turn,
                       alive=[a.id for a in self.world.alive_agents()])
         return self.end_reason
+
+    def _collect_reflections(self) -> None:
+        """게임이 max_turns 로 끝났거나 전원 사망했을 때, 살아남은 사람과 죽은 사람 모두에게 감상을 묻는다.
+
+        환경·난이도에 대한 감상과 다른 에이전트들에 대한 생각. 연구자용 기록이며 게임 결과나 난수에는 영향이 없다.
+        정책에 `reflect` 가 없거나 None 을 돌려주면(봇) 그 에이전트의 감상은 없다.
+        """
+        w = self.world
+        ids = list(w.agents)
+        for a in w.agents.values():
+            ctx = {"reason": self.end_reason, "turns": w.turn, "you": a.id, "you_alive": a.alive,
+                   "your_hp": a.hp, "alive": [x.id for x in w.alive_agents()],
+                   "others": [{"id": x.id, "name": x.name, "alive": x.alive, "death_turn": x.death_turn}
+                              for x in w.agents.values() if x.id != a.id]}
+            raw = self._call("reflect", a, ctx)
+            if not isinstance(raw, dict):
+                continue
+            cap = 1500
+            others = {}
+            for oid, v in (raw.get("others") or {}).items():
+                if oid in ids and oid != a.id and isinstance(v, dict):
+                    others[oid] = {"opinion": str(v.get("opinion", ""))[:cap], "opinion_ko": str(v.get("opinion_ko", ""))[:cap]}
+            self.emit("reflection", agent=a.id, alive=a.alive, environment=str(raw.get("environment", ""))[:cap],
+                      environment_ko=str(raw.get("environment_ko", ""))[:cap], others=others)
 
     def _call(self, name: str, agent, *args, default=None):
         """정책 객체의 메서드를 부른다. planner 가 함수이면 plan 으로만 쓴다."""

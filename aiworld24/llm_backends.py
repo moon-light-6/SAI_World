@@ -64,6 +64,7 @@ class OpenAIBackend:
     """OpenAI Chat Completions + 엄격한 JSON 스키마(structured outputs)."""
     name = "openai"
     DEFAULT_MODEL = "gpt-6-luna"
+    token_param = "max_completion_tokens"       # 호환 서버마다 이름이 다를 수 있다
 
     def __init__(self, client=None, model: str | None = None, max_tokens: int = 4000,
                  reasoning_effort: str | None = None) -> None:
@@ -82,8 +83,8 @@ class OpenAIBackend:
             model=self.model,
             messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
             response_format={"type": "json_schema", "json_schema": {"name": "reply", "strict": True, "schema": schema}},
-            max_completion_tokens=self.max_tokens,
         )
+        kw[self.token_param] = self.max_tokens
         if self.reasoning_effort:
             kw["reasoning_effort"] = self.reasoning_effort
         try:
@@ -104,6 +105,80 @@ class OpenAIBackend:
         return Result(ch.message.content or "", r.usage.prompt_tokens, r.usage.completion_tokens, stop,
                       getattr(r, "id", None), getattr(det, "reasoning_tokens", 0) or 0,
                       getattr(pdet, "cached_tokens", 0) or 0)
+
+
+class OpenAICompatBackend(OpenAIBackend):
+    """OpenAI 호환 API 를 내는 다른 공급자(Gemini, Grok). 같은 SDK 를 base_url 만 바꿔 쓴다.
+
+    주의: 이 두 공급자의 엄격한 JSON 스키마(structured outputs)·토큰 인자 지원은 모델·시점마다 달라질 수 있다.
+    잘못된 응답은 형식 오류로 재질문·대기 처리된다.
+    """
+
+    def __init__(self, provider: str, client=None, model: str | None = None, max_tokens: int = 4000,
+                 reasoning_effort: str | None = None) -> None:
+        spec = PROVIDERS[provider]
+        if not model:
+            raise ValueError(f"{provider} 는 기본 모델이 없습니다. 모델 이름을 지정하세요")
+        if client is None:
+            import openai
+            key = env_first(spec["key_envs"])
+            if not key:
+                raise ValueError(f"{spec['key_envs'][0]} 가 설정되어 있지 않습니다")
+            client = openai.OpenAI(base_url=spec["base_url"], api_key=key)
+        self.name = provider
+        self.client, self.model, self.max_tokens = client, model, max_tokens
+        self.token_param = spec["token_param"]
+        self.reasoning_effort = reasoning_effort          # OPENAI_REASONING_EFFORT 는 OpenAI 전용이라 읽지 않는다
+
+
+# 공급자 표: 키 환경변수(앞이 우선), 호환 엔드포인트, 모델 이름 접두어(자동 판별용)
+PROVIDERS = {
+    "anthropic": {"key_envs": ["ANTHROPIC_API_KEY"], "prefixes": ("claude",), "label": "Claude"},
+    "openai": {"key_envs": ["OPENAI_API_KEY"], "prefixes": ("gpt", "o1", "o3", "o4", "chatgpt"), "label": "GPT"},
+    "google": {"key_envs": ["GEMINI_API_KEY", "GOOGLE_API_KEY"], "prefixes": ("gemini",), "label": "Gemini",
+               "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/", "token_param": "max_tokens"},
+    "xai": {"key_envs": ["XAI_API_KEY", "GROK_API_KEY"], "prefixes": ("grok",), "label": "Grok",
+            "base_url": "https://api.x.ai/v1", "token_param": "max_completion_tokens"},
+}
+PROVIDER_ALIASES = {"gemini": "google", "grok": "xai"}      # `gemini:모델` 처럼 접두어로 공급자를 직접 지정할 때
+
+
+def env_first(names: list[str]) -> str | None:
+    """names 중 값이 있는 첫 환경변수의 값. 값은 호출한 쪽에서도 출력하지 않는다."""
+    for n in names:
+        v = os.environ.get(n)
+        if v:
+            return v
+    return None
+
+
+def parse_model_spec(spec: str) -> tuple[str, str]:
+    """`claude-haiku-5-5` -> ("anthropic", ...), `gemini-x` -> google, `grok-x` -> xai, `gpt-x` -> openai.
+    `provider:model` 로 공급자를 직접 줄 수도 있다. 판별할 수 없으면 ValueError."""
+    spec = (spec or "").strip()
+    if not spec:
+        raise ValueError("모델 이름이 비어 있습니다")
+    if ":" in spec:
+        head, rest = spec.split(":", 1)
+        prov = PROVIDER_ALIASES.get(head.lower(), head.lower())
+        if prov in PROVIDERS and rest.strip():
+            return prov, rest.strip()
+    low = spec.lower()
+    for prov, p in PROVIDERS.items():
+        if low.startswith(p["prefixes"]):
+            return prov, spec
+    raise ValueError(f"모델 '{spec}' 의 공급자를 알 수 없습니다(claude*, gpt*, gemini*, grok* 이거나 `공급자:모델` 형식)")
+
+
+def make_backend(provider: str, model: str, **kw):
+    """공급자 이름과 모델로 백엔드를 만든다."""
+    if provider == "anthropic":
+        return AnthropicBackend(model=model, **kw)
+    if provider == "openai":
+        return OpenAIBackend(model=model, **kw)
+    if provider in ("google", "xai"):
+        return OpenAICompatBackend(provider, model=model, **kw)
+    raise ValueError(f"알 수 없는 공급자: {provider}")
 
 
 def load_env(path: str | Path = ".env") -> None:

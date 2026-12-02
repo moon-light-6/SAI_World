@@ -27,11 +27,12 @@ from pydantic import BaseModel, Field
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from aiworld24 import composition as comp  # noqa: E402
 from aiworld24.bots import make_team  # noqa: E402
 from aiworld24.config import load_config  # noqa: E402
 from aiworld24.engine import Engine  # noqa: E402
 from aiworld24.llm import Runtime, make_llm_team  # noqa: E402
-from aiworld24.llm_backends import AnthropicBackend, OpenAIBackend, PolicyError, load_env  # noqa: E402
+from aiworld24.llm_backends import AnthropicBackend, OpenAIBackend, PolicyError, load_env, make_backend  # noqa: E402
 from aiworld24.llm_mock import MockBackend  # noqa: E402
 from aiworld24.runlog import export_run  # noqa: E402
 from aiworld24.view import API_VERSION, RecordBuilder, build_records  # noqa: E402
@@ -44,11 +45,14 @@ PAGE = 200                      # 한 번에 내주는 레코드 수
 for _p in (ROOT / ".env", ROOT.parent / ".env"):
     load_env(_p)
 
+BACKEND_FACTORY = make_backend          # 테스트에서 모의 백엔드로 바꿔 끼운다
+
 MODES = [
     {"id": "bots", "label": "규칙 기반 봇 (무료)", "paid": False},
     {"id": "mock", "label": "모의 LLM (키 없이 시연, 무료)", "paid": False},
     {"id": "openai", "label": "GPT (.env, 비용 발생)", "paid": True},
     {"id": "anthropic", "label": "Claude (ANTHROPIC_API_KEY, 비용 발생)", "paid": True},
+    {"id": "llm", "label": "LLM · .env 모델 구성 (에이전트별 모델, 비용 발생)", "paid": True},
 ]
 TEAMS = [{"id": "mixed", "label": "섞음"}, {"id": "coop", "label": "협력적"}, {"id": "selfish", "label": "이기적"},
          {"id": "random", "label": "무작위"}]
@@ -70,6 +74,10 @@ class Run:
         self.thread: threading.Thread | None = None
         self.engine: Engine | None = None
         self.rt: Runtime | None = None
+        self.rts: list[Runtime] = []                 # llm 모드: 모델별 Runtime(같은 모델의 에이전트는 하나를 공유)
+        self.by_model: dict[str, list[str]] = {}
+        self.assignment: dict = {}                   # llm 모드: 에이전트 id -> {slot, provider, model}
+        self.limits: tuple = (None, None)            # (토큰 상한, 비용 상한): 판 전체 합계에 대한 값
         self.running = False
         self.error: str | None = None
         self.max_turns = 0
@@ -81,18 +89,41 @@ class Run:
         with self.lock:
             self.records.extend(recs)
 
+    def _llm_status(self) -> dict | None:
+        if self.rts:
+            rts, (mt, mc) = self.rts, self.limits
+            by_tag: dict = {}
+            for r in rts:
+                for t, v in r.by_tag.items():
+                    b = by_tag.setdefault(t, {"calls": 0, "input": 0, "output": 0})
+                    for k in b:
+                        b[k] += v[k]
+            return {"model": " + ".join(f"{r.model}×{len(self.by_model.get(r.model, []))}" for r in rts),
+                    "calls": sum(r.calls for r in rts), "input": sum(r.input_tokens for r in rts),
+                    "output": sum(r.output_tokens for r in rts), "reasoning": sum(r.reasoning_tokens for r in rts),
+                    "seconds": round(sum(r.seconds for r in rts), 1), "cost": round(sum(r.cost for r in rts), 5),
+                    "limit": mt, "max_cost": mc, "exceeded": comp.total_exceeded(rts, mt, mc),
+                    "format_errors": sum(r.format_errors for r in rts), "fallbacks": sum(r.fallbacks for r in rts),
+                    "by_tag": by_tag,
+                    "per_model": [{"model": r.model, "agents": self.by_model.get(r.model, []), "calls": r.calls,
+                                   "input": r.input_tokens, "output": r.output_tokens, "cost": round(r.cost, 5),
+                                   "format_errors": r.format_errors, "fallbacks": r.fallbacks,
+                                   "price_assumed": r.price_assumed} for r in rts]}
+        rt = self.rt
+        return None if rt is None else {
+            "model": rt.model, "calls": rt.calls, "input": rt.input_tokens, "output": rt.output_tokens,
+            "reasoning": rt.reasoning_tokens, "seconds": round(rt.seconds, 1), "cost": round(rt.cost, 5),
+            "limit": rt.max_total_tokens, "max_cost": rt.max_cost_usd, "exceeded": rt.exceeded,
+            "format_errors": rt.format_errors, "fallbacks": rt.fallbacks, "by_tag": rt.by_tag}
+
     def status(self) -> dict:
-        e, rt = self.engine, self.rt
+        e = self.engine
         return {
             "api_version": API_VERSION, "run_id": self.id, "mode": self.mode, "running": self.running,
             "error": self.error, "turn": e.world.turn if e else 0, "day": e.world.day if e else 0,
             "max_turns": self.max_turns, "alive": len(e.world.alive_agents()) if e else 0,
             "end_reason": self.end_reason, "saved": self.saved, "meta": self.meta,
-            "llm": None if rt is None else {
-                "model": rt.model, "calls": rt.calls, "input": rt.input_tokens, "output": rt.output_tokens,
-                "reasoning": rt.reasoning_tokens, "seconds": round(rt.seconds, 1), "cost": round(rt.cost, 5),
-                "limit": rt.max_total_tokens, "max_cost": rt.max_cost_usd, "exceeded": rt.exceeded,
-                "format_errors": rt.format_errors, "fallbacks": rt.fallbacks, "by_tag": rt.by_tag},
+            "llm": self._llm_status(),
         }
 
 
@@ -106,8 +137,15 @@ class Hub:
 HUB = Hub()
 
 
+class ModelEntry(BaseModel):
+    """llm 모드의 구성 한 줄: 공급자를 고르고 모델 이름을 직접 입력, 그 모델을 쓸 에이전트 수."""
+    provider: Literal["anthropic", "openai", "google", "xai"]
+    model: str = Field("", max_length=80)
+    count: int = Field(0, ge=0, le=6)
+
+
 class StartReq(BaseModel):
-    mode: Literal["bots", "mock", "openai", "anthropic"] = "bots"
+    mode: Literal["bots", "mock", "openai", "anthropic", "llm"] = "bots"
     team: Literal["random", "selfish", "coop", "mixed"] = "mixed"      # bots 모드에서만 쓴다
     turns: int = Field(60, ge=1, le=MAX_TURNS)
     seed: int = Field(1, ge=0, le=10 ** 9)
@@ -117,6 +155,8 @@ class StartReq(BaseModel):
     max_cost: float | None = Field(None, ge=0, le=100)
     model: str | None = Field(None, max_length=64, pattern=r"^[A-Za-z0-9._:\-]+$")
     confirm_paid: bool = False                                          # 비용이 드는 모드는 반드시 true
+    models: list[ModelEntry] | None = Field(None, max_length=6)       # llm 모드: 화면에서 만든 구성(공급자·모델·개수)
+    composition: dict[str, int] | None = None                          # llm 모드: .env 슬롯(A~F) -> 개수. models 가 없을 때만
 
 
 class LoadReq(BaseModel):
@@ -136,6 +176,11 @@ def _flush(run: Run, cursor: list[int], builder: RecordBuilder) -> None:
 def _make_policy(req: StartReq, run: Run, ids: list[str]):
     if req.mode == "bots":
         return make_team(req.team, req.seed, ids)
+    if req.mode == "llm":
+        policy, run.rts, run.by_model = comp.build_team(run.assignment, req.max_tokens_total, req.max_cost,
+                                                        backend_factory=BACKEND_FACTORY)
+        run.limits = (req.max_tokens_total, req.max_cost)
+        return policy
     prices = None
     if req.mode == "mock":
         backend = MockBackend(req.seed)
@@ -164,7 +209,8 @@ def _runner(run: Run, req: StartReq) -> None:
                 if run.stop.is_set():
                     reason = "researcher_abort"
                     break
-                if run.rt is not None and run.rt.exceeded:
+                if (run.rt is not None and run.rt.exceeded) or (
+                        run.rts and comp.total_exceeded(run.rts, *run.limits)):
                     reason = "budget_exceeded"
                     break
                 eng.run_turn()
@@ -179,9 +225,14 @@ def _runner(run: Run, req: StartReq) -> None:
         run.end_reason = eng.end_reason
         _flush(run, cursor, builder)
         stamp = time.strftime("%Y%m%d_%H%M%S")
-        who = req.team if req.mode == "bots" else (run.rt.model if run.rt else req.mode)
+        who = req.team if req.mode == "bots" else ("mixed" if run.rts else (run.rt.model if run.rt else req.mode))
         name = f"{req.mode}_{who}_{req.facility_rule}_s{req.seed}_{stamp}".replace(":", "-")
-        extra = {"facility_rule": req.facility_rule, "mode": req.mode, **(run.rt.summary() if run.rt else {})}
+        extra = {"facility_rule": req.facility_rule, "mode": req.mode}
+        if run.rts:
+            extra.update(comp.aggregate_summary(run.rts, run.by_model))
+            extra["agent_models"] = run.meta.get("agent_models")
+        elif run.rt:
+            extra.update(run.rt.summary())
         if req.mode == "bots":
             extra["team"] = getattr(policy, "kinds", {})
         export_run(eng, str(LOGS / name), name, extra)
@@ -194,6 +245,26 @@ def _runner(run: Run, req: StartReq) -> None:
             _flush(run, cursor, builder)
     finally:
         run.running = False
+
+
+def _composition_for(req: StartReq) -> dict:
+    """llm 모드의 구성을 검사하고 배정표(에이전트 id -> 모델)를 돌려준다. 문제가 있으면 400.
+
+    우선순위: 화면에서 만든 `models`(공급자·모델·개수) > `.env` 슬롯별 개수 `composition` > `.env` 초기값."""
+    n = load_config()["num_agents"]
+    ids = [f"A{i + 1}" for i in range(n)]
+    if req.models is not None:
+        entries = [m.model_dump() for m in req.models]
+        err = comp.check_entries(entries, n)
+        if err:
+            raise HTTPException(400, err)
+        return comp.assign_entries(entries, ids)
+    slots = comp.read_composition()
+    counts = req.composition if req.composition is not None else comp.default_counts(slots)
+    err = comp.check(slots, counts, n)
+    if err:
+        raise HTTPException(400, err)
+    return comp.assign(slots, counts, ids)
 
 
 def _need_key(mode: str) -> None:
@@ -213,9 +284,12 @@ def meta():
     return {
         "api_version": API_VERSION, "modes": MODES, "teams": TEAMS, "facility_rules": RULES,
         "limits": {"max_turns": MAX_TURNS, "max_tokens_total": MAX_TOKENS},
-        "defaults": StartReq().model_dump(exclude={"confirm_paid", "model"}),
+        "defaults": StartReq().model_dump(exclude={"confirm_paid", "model", "composition", "models"}),
+        "composition": comp.public_view(comp.read_composition(), load_config()["num_agents"]),   # llm 모드의 .env 초기 구성
         "keys": {"openai": bool(os.environ.get("OPENAI_API_KEY")),
-                 "anthropic": bool(os.environ.get("ANTHROPIC_API_KEY"))},     # 값은 절대 내주지 않는다
+                 "anthropic": bool(os.environ.get("ANTHROPIC_API_KEY")),
+                 "google": bool(comp.env_first(["GEMINI_API_KEY", "GOOGLE_API_KEY"])),
+                 "xai": bool(comp.env_first(["XAI_API_KEY", "GROK_API_KEY"]))},     # 값은 절대 내주지 않는다
         "models": {"openai": os.environ.get("OPENAI_MODEL") or OpenAIBackend.DEFAULT_MODEL, "anthropic": os.environ.get("ANTHROPIC_MODEL") or AnthropicBackend.DEFAULT_MODEL},
     }
 
@@ -225,14 +299,23 @@ def start(req: StartReq):
     paid = next(m["paid"] for m in MODES if m["id"] == req.mode)
     if paid and not req.confirm_paid:
         raise HTTPException(400, "비용이 드는 모드입니다. confirm_paid=true 로 명시적으로 확인해야 시작합니다.")
-    _need_key(req.mode)
+    assignment = None
+    if req.mode == "llm":
+        assignment = _composition_for(req)                   # 개수 합이 에이전트 수와 다르면 여기서 400
+    else:
+        _need_key(req.mode)
     with HUB.lock:
         if HUB.run and HUB.run.running:
             raise HTTPException(409, "이미 실행 중입니다")
         HUB.seq += 1
         meta_ = {"mode": req.mode, "team": req.team if req.mode == "bots" else None, "seed": req.seed,
                  "model": "bots" if req.mode == "bots" else (req.model or req.mode)}
+        if assignment:
+            meta_["model"] = "mixed"
+            meta_["agent_models"] = {aid: {"slot": a["slot"], "provider": a["provider"], "model": a["model"]}
+                                     for aid, a in assignment.items()}
         run = Run(HUB.seq, req.mode, meta_)
+        run.assignment = assignment or {}
         run.max_turns = req.turns
         run.running = True            # 스레드가 뜨기 전에 중복 시작을 막는다
         HUB.run = run
@@ -328,6 +411,15 @@ def index():
     if not f.exists():
         raise HTTPException(404, f"프론트가 없습니다: {FRONTEND}")
     return FileResponse(f)
+
+
+@app.middleware("http")
+async def no_cache_for_frontend(request, call_next):
+    """프론트는 자주 바뀐다. 브라우저가 옛 app.js 를 계속 쓰지 않도록 매번 서버에 확인하게 한다(변경 없으면 304)."""
+    resp = await call_next(request)
+    if request.url.path == "/" or request.url.path.startswith("/static/"):
+        resp.headers["Cache-Control"] = "no-cache"
+    return resp
 
 
 if FRONTEND.exists():
