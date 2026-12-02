@@ -3,10 +3,14 @@
 `C:\AI_World\aiworld\`(v0.1, 기획서 v2.2 기반)와 **별개**인 새 구현이다. 기준 문서와 모든 해석 결정은
 [DECISIONS.md](DECISIONS.md) 에 있다. 실험계획서(`모델선정및 시설.pdf`)는 규칙서와 충돌하면 낮은 우선도.
 
-## 실행
+## 설치 및 실행
 ```
+# PowerShell (처음 한 번만)
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+
 # 에이전트별 모델: .env 에 agent_A=.. A_count=.. (.env.example 참고), 합이 6이어야 실행
-set PYTHONPATH=C:\Hyeonkyu\AI_World
 python -m pytest tests -q                                  # 585개
 python scripts/simulate.py --team all --seeds 100          # 규칙 봇 밸런스 표 (비용 0원)
 python scripts/simulate.py --team coop --seeds 3 --log-dir logs/sim --log-first 2   # 전체 연구 로그 저장
@@ -36,7 +40,7 @@ python scripts/simulate.py --team coop --seeds 3 --log-dir logs/sim --log-first 
 
 ## 관찰자 UI (실행 화면)
 ```
-python -m uvicorn --app-dir C:\Hyeonkyu\AI_World server24.app:app --port 8024        # http://127.0.0.1:8024
+python -m uvicorn --app-dir . server24.app:app --port 8024        # http://127.0.0.1:8024
 ```
 v0.1 관찰자와 같은 3열 구성이다: 왼쪽 개체 카드 / 가운데 턴 뷰어(계획 → 동행 협의 → 행동 큐 → 실행 결과) /
 오른쪽 탭(대화, 동행·협상, 전체 로그, 환경, LLM). 위쪽에서 실행 방식(규칙 봇·모의 LLM·GPT·Claude), 봇 팀,
