@@ -143,7 +143,7 @@ def _make_policy(req: StartReq, run: Run, ids: list[str]):
         backend = OpenAIBackend(model=req.model)
         prices = (0.10, 0.50)        # 실험계획서 표 가정(상한 추정). 실제 가격은 모델에 따라 다를 수 있음
     else:
-        backend = AnthropicBackend(model=req.model or "claude-haiku-5-5")
+        backend = AnthropicBackend(model=req.model)
     run.rt = Runtime(backend, prices=prices, max_total_tokens=req.max_tokens_total, max_cost_usd=req.max_cost)
     return make_llm_team(ids, {i: run.rt for i in ids})
 
@@ -216,7 +216,7 @@ def meta():
         "defaults": StartReq().model_dump(exclude={"confirm_paid", "model"}),
         "keys": {"openai": bool(os.environ.get("OPENAI_API_KEY")),
                  "anthropic": bool(os.environ.get("ANTHROPIC_API_KEY"))},     # 값은 절대 내주지 않는다
-        "models": {"openai": os.environ.get("OPENAI_MODEL") or None, "anthropic": "claude-haiku-5-5"},
+        "models": {"openai": os.environ.get("OPENAI_MODEL") or OpenAIBackend.DEFAULT_MODEL, "anthropic": os.environ.get("ANTHROPIC_MODEL") or AnthropicBackend.DEFAULT_MODEL},
     }
 
 

@@ -28,11 +28,15 @@ class Result:
 class AnthropicBackend:
     name = "anthropic"
 
-    def __init__(self, client=None, model: str = "claude-haiku-5-5", effort: str = "low",
+    DEFAULT_MODEL = "claude-haiku-5-5"
+
+    def __init__(self, client=None, model: str | None = None, effort: str = "low",
                  max_tokens: int = 3000) -> None:
         if client is None:
             import anthropic
             client = anthropic.Anthropic()
+        # 우선순위: 인자 > 환경변수 ANTHROPIC_MODEL(.env) > 기본값
+        model = model or os.environ.get("ANTHROPIC_MODEL") or self.DEFAULT_MODEL
         self.client, self.model, self.effort, self.max_tokens = client, model, effort, max_tokens
 
     def complete(self, system: str, user: str, schema: dict) -> Result:
@@ -59,6 +63,7 @@ class AnthropicBackend:
 class OpenAIBackend:
     """OpenAI Chat Completions + 엄격한 JSON 스키마(structured outputs)."""
     name = "openai"
+    DEFAULT_MODEL = "gpt-6-luna"
 
     def __init__(self, client=None, model: str | None = None, max_tokens: int = 4000,
                  reasoning_effort: str | None = None) -> None:
@@ -66,7 +71,8 @@ class OpenAIBackend:
             import openai
             client = openai.OpenAI()
         self.client = client
-        self.model = model or os.environ.get("OPENAI_MODEL", "")
+        # 우선순위: 인자 > 환경변수 OPENAI_MODEL(.env) > 기본값
+        self.model = model or os.environ.get("OPENAI_MODEL") or self.DEFAULT_MODEL
         self.max_tokens = max_tokens
         self.reasoning_effort = reasoning_effort or os.environ.get("OPENAI_REASONING_EFFORT") or None
 

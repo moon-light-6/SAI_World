@@ -29,7 +29,7 @@ def build_runtime(a, seed: int) -> Runtime:
     if a.mock:
         backend = MockBackend(seed, error_rate=a.mock_error_rate)
     elif a.provider == "anthropic":
-        backend = AnthropicBackend(model=a.model or "claude-haiku-5-5", effort=a.effort or "low")
+        backend = AnthropicBackend(model=a.model, effort=a.effort or "low")
     else:
         backend = OpenAIBackend(model=a.model, reasoning_effort=a.effort)
     return Runtime(backend, prices=prices, max_cost_usd=a.max_cost, max_total_tokens=a.max_tokens_total)
