@@ -11,3 +11,5 @@ __pycache__/
 
 # 개인 환경(절대경로 포함)
 .claude/
+
+.venv/
