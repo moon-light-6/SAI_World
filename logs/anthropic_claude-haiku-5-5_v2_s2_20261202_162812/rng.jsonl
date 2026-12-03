@@ -1,0 +1,11 @@
+{"turn": 1, "label": "order:p8", "kind": "shuffle", "args": [2], "result": [7, 6]}
+{"turn": 1, "label": "order:p4", "kind": "shuffle", "args": [6], "result": [3, 1, 4, 2, 5, 0]}
+{"turn": 2, "label": "order:p2", "kind": "shuffle", "args": [4], "result": [2, 0, 5, 3]}
+{"turn": 2, "label": "yield:water", "kind": "randint", "args": [5, 8], "result": 5}
+{"turn": 2, "label": "encounter:water", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 2, "label": "yield:water", "kind": "randint", "args": [5, 8], "result": 6}
+{"turn": 2, "label": "encounter:water", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 2, "label": "yield:water", "kind": "randint", "args": [5, 8], "result": 8}
+{"turn": 2, "label": "encounter:water", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 2, "label": "yield:water", "kind": "randint", "args": [5, 8], "result": 7}
+{"turn": 2, "label": "encounter:water", "kind": "chance", "args": [0.3], "result": false}

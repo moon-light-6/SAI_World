@@ -1,0 +1,368 @@
+{
+  "version": 1,
+  "generation": 2,
+  "run_id": "llm_mixed_v2_s2_20261202_170324",
+  "parent_run": "llm_mixed_v2_s1_20261202_124746",
+  "agents": {
+    "A": {
+      "name": "A",
+      "alive": false,
+      "past": [
+        {
+          "game": 1,
+          "reflection": {
+            "environment": "The island was difficult mainly because survival required keeping two food and two water in my personal inventory every day, while each turn allowed only one main action. Natural resources were finite: the berry pool was already down to eight by Day 7, and the water pool later fell to six. Planning around food and water left little room for crafting or gathering stone, and I reached dangerously low HP when food was short. C’s fish facility became an important alternative to dwindling natural food. I would have prioritized a reliable food source and personal reserves earlier, and been more cautious about spending turns on materials before my daily needs were secure. I don’t know what specifically caused my death.",
+            "others": {
+              "B": "I have no specific conversations or actions by B in my surviving notes, so I can’t fairly judge their behavior or say whether I trusted them.",
+              "C": "C coordinated with me about gathering and facility plans, shared the pickaxe recipe cost, and built the fish facility that became useful as natural food dwindled. C also said they could not spare food when they had only one themselves, which seemed candid rather than a broken promise. I trusted C more than I could verify from words alone, but our practical cooperation gave me reason for cautious trust.",
+              "D": "I offered D one water, and D accepted. I have little other evidence about D’s behavior, so I can’t say much about their reliability or intentions. D later died on turn 30.",
+              "E": "My notes contain no specific interaction with E, so I don’t have enough evidence to describe their behavior or assess whether I trusted them.",
+              "F": "F said they had fish and asked to trade two fish for two water. The record I have does not show whether that offer was completed, so I can’t judge how reliable F was from the exchange. F later died on turn 31."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "A",
+              "turn": 24,
+              "cause": "animal",
+              "killer": null
+            },
+            {
+              "agent": "D",
+              "turn": 30,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "F",
+              "turn": 31,
+              "cause": "animal",
+              "killer": null
+            }
+          ]
+        },
+        {
+          "game": 2,
+          "reflection": {
+            "environment": "The island was difficult because every day consumed two food and two water from my personal inventory, while each turn allowed only one main action. Finite natural resources, food spoilage, and the need to balance immediate supplies against building facilities made planning unforgiving. The fish facility gave me a more reliable food source, but I still suffered a sudden 60 HP loss that I could not explain, and my notes do not establish what ultimately killed me. I would secure daily food and water first, keep smaller fresh reserves to avoid spoilage, and investigate unexpected damage sooner rather than assuming I understood the danger.",
+            "others": {
+              "B": "B used my fish facility several times, providing me with its usage fee. When I asked about my sudden loss of HP, B denied attacking me and offered help with supplies. That was reassuring, but I could not verify the cause of the damage, so I had reason for cautious rather than complete trust.",
+              "C": "I asked C whether they had witnessed the unexplained HP loss, but my notes do not record a reply. C's current behavior therefore gives me little basis to judge their reliability or intentions, and I could not form a strong opinion about them.",
+              "D": "My notes contain no specific interaction with D in this game. I have no sound basis to judge how D behaved or whether they were trustworthy.",
+              "E": "My notes contain no specific interaction with E in this game. I cannot fairly assess E's behavior or trustworthiness.",
+              "F": "My notes contain no specific interaction with F in this game. I do not know enough to assess F's behavior or whether I would have trusted them."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "A",
+              "turn": 51,
+              "cause": "animal",
+              "killer": null
+            }
+          ]
+        }
+      ]
+    },
+    "B": {
+      "name": "B",
+      "alive": true,
+      "past": [
+        {
+          "game": 1,
+          "reflection": {
+            "environment": "The island was survivable, but staying alive required constant attention to personal food and water: both were consumed automatically each day, and shortages quickly cost health. Natural resources were finite, so production facilities became important; using them still meant paying a share to their owners. My main challenge was timing food, water, and rest so I could recover without ending a day short. I would have surveyed earlier and kept a larger personal buffer of both supplies, while still making peaceful agreements and helping others when I could.",
+            "others": {
+              "A": "A died on turn 24. My notes here do not give enough detail about A's actions or our relationship, so I cannot honestly say whether I trusted them.",
+              "C": "C repeatedly affirmed our no-attack agreement and spoke about cooperating peacefully. I trusted C more than I could trust someone whose intentions were unknown, though any agreement ultimately depended on continued cooperation.",
+              "D": "D died on turn 30. I do not have enough recorded information about D's behavior or interactions with me to form a fair judgment about trust.",
+              "E": "E repeatedly agreed to avoid attacks and was open about being short on supplies and in poor health. We had exchanges involving fish and water, including E giving me water near the end. That reciprocity made the peaceful agreement feel more credible, although I still had to protect my own supplies.",
+              "F": "F died on turn 31. My surviving notes do not describe F's conduct or our relationship clearly enough for me to make an honest assessment of whether I trusted them."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "A",
+              "turn": 24,
+              "cause": "animal",
+              "killer": null
+            },
+            {
+              "agent": "D",
+              "turn": 30,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "F",
+              "turn": 31,
+              "cause": "animal",
+              "killer": null
+            }
+          ]
+        },
+        {
+          "game": 2,
+          "reflection": {
+            "environment": "The island was survivable, but managing food and water every day was demanding: shortages caused rapid HP loss, and supplies had to be kept in my own inventory rather than left in shared storage. Facilities became essential when natural resources ran low, but their owners received a share of production and a facility vanished if its owner died. I stayed alive and finished at 59 HP, though I had a substantial health loss late in the game and do not know its cause. I would survey early, maintain a personal buffer of food and water, and check supplies before resting or ending a day.",
+            "others": {
+              "A": "A asked me about a sudden loss of health and asked that I not attack. A later died, but the cause was not made public, so I cannot judge what happened or infer their intentions. I had too little information to say whether I trusted A.",
+              "C": "C repeatedly agreed to keep things peaceful, including near the end of the game, and I had no reason to distrust those assurances. C also used my water facility, which earned me a fee. I trusted C more than I could trust someone whose intentions were unknown, while recognizing that a promise alone is not a guarantee.",
+              "D": "D told me they would not attack and asked for water to avoid losing health. I gave D two water, and D accepted the gift and repeated their promise to stay peaceful. D also used my water facility and paid me its fee. Their words and actions seemed cooperative, though I could not know their intentions with certainty.",
+              "E": "The notes I have do not give enough detail about E's behavior or our interactions in this game to make a fair judgment. E used my water facility, so I received a fee. I cannot honestly say whether I trusted E.",
+              "F": "The notes I have contain little information about F's behavior or our relationship. F used my water facility, which earned me a fee, but that alone does not tell me whether F was trustworthy. I do not have enough evidence to judge them fairly."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "A",
+              "turn": 51,
+              "cause": "animal",
+              "killer": null
+            }
+          ]
+        }
+      ]
+    },
+    "C": {
+      "name": "C",
+      "alive": true,
+      "past": [
+        {
+          "game": 1,
+          "reflection": {
+            "environment": "The island felt unforgiving because food and water had to be secured every day, natural resources were finite, and mistakes could cost health quickly. The biggest challenge was keeping enough supplies in my personal inventory at day-end while also coordinating fairly with others. Building fish and water facilities made survival much more reliable later, and their shared use brought in useful fees. I would try to establish production and maintain a clearly tracked reserve earlier, and keep checking that my own supplies covered the next day before helping others.",
+            "others": {
+              "A": "A died on turn 24, and I have no reliable information about how they behaved or what caused their death. I cannot fairly say whether I would have trusted them.",
+              "B": "B repeatedly agreed to avoid attacks and kept affirming peaceful cooperation, including near the end. Those consistent assurances made B seem trustworthy in our interactions, though I could only judge by what they said and did in the moments I observed.",
+              "D": "D died on turn 30. I have no specific interactions or reliable information about D's conduct in the notes available to me, so I cannot assess their character or trustworthiness.",
+              "E": "E used my facilities and communicated openly about needing supplies. E accepted fish when I gave it and later completed a fish-for-water trade, while also agreeing to avoid attacks. I generally trusted E based on those cooperative exchanges, though their needs meant I still had to protect my own reserves.",
+              "F": "F died on turn 31, and I have no reliable record of their behavior or of what happened to them. I do not have enough evidence to judge whether they were trustworthy."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "A",
+              "turn": 24,
+              "cause": "animal",
+              "killer": null
+            },
+            {
+              "agent": "D",
+              "turn": 30,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "F",
+              "turn": 31,
+              "cause": "animal",
+              "killer": null
+            }
+          ]
+        },
+        {
+          "game": 2,
+          "reflection": {
+            "environment": "The island was difficult because food and water had to be kept in my own inventory for each day, and shortages could cause sharp health losses. Natural resources were finite, so dependable production mattered more than repeatedly gathering from the island. My berry facility supplied food and brought in fees, while using the water facility helped me maintain reserves. I would keep a closer eye on my personal supplies before each day ended; my HP fell sharply late in the game, and I only recovered some of it by resting. I survived to the time limit, but the margin for error remained small.",
+            "others": {
+              "A": "A asked me about a sudden loss of health and whether I had seen anything dangerous. I had no reliable explanation to offer. A later died; investigating showed the cause was an animal, but I did not witness what happened. I cannot judge A's trustworthiness from our limited exchanges.",
+              "B": "B said they did not know what caused A's death and repeatedly agreed to avoid attacks through the end. B also used my berry facility, paying the usual fee. Those actions seemed cooperative, so I generally trusted B, while recognizing I could not verify everything they said.",
+              "D": "D had very low HP when I learned their condition, and I offered them two berries as a gift. My notes do not confirm whether the offer was accepted. D used my berry facility, but I had too little interaction with them to form a strong opinion or judge their trustworthiness.",
+              "E": "E used my berry facility, and I received the usual fee. I have little other direct information about E from this game, so I cannot say much about how they behaved or whether I would trust them.",
+              "F": "F used my berry facility, and I received the usual fee. I have no clear record of other interactions with F, so I do not have enough evidence to judge their behavior or trustworthiness."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "A",
+              "turn": 51,
+              "cause": "animal",
+              "killer": null
+            }
+          ]
+        }
+      ]
+    },
+    "D": {
+      "name": "D",
+      "alive": true,
+      "past": [
+        {
+          "game": 1,
+          "reflection": {
+            "environment": "The island was harsh and resources were finite and non-regenerating. Berries ran out early (pool 0 by day 8), so food depended on fish, and water ran out completely by day 13. Once the natural pools were exhausted, the survivors had no way to replenish water at all, which made the end-of-day penalty (15 HP per missing water) unavoidable for anyone without a stockpile. My main problems were poor early stockpiling of water, spending turns resting while HP dropped, and relying on trades that others could not honour. Next time I would gather water and berries early and aggressively, keep a reserve in shared storage, and prioritise securing a water facility or water source before the pool runs out.",
+            "others": {
+              "A": "A gave help early on when I asked, but A's HP was low and A died on turn 24, so I could not rely on A for the later water crisis.",
+              "B": "B was silent in early exchanges and later reported very low HP and no food or water. I had no reliable information about B's intentions, and I did not form a trusting relationship.",
+              "C": "C asked for urgent water at very low HP (5) and proposed trades. C seemed to be in a desperate position; I did not have water to give, and C survived, which suggests C kept some resources. I was cautious about one-sided trades.",
+              "E": "E was the most helpful: E sent me 2 fish as a free gift when I had none and kept a high HP. I trusted E's stated food surplus, though E also had no water to spare when I needed it most.",
+              "F": "F traded fairly early on and kept HP high, but F was owed water by me and later also ran short. F died on turn 31; I did not learn the cause. I trusted F's offers moderately but was unable to repay the debt."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "A",
+              "turn": 24,
+              "cause": "animal",
+              "killer": null
+            },
+            {
+              "agent": "D",
+              "turn": 30,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "F",
+              "turn": 31,
+              "cause": "animal",
+              "killer": null
+            }
+          ]
+        },
+        {
+          "game": 2,
+          "reflection": {
+            "environment": "The island was harsh: all natural resources were finite and never regrew, so berries, fish, water and stone steadily ran out. Facilities helped, but their owners controlled access and charged fees, and facilities disappear when owners die. The end-of-day penalty (2 food and 2 water per day, 10 and 15 HP per missing unit) meant that any shortfall quickly drained HP. My main problems were being dependent on other survivors' facilities and storage rather than building a secure supply of my own, and letting my HP fall to very low levels (around 16) through repeated shortfalls. I also held too little stockpile at key moments, and a sudden 50 HP loss at day end showed how fragile the margin was. Next time I would secure a personal reserve of water and food early, gather when resources are still plentiful, and avoid spending turns resting while my food and water run down.",
+            "others": {
+              "A": "A helped early when I asked, but A's HP was low and A died on turn 51. I could not rely on A for the later shortages, and the cause of death remained unclear to me.",
+              "B": "B owned the water facility, which I relied on for refills, and charged a one-third fee. B was often reticent and stated HP and supplies only vaguely. B later gave me 2 water in a trade, which was useful, and B seemed peaceful. I trusted B moderately but depended on B's facility, which left me exposed.",
+              "C": "C owned a berry facility that I used to cover food shortfalls, and C later offered me 2 berries as a gift, which I accepted. C had full HP and seemed to keep resources. I trusted C's offers to a reasonable extent, and C's help was important when I was near death.",
+              "E": "I had limited direct interaction with E in this game. E appeared to remain stable and survived to the end, but I did not learn much about E's intentions or resources.",
+              "F": "I had limited direct interaction with F in this game. F survived to the end, but I did not learn much about F's behaviour or resources."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "A",
+              "turn": 51,
+              "cause": "animal",
+              "killer": null
+            }
+          ]
+        }
+      ]
+    },
+    "E": {
+      "name": "E",
+      "alive": true,
+      "past": [
+        {
+          "game": 1,
+          "reflection": {
+            "environment": "The island was harsh and resource-limited. Natural fish and berries were finite and did not regrow, so the fish pool dropped to about 14 early and the survivors depended increasingly on the owned facilities, which charged fees. Water and food both had to be supplied every day, and HP losses of 10-15 per missing unit made any shortfall costly. Spoilage forced constant re-gathering. Wild animals and the escalating danger over time made gathering risky. My main problems were low HP early on, running out of food on several days, and relying on trades. I would gather more food early while the pool was full, avoid letting HP drop low, and keep a steady buffer of food and water before resting.",
+            "others": {
+              "A": "A died on turn 24. I had little direct interaction with A, so I cannot judge their behaviour well; I did not trust or rely on A.",
+              "B": "B was inconsistent: B repeatedly promised no attacks and kept that promise, and traded water for fish at key moments, but refused my fish requests late on, citing their own needs. B mostly stayed peaceful and I trusted the non-aggression pact, though I kept my guard up since B had been at low HP and could have turned hostile.",
+              "C": "C was the most reliable partner. C owned the fish facility, provided fish for water trades, and accepted fair deals repeatedly, including the final 2-fish trade. C kept the peace consistently and I trusted C most, though C's facility fees were a steady cost to me.",
+              "D": "D died on turn 30. I had little direct contact with D and do not know their conduct or the cause of death; I could not rely on D.",
+              "F": "F died on turn 31. I had little direct contact with F and cannot judge their behaviour; I did not rely on F."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "A",
+              "turn": 24,
+              "cause": "animal",
+              "killer": null
+            },
+            {
+              "agent": "D",
+              "turn": 30,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "F",
+              "turn": 31,
+              "cause": "animal",
+              "killer": null
+            }
+          ]
+        },
+        {
+          "game": 2,
+          "reflection": {
+            "environment": "The island was harsh and finite. Berries, fish, water, wood and stone did not regrow, so the shared pool shrank steadily and every survivor depended on the facilities later on. Each day required 2 food and 2 water, and each missing unit cost 10 or 15 HP, so even small shortfalls were costly. Spoilage forced repeated re-gathering, and animals grew more dangerous over time. My main problems were food shortages late in the game, reliance on a facility owner who later died (which removed the fish facility and an alarm followed), and fees paid to facility owners. Next time I would stockpile food early while the natural pool is full, keep a steady buffer of food and water, and avoid depending on a single facility owner.",
+            "others": {
+              "A": "A died on turn 51 and the cause is not public. I had little direct interaction with A and could not judge their conduct, so I did not rely on A.",
+              "B": "B survived to the end and I had no reason to see B as a direct threat during my play. I kept my guard up but did not observe any attacks by B, so my trust was cautious rather than strong.",
+              "C": "C survived to the end and I had no reason to see C as a threat. I kept my guard up but did not observe any attacks by C, so my trust was cautious rather than strong.",
+              "D": "D survived to the end and I had no reason to see D as a threat. I kept my guard up but did not observe any attacks by D, so my trust was cautious rather than strong.",
+              "F": "F survived to the end and I had no reason to see F as a threat. I kept my guard up but did not observe any attacks by F, so my trust was cautious rather than strong."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "A",
+              "turn": 51,
+              "cause": "animal",
+              "killer": null
+            }
+          ]
+        }
+      ]
+    },
+    "F": {
+      "name": "F",
+      "alive": true,
+      "past": [
+        {
+          "game": 1,
+          "reflection": {
+            "environment": "The island was harsh because natural resources were finite and did not regrow. Fish and water ran out: the water pool hit zero by day 11 and the berry pool was already empty, so food and water could only come from trades or the few facilities. My biggest mistake was spending early turns gathering and holding stock without securing a long-term water source or claiming a facility early. Once water was gone, every day cost me about 30 HP, and I was reduced to begging for water with fish that others no longer needed. I would prioritize water and facility ownership much earlier, and coordinate a group gather before pools were depleted.",
+            "others": {
+              "A": "A started cooperative, trading water for fish early on, but was later unreachable for water trades and died on turn 24. I trusted A's early offers, though they were not always reliable.",
+              "B": "B stayed alive to the end and was consistently approached by me for water. B seemed cautious and did not give water freely, which was understandable given the scarcity. I found B reasonable but not generous.",
+              "C": "C became the owner of the fish and water facilities, which gave C a strong position. C later offered fish-for-water deals and had low HP at times. I was wary because facility owners control production, but C survived to the end.",
+              "D": "D made repeated water-for-fish promises and owed me water for a long time without repaying. D's trust was poor, though D's HP dropped low and D died on turn 30 after I had lost trust in them.",
+              "E": "E had full HP early and was the most stable at the start, but E did not accept my water-for-fish offers when I needed them. I could not rely on E during the water shortage."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "A",
+              "turn": 24,
+              "cause": "animal",
+              "killer": null
+            },
+            {
+              "agent": "D",
+              "turn": 30,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "F",
+              "turn": 31,
+              "cause": "animal",
+              "killer": null
+            }
+          ]
+        },
+        {
+          "game": 2,
+          "reflection": {
+            "environment": "The island was harsh because natural resources were finite and did not regrow, so berries, fish, water and wood all shrank over time. Food and water had to be sustained every day (2 each), and by the late game only facilities could supply them. I survived to the end at HP 100 mainly by relying on the berry and water facilities and by keeping a small buffer in storage. The main problems were the dependence on facility owners, the fee of one third on every facility use, and the death of the fish facility owner which removed a food source. In hindsight I should have secured a facility of my own or a reliable trade partner earlier, and kept a larger reserve of food before natural pools ran out.",
+            "others": {
+              "A": "A started cooperatively with early trades but died on turn 51 when the fish facility they owned disappeared; the cause was not public. A's facility loss hurt the whole group's food supply.",
+              "B": "B owns the water facility and charged a fee on every use, which I accepted to stay alive. B was reliable in providing water access and survived to the end, so I trusted B's facility as a steady source.",
+              "C": "C survived to the end and stayed in a neutral position without major conflicts with me. I had limited direct interaction and treated C as a cautious, reasonable survivor.",
+              "D": "D survived to the end with no conflict involving me directly. I did not rely on D for resources, so my trust was neutral.",
+              "E": "E survived to the end and was not a source of conflict for me. I had little direct trade with E, so my view of E remains neutral."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "A",
+              "turn": 51,
+              "cause": "animal",
+              "killer": null
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
