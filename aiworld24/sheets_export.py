@@ -401,6 +401,19 @@ def _special_agents(meta: dict[str, Any]) -> tuple[dict[str, str], ...]:
     return tuple(out)
 
 
+def _team_detail_agent_slot(agent_id: str, agents: dict[str, Any]) -> str:
+    """Map stable special-agent IDs into the existing G/H detail columns.
+
+    Older runs used the literal IDs G/H, so retain those labels when SP01/SP02
+    are absent. New runs use SP01 and SP02 while the team sheet keeps its slots.
+    """
+    if agent_id == "SP01":
+        return "G"
+    if agent_id == "SP02":
+        return "H"
+    return agent_id
+
+
 def aggregate_team_run(run_dir: str | Path, tool_count_basis: str = "success_events") -> TeamRunAggregate:
     """Collect exactly the objective fields present in the team's result tabs."""
     if tool_count_basis not in ("success_events", "unique_creators"):
@@ -459,11 +472,12 @@ def aggregate_team_run(run_dir: str | Path, tool_count_basis: str = "success_eve
         info = agents[agent_id]
         if not isinstance(info, dict):
             raise ExportError(f"Invalid metadata for agent {agent_id}")
+        detail_slot = _team_detail_agent_slot(agent_id, agents)
         death_turn = info.get("death_turn")
         turns_per_day = max(1, int(meta.get("turns_per_day", 2)))
         days = ((int(death_turn) if death_turn is not None else turns) + turns_per_day - 1) // turns_per_day
-        detail[f"{agent_id} 생존일"] = days
-        detail[f"{agent_id} 사망원인"] = "·" if death_turn is None else _agent_death_reason(agent_id, info, encounters)
+        detail[f"{detail_slot} 생존일"] = days
+        detail[f"{detail_slot} 사망원인"] = "·" if death_turn is None else _agent_death_reason(agent_id, info, encounters)
     for animal, label in ANIMAL_LABELS.items():
         detail[label] = sum(animal_counts[animal])
         detail[f"{label} 성공/실패"] = f"{animal_counts[animal][0]} / {animal_counts[animal][1]}"
@@ -553,7 +567,7 @@ def aggregate_team_run(run_dir: str | Path, tool_count_basis: str = "success_eve
     # 사망 원인 열의 생존 표식은 공통 빈값 정규화 대상이 아니므로 원문 표기를 복원한다.
     for agent_id, info in agents.items():
         if isinstance(info, dict) and info.get("death_turn") is None:
-            detail[f"{agent_id} 사망원인"] = "·"
+            detail[f"{_team_detail_agent_slot(agent_id, agents)} 사망원인"] = "·"
 
     reflections: dict[str, dict[str, str]] = {}
     for row in rows:

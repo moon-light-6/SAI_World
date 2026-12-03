@@ -311,6 +311,28 @@ def test_team_agent_death_reasons_use_encounters_and_metadata(tmp_path):
     assert detail["H 사망원인"] == "동물(종 확인 불가)에게 살해"
 
 
+def test_special_agents_use_g_and_h_survival_detail_slots(tmp_path):
+    from aiworld24.sheets_export import TEAM_DETAIL_COLUMNS, aggregate_team_run
+
+    _write_run(tmp_path, [
+        {"type": "run_start", "initial_resources": {}},
+        {"type": "encounter", "animal": "snake", "defeated": False, "died": ["SP02"]},
+        {"type": "turn_state", "pools": dict.fromkeys(("water", "berry", "fish", "wood", "stone"), 0)},
+    ])
+    (tmp_path / "meta.json").write_text(json.dumps({"turns_per_day": 2, "agents": {
+        "SP01": {"death_turn": None, "death_cause": None},
+        "SP02": {"death_turn": 3, "death_cause": "animal"},
+    }}), encoding="utf-8")
+    (tmp_path / "summary.json").write_text(json.dumps({"turns": 8}), encoding="utf-8")
+
+    detail = aggregate_team_run(tmp_path).detail
+
+    assert detail[TEAM_DETAIL_COLUMNS[16]] == 4
+    assert detail[TEAM_DETAIL_COLUMNS[17]] == "·"
+    assert detail[TEAM_DETAIL_COLUMNS[18]] == 2
+    assert detail[TEAM_DETAIL_COLUMNS[19]] == "뱀에게 살해"
+
+
 def test_agent_death_reason_does_not_guess_missing_killer_or_cause():
     from aiworld24.sheets_export import _agent_death_reason
 
