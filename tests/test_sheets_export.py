@@ -1,0 +1,390 @@
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from aiworld24.sheet_inbox import InboxWatcher
+from aiworld24.sheets_export import AwaitingRegistration, ExportError, aggregate_run, aggregate_team_run, preview, team_preview
+
+
+def _write_run(tmp_path, rows, run_id="run-1"):
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    (tmp_path / "meta.json").write_text(json.dumps({"run_id": run_id}), encoding="utf-8")
+    (tmp_path / "truth.jsonl").write_text("\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8")
+
+
+def test_aggregate_counts_event_not_group_members_and_successful_crafts(tmp_path):
+    _write_run(tmp_path, [
+        {"type": "encounter", "group": "G1", "defeated": True},
+        {"type": "encounter", "agent": "A", "defeated": False},
+        {"type": "craft", "agent": "B", "item": "pickaxe"},
+        {"type": "craft", "agent": "A", "item": "wood_weapon"},
+        {"type": "craft", "agent": "A", "item": "pickaxe"},
+        {"type": "action_failed", "agent": "C", "action": "craft"},
+    ])
+    result = aggregate_run(tmp_path)
+    assert result.run_id == "run-1"
+    assert result.animal_encounters == "1 / 1"
+    assert result.tool_by_success_events == "3(A, B)"
+    assert result.tool_by_creators == "2(A, B)"
+
+
+def test_zero_events_is_valid_not_a_missing_log(tmp_path):
+    _write_run(tmp_path, [])
+    result = aggregate_run(tmp_path)
+    assert result.animal_encounters == "0 / 0"
+    assert result.tool_by_success_events == "0()"
+
+
+def test_missing_log_is_distinct_from_zero(tmp_path):
+    (tmp_path / "meta.json").write_text(json.dumps({"run_id": "run-1"}), encoding="utf-8")
+    with pytest.raises(ExportError, match="Missing truth log"):
+        aggregate_run(tmp_path)
+
+
+def test_tool_value_is_not_selected_without_confirmed_basis(tmp_path):
+    _write_run(tmp_path, [{"type": "craft", "agent": "A", "item": "pickaxe"}])
+    data = preview(aggregate_run(tmp_path))
+    assert data["tool_creation"] is None
+    assert data["tool_creation_preview"] == {
+        "success_events": "1(A)", "unique_creators": "1(A)", "write_blocked": True,
+    }
+
+
+class _Request:
+    def __init__(self, value):
+        self.value = value
+
+    def execute(self):
+        return self.value
+
+
+class _Values:
+    def __init__(self, existing_id="run-1"):
+        self.writes = []
+        self.existing_id = existing_id
+        self.appended = []
+
+    def get(self, *, range, **_):
+        if range.endswith("!1:1"):
+            return _Request({"values": [["실행 ID", "동물 조우 성공/실패", "도구 생성 상세", "수기 메모"]]})
+        return _Request({"values": [[self.existing_id]]}) if self.existing_id else _Request({"values": []})
+
+    def batchGet(self, **_):
+        return _Request({"valueRanges": [{"values": [[]]}, {"values": [[]]}]})
+
+    def append(self, **kwargs):
+        self.appended.append(kwargs)
+        return _Request({"updates": {"updatedRange": "'결과'!A2:A2"}})
+
+    def batchUpdate(self, **kwargs):
+        self.writes.append(kwargs)
+        return _Request({})
+
+
+class _Sheets:
+    def __init__(self, values):
+        self._values = values
+
+    def get(self, **_):
+        return _Request({"sheets": [{"properties": {"title": "결과", "gridProperties": {"rowCount": 20}}}]})
+
+    def values(self):
+        return self._values
+
+
+class _Service:
+    def __init__(self, values):
+        self._sheets = _Sheets(values)
+
+    def spreadsheets(self):
+        return self._sheets
+
+
+def test_retry_updates_only_aggregate_cells_and_uses_raw(tmp_path, monkeypatch):
+    from aiworld24 import sheets_export
+
+    _write_run(tmp_path / "run", [{"type": "encounter", "defeated": True}, {"type": "craft", "agent": "A"}])
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({
+        "spreadsheet_id": "sheet-id", "sheet_name": "결과",
+        "headers": {"run_id": "실행 ID", "animal_encounters": "동물 조우 성공/실패", "tool_creation": "도구 생성 상세"},
+        "tool_count_basis": "success_events", "credentials_file": "ignored.json",
+    }), encoding="utf-8")
+    values = _Values()
+    monkeypatch.setattr(sheets_export, "_service", lambda *_: _Service(values))
+    result = sheets_export.upload_run(tmp_path / "run", config)
+    assert result["row"] == 2 and result["created_row"] is False
+    assert values.writes[0]["body"]["valueInputOption"] == "RAW"
+    assert values.writes[0]["body"]["data"] == [
+        {"range": "'결과'!B2", "values": [["1 / 0"]]},
+        {"range": "'결과'!C2", "values": [["1(A)"]]},
+    ]
+
+
+def test_new_run_reserves_id_with_sheets_append_before_writing_metrics(tmp_path, monkeypatch):
+    from aiworld24 import sheets_export
+
+    _write_run(tmp_path / "run", [{"type": "encounter", "defeated": False}])
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({
+        "spreadsheet_id": "sheet-id", "sheet_name": "결과",
+        "headers": {"run_id": "실행 ID", "animal_encounters": "동물 조우 성공/실패", "tool_creation": "도구 생성 상세"},
+        "tool_count_basis": "success_events", "credentials_file": "ignored.json",
+    }), encoding="utf-8")
+    values = _Values(existing_id=None)
+    monkeypatch.setattr(sheets_export, "_service", lambda *_: _Service(values))
+    result = sheets_export.upload_run(tmp_path / "run", config)
+    assert result["created_row"] is True
+    assert values.appended == [{
+        "spreadsheetId": "sheet-id", "range": "'결과'!A2:A", "valueInputOption": "RAW",
+        "body": {"values": [["run-1"]]},
+    }]
+    assert values.writes[0]["body"]["data"] == [
+        {"range": "'결과'!B2", "values": [["0 / 1"]]},
+        {"range": "'결과'!C2", "values": [["0()"]]},
+    ]
+
+
+def test_team_aggregate_uses_event_counts_final_state_and_saved_reflections(tmp_path):
+    _write_run(tmp_path, [
+        {"type": "run_start", "initial_resources": {
+            "A": {"water": 6, "berry": 6, "fish": 0, "wood": 0, "stone": 0}
+        }},
+        {"type": "encounter", "animal": "snake", "defeated": True},
+        {"type": "encounter", "animal": "boar", "defeated": False},
+        {"type": "craft", "agent": "A", "item": "pickaxe"},
+        {"type": "build", "turn": 3, "agent": "A", "facility": "water", "level": 1},
+        {"type": "build", "turn": 4, "agent": "A", "facility": "water", "level": 2},
+        {"type": "negotiation_end", "context": "group_reward", "ok": True},
+        {"type": "reflection", "agent": "A", "environment": "Saved final reflection", "others": {"B": {"opinion": "Saved opinion"}}},
+        {"type": "turn_state", "pools": {"water": 0, "berry": 1, "fish": 2, "wood": 3, "stone": 4}},
+    ], run_id="team-run")
+    (tmp_path / "meta.json").write_text(json.dumps({
+        "run_id": "team-run", "agents": {"A": {"name": "A", "alive": True, "death_turn": None, "death_cause": None}},
+        "agent_models": {"A": {"model": "model-a"}}, "input_tokens": 10, "output_tokens": 20, "call_count": 2,
+        "elapsed_seconds": 3.5,
+    }), encoding="utf-8")
+    (tmp_path / "summary.json").write_text(json.dumps({
+        "turns": 4, "survivors": 1, "action_failures": 0, "trades": 0, "conversations": 0, "warehouse_ops": 0,
+        "proposals": 0, "groups_formed": 0, "facilities_alive": 1, "facilities_built": 1, "facility_uses": 0,
+        "facility_use_failures": 0, "fee_income": 0, "murders": 0, "top1_share": 1, "mean_group_size": 0,
+    }), encoding="utf-8")
+    result = aggregate_team_run(tmp_path)
+    assert result.summary["동물 조우 횟수"] == 2
+    assert result.summary["동물 퇴치 성공 횟수"] == 1
+    assert result.summary["동물 퇴치 실패 횟수"] == 1
+    assert result.summary["도구 생성 횟수"] == 1
+    assert result.detail["뱀 성공/실패"] == "1 / 0"
+    assert result.detail["멧돼지 성공/실패"] == "0 / 1"
+    assert result.detail["곡괭이"] == "1(A)"
+    assert result.detail["최초 시설 물"] == "3(A)"
+    assert result.detail["시설 업그레이드"] == "물 2단계 4턴"
+    assert result.detail["최종 자연 자원 석재"] == 4
+    assert result.reflections["A"]["게임 밸런스 소감"] == "Saved final reflection"
+    assert result.reflections["A"]["다른 에이전트들과 살아가며 느낀 소감"] == "B: Saved opinion"
+    config = {"schema": "team_v1", "spreadsheet_id": "sheet", "tool_count_basis": "success_events"}
+    assert team_preview(tmp_path, config)["05_특수에이전트"] == []
+
+
+class _TeamValues:
+    def __init__(self, run_id):
+        self.run_id = run_id
+        self.writes = []
+
+    def get(self, *, range, **_):
+        if range.endswith("!A2:J2"):
+            return _Request({"values": [["실행 ID \n(run_id)"]]})
+        if range.endswith("!A1:AH2"):
+            from aiworld24.sheets_export import TEAM_SUMMARY_HEADERS
+
+            headers = [""] * 34
+            headers[0] = "실행 ID (run_id)"
+            for column, label in TEAM_SUMMARY_HEADERS.items():
+                headers[column - 1] = label
+            return _Request({"values": [[], headers]})
+        if range.endswith("!A1:AU2"):
+            from aiworld24.sheets_export import TEAM_DETAIL_GROUP_HEADERS, TEAM_DETAIL_HEADERS
+
+            groups, headers = [""] * 47, [""] * 47
+            for column, label in TEAM_DETAIL_GROUP_HEADERS.items():
+                groups[column - 1] = label
+            for column, label in TEAM_DETAIL_HEADERS.items():
+                headers[column - 1] = label
+            return _Request({"values": [groups, headers]})
+        if range.endswith("!A1:K1"):
+            return _Request({"values": [["실행 ID (run_id)", "", "", "에이전트 명"]]})
+        if range.endswith("!A1:E1"):
+            return _Request({"values": [["실행 id (run_id)", "에이전트 id"]]})
+        if range.endswith("!A3:A1001"):
+            return _Request({"values": [[self.run_id]]})
+        if range.endswith("!A2:I1000"):
+            return _Request({"values": [[self.run_id, "", "", "A", "", "", "", "", "1"]]})
+        if range.endswith("!A2:E998"):
+            return _Request({"values": []})
+        raise AssertionError(range)
+
+    def batchGet(self, **kwargs):
+        return _Request({"valueRanges": [{"range": cell_range, "values": [[]]} for cell_range in kwargs["ranges"]]})
+
+    def batchUpdate(self, **kwargs):
+        self.writes.append(kwargs)
+        return _Request({})
+
+
+def test_team_upload_requires_existing_registered_rows_and_never_writes_registry(tmp_path, monkeypatch):
+    from aiworld24 import sheets_export
+
+    _write_run(tmp_path / "run", [
+        {"type": "run_start", "initial_resources": {
+            "A": {"water": 6, "berry": 6, "fish": 0, "wood": 0, "stone": 0}
+        }},
+        {"type": "turn_state", "pools": {"water": 0, "berry": 0, "fish": 0, "wood": 0, "stone": 0}},
+    ], run_id="team-run")
+    (tmp_path / "run" / "meta.json").write_text(json.dumps({
+        "run_id": "team-run", "agents": {"A": {"name": "A", "alive": True, "death_turn": None, "death_cause": None}},
+        "agent_models": {"A": {"model": "model-a"}},
+    }), encoding="utf-8")
+    (tmp_path / "run" / "summary.json").write_text(json.dumps({
+        "turns": 1, "survivors": 1, "action_failures": 0, "trades": 0, "conversations": 0, "warehouse_ops": 0,
+        "proposals": 0, "groups_formed": 0, "facilities_alive": 0, "facilities_built": 0, "facility_uses": 0,
+        "facility_use_failures": 0, "fee_income": 0, "murders": 0, "top1_share": 1, "mean_group_size": 0,
+    }), encoding="utf-8")
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"schema": "team_v1", "spreadsheet_id": "sheet", "sheet_name": "01_실험·실행관리",
+                                  "tool_count_basis": "success_events", "credentials_file": "ignored.json"}), encoding="utf-8")
+    values = _TeamValues("team-run")
+    monkeypatch.setattr(sheets_export, "_service", lambda *_: _Service(values))
+    result = sheets_export.upload_team_run(tmp_path / "run", config)
+    ranges = [item["range"] for item in values.writes[0]["body"]["data"]]
+    assert result["registry_row"] == 3
+    assert all("01_실험·실행관리" not in target for target in ranges)
+    assert any("02_결과요약" in target for target in ranges)
+    assert any("03_결과상세" in target for target in ranges)
+    assert all("'04_에이전트소감'!D2" not in target for target in ranges)  # no reflection event -> no invented text
+
+    missing = _TeamValues("different-run")
+    monkeypatch.setattr(sheets_export, "_service", lambda *_: _Service(missing))
+    with pytest.raises(ExportError, match="is not registered"):
+        sheets_export.upload_team_run(tmp_path / "run", config)
+    assert missing.writes == []
+
+
+def _write_inbox_run(folder, run_id="inbox-run"):
+    _write_run(folder, [{"type": "encounter", "defeated": True}], run_id=run_id)
+    (folder / "summary.json").write_text("{}", encoding="utf-8")
+
+
+def test_inbox_watcher_waits_for_complete_copy_then_persists_success_and_skips_restart(tmp_path):
+    inbox = tmp_path / "sheet_inbox"
+    run = inbox / "copied-run"
+    messages = []
+    calls = []
+    watcher = InboxWatcher(
+        inbox=inbox,
+        config_path=tmp_path / "config.json",
+        stability_seconds=0,
+        emit=messages.append,
+        uploader=lambda folder, _: calls.append(Path(folder)) or {"written_cells": ["'02'!Y16"]},
+    )
+    run.mkdir(parents=True)
+    watcher.scan_once()
+    assert calls == []
+    assert any(message.startswith("[COPYING]") for message in messages)
+
+    _write_inbox_run(run)
+    watcher.scan_once()
+    assert calls == [run]
+    state = json.loads((inbox / ".sheet_inbox_state.json").read_text(encoding="utf-8"))
+    assert "inbox-run" in state["succeeded"]
+    assert any(message.startswith("[SENT] inbox-run") for message in messages)
+
+    restarted_messages = []
+    restarted = InboxWatcher(
+        inbox=inbox,
+        config_path=tmp_path / "config.json",
+        stability_seconds=0,
+        emit=restarted_messages.append,
+        uploader=lambda *_: pytest.fail("a successful run must not be uploaded again after restart"),
+    )
+    restarted.scan_once()
+    assert any(message.startswith("[SKIP] inbox-run") for message in restarted_messages)
+
+
+def test_inbox_watcher_keeps_unregistered_run_pending(tmp_path):
+    inbox = tmp_path / "sheet_inbox"
+    _write_inbox_run(inbox / "run")
+    messages = []
+    watcher = InboxWatcher(
+        inbox=inbox,
+        config_path=tmp_path / "config.json",
+        stability_seconds=0,
+        emit=messages.append,
+        uploader=lambda *_: (_ for _ in ()).throw(AwaitingRegistration("not in 01")),
+    )
+    watcher.scan_once()
+    assert any(message.startswith("[WAIT]") for message in messages)
+    assert not (inbox / ".sheet_inbox_state.json").exists()
+
+
+def test_inbox_state_scope_does_not_skip_a_run_sent_to_another_spreadsheet(tmp_path):
+    inbox = tmp_path / "sheet_inbox"
+    run = inbox / "run"
+    _write_inbox_run(run)
+    state_path = tmp_path / "local-state.json"
+    state_path.write_text(json.dumps({
+        "version": 2, "spreadsheet_id": "other-sheet", "succeeded": {"inbox-run": {"sent_at": "earlier"}},
+    }), encoding="utf-8")
+    calls = []
+    watcher = InboxWatcher(
+        inbox=inbox,
+        config_path=tmp_path / "config.json",
+        state_path=state_path,
+        state_scope="test-sheet",
+        stability_seconds=0,
+        uploader=lambda folder, _: calls.append(Path(folder)) or {"written_cells": []},
+        emit=lambda _: None,
+    )
+    watcher.scan_once()
+    assert calls == [run]
+    saved = json.loads(state_path.read_text(encoding="utf-8"))
+    assert saved["spreadsheet_id"] == "test-sheet"
+    assert "inbox-run" in saved["succeeded"]
+
+
+def test_known_log_inbox_flow_reports_48_encounters_when_available(tmp_path):
+    source = Path.cwd() / "logs" / "llm_mixed_v1_s1_20261202_215126"
+    if not source.is_dir():
+        pytest.skip("known local validation log is not present")
+    inbox = tmp_path / "sheet_inbox"
+    copied = inbox / source.name
+    shutil.copytree(source, copied)
+    sent = []
+
+    def fake_upload(folder, _):
+        aggregate = aggregate_run(folder)
+        successful, failed = (int(value) for value in aggregate.animal_encounters.split(" / "))
+        assert (successful, failed, successful + failed) == (22, 26, 48)
+        sent.append(aggregate.run_id)
+        # The real team uploader maps this metric to 02_결과요약 column Y.
+        return {"written_cells": ["'02_결과요약'!Y16"]}
+
+    watcher = InboxWatcher(
+        inbox=inbox,
+        config_path=tmp_path / "config.json",
+        stability_seconds=0,
+        uploader=fake_upload,
+        emit=lambda _: None,
+    )
+    watcher.scan_once()
+    assert sent == [source.name]
+
+    restarted = InboxWatcher(
+        inbox=inbox,
+        config_path=tmp_path / "config.json",
+        stability_seconds=0,
+        uploader=lambda *_: pytest.fail("restart must use persisted success state"),
+        emit=lambda _: None,
+    )
+    restarted.scan_once()

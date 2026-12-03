@@ -339,7 +339,8 @@ def test_run_script_with_mock_writes_logs_with_llm_meta(tmp_path):
     assert r["runtime"]["call_count"] == meta["call_count"]
 
 
-def test_run_script_budget_stop_is_recorded_as_budget_exceeded_not_death(tmp_path):
+def test_run_script_budget_stop_is_recorded_as_budget_exceeded_not_death(tmp_path, monkeypatch):
+    monkeypatch.setenv("max_count", "6")
     import importlib.util
     spec = importlib.util.spec_from_file_location("run_llm", os.path.join(ROOT, "scripts", "run_llm.py"))
     mod = importlib.util.module_from_spec(spec)

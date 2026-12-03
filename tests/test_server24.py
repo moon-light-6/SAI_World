@@ -13,6 +13,7 @@ from aiworld24.llm_mock import MockBackend
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr(srv, "LOGS", tmp_path / "logs")
+    monkeypatch.setenv("max_count", "6")
     srv.HUB.run, srv.HUB.seq = None, 0
     for k in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "XAI_API_KEY", "GROK_API_KEY"):
         monkeypatch.delenv(k, raising=False)
@@ -53,6 +54,44 @@ def all_records(c, run_id):
         after = j["next"]
         if j["done"] or (not j["records"] and after >= j["total"]):
             return out, j
+
+
+def test_per_agent_starting_resources_reach_world_and_replay(client):
+    meta = client.get("/api/v1/meta").json()["initial_resources"]
+    assert meta["kinds"] == ["berry", "fish", "water", "wood", "stone"]
+    assert (meta["minimum"], meta["maximum"]) == (0, 20)
+    values = {aid: dict(meta["defaults"]) for aid in meta["agent_ids"]}
+    values["A"].update(berry=0, fish=20, water=0, wood=7, stone=20)
+    values["B"].update(berry=20, fish=0, water=20, wood=0, stone=0)
+    assert start(client, turns=1, initial_resources=values).status_code == 201
+    status = wait_done(client)
+    assert status["error"] is None
+    records, _ = all_records(client, status["run_id"])
+    initial = records[0]
+    assert initial["run"]["initial_resources"] == values
+    a = initial["state"]["agents"]["A"]["inv"]
+    b = initial["state"]["agents"]["B"]["inv"]
+    assert (a["berry"], a["fish"], a["water"], a["wood"], a["stone"], a["food"]) == (0, 20, 0, 7, 20, 20)
+    assert (b["berry"], b["fish"], b["water"]) == (20, 0, 20)
+    from aiworld24.view import build_records
+    assert build_records(srv.HUB.run.engine.events)[0]["state"] == initial["state"]
+    loaded = client.post("/api/v1/logs/load", json={"name": status["saved"]})
+    assert loaded.status_code == 200
+    replay, _ = all_records(client, loaded.json()["run_id"])
+    assert replay[0]["run"]["initial_resources"] == values
+    assert replay[0]["state"] == initial["state"]
+
+
+def test_starting_resources_reject_missing_agents_and_out_of_range(client):
+    meta = client.get("/api/v1/meta").json()["initial_resources"]
+    values = {aid: dict(meta["defaults"]) for aid in meta["agent_ids"]}
+    values.pop("F")
+    assert start(client, initial_resources=values).status_code == 400
+    values["F"] = dict(meta["defaults"])
+    for bad in (-1, 21, 1.5, "2"):
+        values["A"]["berry"] = bad
+        assert start(client, initial_resources=values).status_code == 422
+    assert srv.HUB.run is None
 
 
 # ---------------------------------------------------------------- 메타 / 상태

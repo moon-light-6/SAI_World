@@ -1,0 +1,45 @@
+{
+  "turns": 40,
+  "end_reason": "all_dead",
+  "survivors": 0,
+  "mean_survival_days": 17.0,
+  "deaths": {
+    "dehydration": 6
+  },
+  "groups_formed": 1,
+  "mean_group_size": 3.0,
+  "proposals": 1,
+  "proposal_success_rate": 1.0,
+  "negotiation_success_rate": 1.0,
+  "trades": 7,
+  "conversations": 62,
+  "warehouse_ops": 46,
+  "first_facility_turn": 21,
+  "facilities_built": 1,
+  "facilities_alive": 0,
+  "fee_income": 4,
+  "foreign_facility_uses": 2,
+  "facility_uses": 5,
+  "facility_uses_per_facility_turn": 0.125,
+  "facility_use_conflicts": 1,
+  "facility_offers": 5,
+  "facility_turns_sold": 1,
+  "side_payment_income": 2,
+  "attacks": 0,
+  "murders": 0,
+  "gini_resources": 0.0,
+  "top1_share": 0.0,
+  "invalid_plans": 0,
+  "invalid_rate": 0.0,
+  "action_failures": 1,
+  "action_failures_by_type": {
+    "build": 1
+  },
+  "facility_use_failures": 2,
+  "facility_use_failures_by_reason": {
+    "이번 턴에는 다른 이용자가 시설을 사용함": 1,
+    "그 시설이 존재하지 않음": 1
+  },
+  "scarcity_events": 1,
+  "encounters": 21
+}

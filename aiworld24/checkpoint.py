@@ -55,7 +55,8 @@ def capture(eng, rt, provider: str) -> dict:
     for aid, policy in eng.planner.bots.items():
         mem = policy.mem
         policies[aid] = {"memory": {"entries": copy.deepcopy(mem.entries), "pinned": list(mem.pinned),
-                                    "knowledge": copy.deepcopy(mem.knowledge), "keep_days": mem.keep_days, "per_day": mem.per_day,
+                                    "knowledge": copy.deepcopy(mem.knowledge), "past": copy.deepcopy(mem.past),
+                                    "keep_days": mem.keep_days, "per_day": mem.per_day,
                                     "line_chars": mem.line_chars, "pin_max": mem.pin_max},
                          "obs": copy.deepcopy(policy._obs)}
     return {"checkpoint_version": VERSION, "prompt_version": P.PROMPT_VERSION,

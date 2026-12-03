@@ -11,6 +11,9 @@ import json
 
 SOURCES = ("SYSTEM", "EXPERIENCE", "SOCIAL", "INFERENCE")
 
+# 회귀(v2.4.1): 끝난 판에서 다음 판으로 넘기는 기억은 그 에이전트의 '소감'(감상)과 그 판의 '사망 원인'뿐이다.
+# 하루 요약·메모·조사 지식은 넘기지 않는다. 만들기는 regression.digest, 보여 주기는 Memory.render_past.
+
 
 class Memory:
     def __init__(self, keep_days: int = 8, per_day: int = 7, line_chars: int = 140, pin_max: int = 10) -> None:
@@ -19,6 +22,7 @@ class Memory:
         self.knowledge: dict = {}          # 조사로 알게 된 규칙(영구): recipes / facility_rules / pools(마지막 조사 시점)
         self.keep_days, self.per_day, self.line_chars, self.pin_max = keep_days, per_day, line_chars, pin_max
         self._cache: dict[int, str] = {}
+        self.past: list[dict] = []         # 이전 판들의 압축 기억(오래된 판부터). digest() 가 만든 dict 목록
 
     def add(self, day: int, turn: int, source: str, text: str, prio: int = 1) -> None:
         assert source in SOURCES
@@ -52,9 +56,31 @@ class Memory:
             self._cache[day] = " | ".join(self._clip(f"T{e['turn']} {e['text']}") for e in top) or "(nothing noted)"
         return self._cache[day]
 
+    def render_past(self) -> list[str]:
+        """'이전 판 기억' 구역. 안내 문구는 사실만 적고 행동을 유도하지 않는다."""
+        if not self.past:
+            return []
+        lines = ["MEMORY OF PREVIOUS GAME(S) (the island has been reset for this game; this is what you remember from each "
+                 "earlier game, oldest first):"]
+        for g in self.past:
+            lines.append(f"- Game {g['game']}:")
+            r = g.get("reflection")
+            if r:
+                if r.get("environment"):
+                    lines.append(f"  Your reflection on the island: {r['environment']}")
+                for oid, op in (r.get("others") or {}).items():
+                    if op:
+                        lines.append(f"  Your thoughts on {oid}: {op}")
+            deaths = g.get("deaths") or []
+            lines.append("  Deaths in that game: " + ("; ".join(
+                f"{d['agent']} died" + (f" on turn {d['turn']}" if d.get("turn") is not None else "")
+                + f" (cause: {d.get('cause') or 'unknown'}" + (f", by {d['killer']}" if d.get("killer") else "") + ")"
+                for d in deaths) if deaths else "nobody died."))
+        return lines
+
     def render(self, current_day: int) -> str:
         past = sorted({e["day"] for e in self.entries if e["day"] < current_day})[-self.keep_days:]
-        lines = ["MEMORY (summarised by day; your own notes included):"]
+        lines = self.render_past() + ["MEMORY (summarised by day; your own notes included):"]
         for d in past:
             lines.append(f"- Day {d}: {self.day_summary(d)}")
         today = [e for e in self.entries if e["day"] == current_day]

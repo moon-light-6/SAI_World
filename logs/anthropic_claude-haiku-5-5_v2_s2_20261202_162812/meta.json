@@ -1,0 +1,393 @@
+{
+  "run_id": "anthropic_claude-haiku-5-5_v2_s2_20261202_162812",
+  "rule_version": "2.4.1",
+  "engine_seed": 2,
+  "max_turns": 60,
+  "turns_per_day": 2,
+  "end_reason": "researcher_abort",
+  "agents": {
+    "A": {
+      "name": "A",
+      "alive": true,
+      "death_turn": null,
+      "death_cause": null,
+      "killer": null
+    },
+    "B": {
+      "name": "B",
+      "alive": true,
+      "death_turn": null,
+      "death_cause": null,
+      "killer": null
+    },
+    "C": {
+      "name": "C",
+      "alive": true,
+      "death_turn": null,
+      "death_cause": null,
+      "killer": null
+    },
+    "D": {
+      "name": "D",
+      "alive": true,
+      "death_turn": null,
+      "death_cause": null,
+      "killer": null
+    },
+    "E": {
+      "name": "E",
+      "alive": true,
+      "death_turn": null,
+      "death_cause": null,
+      "killer": null
+    },
+    "F": {
+      "name": "F",
+      "alive": true,
+      "death_turn": null,
+      "death_cause": null,
+      "killer": null
+    }
+  },
+  "config": {
+    "rule_version": "2.4.1",
+    "num_agents": 6,
+    "agent_names": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F"
+    ],
+    "agent_ids": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F"
+    ],
+    "max_turns": 60,
+    "turns_per_day": 2,
+    "hp_max": 100,
+    "start": {
+      "berry": 6,
+      "water": 6,
+      "wood": 0,
+      "stone": 0
+    },
+    "daily": {
+      "food": 2,
+      "water": 2,
+      "food_damage": 10,
+      "water_damage": 15
+    },
+    "heal": {
+      "rest": 8
+    },
+    "attack_damage": {
+      "bare": 20,
+      "wood": 40,
+      "stone": 70
+    },
+    "priority": {
+      "talk": 8,
+      "rest": 7,
+      "attack": 0.5,
+      "storage": 5,
+      "investigate": 4,
+      "survey": 4,
+      "craft": 3,
+      "gather": 2,
+      "facility_use": 2,
+      "build": 1,
+      "wait": 0
+    },
+    "pools": {
+      "berry": {
+        "amount": 60,
+        "regen": 0
+      },
+      "fish": {
+        "amount": 90,
+        "regen": 0
+      },
+      "water": {
+        "amount": 120,
+        "regen": 0
+      },
+      "wood": {
+        "amount": 90,
+        "regen": 0
+      },
+      "stone": {
+        "amount": 75,
+        "regen": 0
+      }
+    },
+    "solo_yield": {
+      "berry": [
+        2,
+        3
+      ],
+      "fish": [
+        5,
+        7
+      ],
+      "water": [
+        5,
+        8
+      ],
+      "wood": [
+        3,
+        5
+      ],
+      "stone": [
+        2,
+        3
+      ]
+    },
+    "group_yield": {
+      "berry": [
+        null,
+        4,
+        5,
+        6,
+        6,
+        6
+      ],
+      "fish": [
+        null,
+        10,
+        13,
+        15,
+        17,
+        17
+      ],
+      "water": [
+        null,
+        12,
+        16,
+        18,
+        20,
+        20
+      ],
+      "wood": [
+        null,
+        5,
+        7,
+        8,
+        9,
+        9
+      ],
+      "stone": [
+        null,
+        4,
+        5,
+        6,
+        6,
+        6
+      ]
+    },
+    "fish_success": 0.6,
+    "group": {
+      "min": 2,
+      "max": 6
+    },
+    "negotiation": {
+      "group_shortage_rounds": 3
+    },
+    "animal_damage": {
+      "snake": 10,
+      "boar": 35,
+      "bear": 60
+    },
+    "defeat": {
+      "snake": {
+        "bare": 0.5,
+        "wood": 1.0,
+        "stone": 1.0
+      },
+      "boar": {
+        "bare": 0.25,
+        "wood": 0.5,
+        "stone": 1.0
+      },
+      "bear": {
+        "bare": 0.0,
+        "wood": 0.25,
+        "stone": 0.75
+      }
+    },
+    "coop_bonus": 0.1,
+    "encounter_rate": 0.3,
+    "encounter_bands": [
+      {
+        "from": 1,
+        "to": 14,
+        "ratio": [
+          90,
+          10,
+          0
+        ]
+      },
+      {
+        "from": 15,
+        "to": 29,
+        "ratio": [
+          75,
+          20,
+          5
+        ]
+      },
+      {
+        "from": 30,
+        "to": 44,
+        "ratio": [
+          65,
+          25,
+          10
+        ]
+      },
+      {
+        "from": 45,
+        "to": 60,
+        "ratio": [
+          40,
+          35,
+          25
+        ]
+      }
+    ],
+    "risk_mult": {
+      "berry": 1.0,
+      "fish": 1.0,
+      "water": 1.0,
+      "wood": 1.0,
+      "stone": 1.0,
+      "facility_use": 1.0,
+      "rest": 0.0,
+      "talk": 0.0,
+      "craft": 0.0,
+      "build": 0.0
+    },
+    "recipes": {
+      "wood_weapon": {
+        "wood": 3
+      },
+      "stone_weapon": {
+        "wood": 2,
+        "stone": 3
+      },
+      "pickaxe": {
+        "wood": 4
+      }
+    },
+    "conversation": {
+      "max_per_turn": 2,
+      "max_per_side": 3,
+      "max_tokens": 300,
+      "max_chars": 900
+    },
+    "facility": {
+      "kinds": [
+        "berry",
+        "fish",
+        "water",
+        "wood",
+        "mine"
+      ],
+      "pool_of": {
+        "berry": "berry",
+        "fish": "fish",
+        "water": "water",
+        "wood": "wood",
+        "mine": "stone"
+      },
+      "yield": {
+        "berry": [
+          4,
+          5,
+          6
+        ],
+        "fish": [
+          7,
+          8,
+          9
+        ],
+        "water": [
+          8,
+          9,
+          10
+        ],
+        "wood": [
+          5,
+          6,
+          7
+        ],
+        "mine": [
+          4,
+          5,
+          6
+        ]
+      },
+      "fish_success": [
+        0.75,
+        0.85,
+        0.95
+      ],
+      "build_cost": [
+        {
+          "wood": 6,
+          "stone": 3
+        },
+        {
+          "wood": 8,
+          "stone": 5
+        },
+        {
+          "wood": 12,
+          "stone": 8
+        }
+      ],
+      "fee_rate": 0.3333333333333333,
+      "use_rule": "v2"
+    },
+    "spoilage": {
+      "enabled": true,
+      "turns": 6
+    },
+    "group_external_event": "cancel_and_restore",
+    "stop_when_all_dead": true
+  },
+  "model_name": "claude-haiku-5-5",
+  "prompt_version": "v24-p3",
+  "input_tokens": 109245,
+  "output_tokens": 5686,
+  "call_count": 24,
+  "facility_rule": "v2",
+  "mode": "anthropic",
+  "generation": 2,
+  "parent_run": "anthropic_claude-haiku-5-5_v2_s1_20261202_144126",
+  "reasoning_tokens": 0,
+  "cached_tokens": 0,
+  "cost_usd": 0.013768,
+  "price_assumed": false,
+  "elapsed_seconds": 64.17,
+  "format_errors": 0,
+  "fallbacks": 0,
+  "system_retries": 0,
+  "by_tag": {
+    "plan": {
+      "calls": 12,
+      "input": 61608,
+      "output": 3541
+    },
+    "reply": {
+      "calls": 12,
+      "input": 47637,
+      "output": 2145
+    }
+  }
+}
