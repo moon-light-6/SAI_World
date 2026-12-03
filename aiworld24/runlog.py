@@ -51,4 +51,8 @@ def export_run(eng, out_dir: str, run_id: str, extra: dict | None = None) -> dic
     with open(os.path.join(out_dir, "summary.json"), "w", encoding="utf-8") as f:
         json.dump(summary, f, ensure_ascii=False, indent=2, default=str)
     regression.save(eng, out_dir, meta.get("generation") or 1, meta.get("parent_run"), run_id)   # LLM 판만: 회귀용 기억
+    # This is intentionally last: the exporter consumes completed local files,
+    # and is a no-op unless GOOGLE_SHEETS_EXPORT_CONFIG enables it.
+    from .sheets_export import maybe_upload_completed_run
+    maybe_upload_completed_run(out_dir)
     return summary
