@@ -23,6 +23,7 @@ git push
 ### 2. 승아 작업
 
 팀원 로그를 가져온 뒤 프로젝트의 `sheet_inbox/`에 실행 폴더 전체를 복사한다.
+> Ctrl + Alt + F로 실행ID를 찾아서 진행
 
 ```text
 sheet_inbox/
