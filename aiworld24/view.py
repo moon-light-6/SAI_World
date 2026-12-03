@@ -486,8 +486,13 @@ class RecordBuilder:
         if t == "hp_known":
             who = {"talk": "대화", "group_reward": "동행 협상", "shortage": "재분배 협상", "scarcity": "자원 부족 협상",
                    "facility": "시설 협상"}.get(e["context"], e["context"])
-            hp = ", ".join(f"{nm(i)} {v}" for i, v in e["hp"].items())
-            return f"👁 {who} 시작: 서로의 정확한 HP 공개 — {hp}", "", list(e["participants"])
+            tools = e.get("tools")                                    # 이전 로그에는 도구 기록이 없다
+            if tools is None:
+                hp = ", ".join(f"{nm(i)} {v}" for i, v in e["hp"].items())
+                return f"👁 {who} 시작: 서로의 정확한 HP 공개 — {hp}", "", list(e["participants"])
+            st = ", ".join(f"{nm(i)} {v} (" + (" · ".join(f"{ITEM[k]} {n}" for k, n in tools.get(i, {}).items())
+                                               or "도구 없음") + ")" for i, v in e["hp"].items())
+            return f"👁 {who} 시작: 서로의 정확한 HP·도구 공개 — {st}", "", list(e["participants"])
         if t == "talk_invalid":
             return f"⛔ {nm(a)} 대화 신청 거절: {e['reason']}", "warn", [a]
         if t == "llm_format_error":

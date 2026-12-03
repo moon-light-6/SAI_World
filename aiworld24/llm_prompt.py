@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 
-PROMPT_VERSION = "v24-p6"      # p5(팀): 맨손 석재 채집·한국어 교정·개인 장기 기억·종료 소감 전체 기록. p4(조우 통지): 야생동물 조우 통지 기억·행동 목록 비용 은닉·일일 정산/사망 통지·대화 중 현재 보유량 표시·한국어 필드는 한글로만. p2: 게시판 제거·고갈 알람 전달, p3: 발견 규칙 영구. 이전 버전 체크포인트는 이어하기를 거절한다
+PROMPT_VERSION = "v24-p7"      # p7: 대화·협상 시작 때 HP 와 함께 상대가 든 도구(나무 무기·돌 무기·곡괭이)도 공개. p5(팀):맨손 석재 채집·한국어 교정·개인 장기 기억·종료 소감 전체 기록. p4(조우 통지): 야생동물 조우 통지 기억·행동 목록 비용 은닉·일일 정산/사망 통지·대화 중 현재 보유량 표시·한국어 필드는 한글로만. p2: 게시판 제거·고갈 알람 전달, p3: 발견 규칙 영구. 이전 버전 체크포인트는 이어하기를 거절한다
 
 # 시설 이용 규칙 두 버전의 설명(실험 조건). 나머지 프롬프트는 두 조건에서 동일하다.
 FACILITY_USE_RULES = {
@@ -51,7 +51,8 @@ CONVERSATIONS are NOT a main action. Besides your one main action you may start 
 different survivors (they cost nothing; anyone can also talk to you any number of times). A conversation has up to 3 messages
 from each side, each message at most about 300 tokens. You may attach a trade offer; a trade happens only if the partner
 accepts the latest terms and both really hold the items. Free gifts are allowed. At the start of every conversation or
-negotiation the system tells the participants each other's exact current HP.
+negotiation the system tells the participants each other's exact current HP and the tools they carry (wooden weapon, stone
+weapon, pickaxe, with counts). Other belongings stay hidden.
 
 COMPANIONS: before acting you may propose ONE companion action (gathering one resource together, or resting together) with 1-5
 other survivors. Everyone named must pick the same proposal for it to form. Nobody leads. A stone-mining group cannot be
@@ -210,6 +211,16 @@ def _items_str(d: dict) -> str:
     return ", ".join(f"{v} {k}" for k, v in d.items() if v) or "nothing"
 
 
+def tools_str(tools: dict | None) -> str:
+    """들고 있는 도구. 관측의 `Equipment:` 줄과 같은 표기(`stone_weapon x1`)."""
+    return ", ".join(f"{k} x{v}" for k, v in (tools or {}).items() if v) or "none"
+
+
+def status_str(hp: dict, tools: dict) -> str:
+    """대화·협상 참여자들의 HP 와 도구 한 줄."""
+    return "; ".join(f"{i} HP {v} (tools: {tools_str(tools.get(i))})" for i, v in hp.items())
+
+
 def describe_notice(n: dict) -> tuple[str, str, int]:
     """통지 하나를 (기억 유형, 영어 문장, 중요도 1~3)로 바꾼다."""
     k = n.get("kind")
@@ -298,7 +309,8 @@ def describe_notice(n: dict) -> tuple[str, str, int]:
             res = f" Result: the owner chose {o['user']}" + (" and accepted their offer." if o.get("take_offer") else ".")
         return "SOCIAL", f"{what} with {', '.join(n.get('participants', []))}: " + " / ".join(lines) + res, 3
     if k == "hp_known":
-        return "EXPERIENCE", f"The system shows you {n['of']}'s exact HP right now: {n['hp']}.", 2
+        return "EXPERIENCE", (f"The system shows you {n['of']}'s exact HP right now: {n['hp']}. "
+                              f"Tools {n['of']} carries: {tools_str(n.get('tools'))}."), 2
     if k == "talk_invalid":
         return "SYSTEM", f"Your conversation request was rejected: {en_reason(n.get('reason'))}.", 1
     if k == "facility_failed":

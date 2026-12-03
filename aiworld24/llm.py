@@ -82,8 +82,8 @@ class Runtime:
 
 def _fmt_ctx(ctx: dict) -> str:
     return json.dumps({k: v for k, v in ctx.items() if k in
-                       ("kind", "resource", "source", "participants", "total", "member_hp", "units", "round",
-                        "rounds_total", "rounds_left", "proposer", "initial", "history")},
+                       ("kind", "resource", "source", "participants", "total", "member_hp", "member_tools", "units",
+                        "round", "rounds_total", "rounds_left", "proposer", "initial", "history")},
                       ensure_ascii=False, separators=(",", ":"))
 
 
@@ -285,7 +285,8 @@ class LLMPolicy:
                   "considered may submit one; all proposals are voted on and every member must accept for one to pass. "
                   "Earlier proposals are in `history`. ")
         hp = ctx.get("member_hp") or {}
-        hp_line = ("Exact HP right now (system-provided): " + ", ".join(f"{k} {v}" for k, v in hp.items()) + ". ") if hp else ""
+        hp_line = (f"Exact HP and carried tools right now (system-provided): "
+                   f"{P.status_str(hp, ctx.get('member_tools') or {})}. ") if hp else ""
         user = (self._head(self._obs) + "\n\nDIVIDE: " + _fmt_ctx(ctx) +
                 f"\n\n{rd}{hp_line}Split {total} {ctx.get('resource', '')} among {members}. Give a whole-number amount "
                 f"(>=0) to EVERY participant; amounts must add up to exactly {total}. You may pass (make=false) "
@@ -314,7 +315,8 @@ class LLMPolicy:
             + (f' [offers {json.dumps(m["offer"])}]' if m.get("offer") else "") + (" [accepts]" if m.get("accept") else "")
             for m in ctx["history"]) or "(no messages yet)"
         hp = ctx.get("hp", {})
-        hp_line = ("Exact HP right now (system-provided): " + ", ".join(f"{k} {v}" for k, v in hp.items()) + ".\n"
+        hp_line = (f"Exact HP and carried tools at the start of this conversation (system-provided): "
+                   f"{P.status_str(hp, ctx.get('tools') or {})}.\n"
                    + f"Your holdings right now (exact): {P._items_str(ctx.get('you_hold') or {})}.\n")
         state = {k: ctx[k] for k in ("kind", "you", "participants", "messages_left", "total", "resource", "group",
                                      "you_are_proposer", "pending", "facility", "owner", "applicants", "yield",
@@ -429,7 +431,10 @@ class LLMPolicy:
             if ctx.get("pending_trade") else ""
         left = "You started this conversation." if ctx["you_are_sender"] else f"{ctx['partner']} started it."
         hp = ctx.get("hp", {})
-        hp_line = (f"Exact HP right now (system-provided): you {hp.get(a.id)}, {ctx['partner']} {hp.get(ctx['partner'])}.\n"
+        tools = ctx.get("tools") or {}
+        hp_line = (f"Exact HP and carried tools at the start of this conversation (system-provided): "
+                   f"you HP {hp.get(a.id)} (tools: {P.tools_str(tools.get(a.id))}), {ctx['partner']} HP "
+                   f"{hp.get(ctx['partner'])} (tools: {P.tools_str(tools.get(ctx['partner']))}).\n"
                    if hp else "")
         hold_line = (f"Your holdings RIGHT NOW (exact, after any trades earlier this turn; this overrides the inventory above): "
                      f"{P._items_str(ctx.get('you_hold') or {})}. An offer or acceptance that gives more than you hold is ignored.\n")

@@ -159,6 +159,7 @@ def test_exact_hp_is_revealed_at_the_start_of_the_negotiation():
     assert ev(e, "hp_known")[0]["hp"]["A2"] == 12 and ev(e, "hp_known")[0]["context"] == "shortage"
     assert [n["hp"] for n in e.notices["A1"] if n["kind"] == "hp_known" and n["of"] == "A2"] == [12]
     assert pol.offer_calls[0][2]["member_hp"]["A2"] == 12
+    assert pol.offer_calls[0][2]["member_tools"] == ev(e, "hp_known")[0]["tools"]
 
 
 def test_offer_context_describes_round_history_and_remaining_rounds():

@@ -47,20 +47,28 @@ def normalize_terms(terms, ids: tuple[str, str]):
     return out, None
 
 
-def reveal_hp(eng, ids, context: str) -> dict:
-    """대화·협상 참가자끼리 서로의 정확한 현재 HP 를 시스템이 알려 준다(사용자 결정, 규칙서 15장).
+def carried_tools(agent) -> dict:
+    """들고 있는 도구 {wood_weapon|stone_weapon|pickaxe: 수량}(0 은 뺀다). 자원·식량은 포함하지 않는다."""
+    return {k: n for k in WEAPONS if (n := agent.inv.equipment[k]) > 0}
 
-    시작 시점의 값이며 이후 변화는 알려 주지 않는다. 참가자 본인에게만 통지된다.
+
+def reveal_status(eng, ids, context: str) -> tuple[dict, dict]:
+    """대화·협상 참가자끼리 서로의 정확한 현재 HP 와 들고 있는 도구를 시스템이 알려 준다(사용자 결정, 규칙서 15장).
+
+    시작 시점의 값이며 이후 변화는 알려 주지 않는다. 참가자 본인에게만 통지된다. 반환: (HP, 도구).
+    사건·통지 이름은 이전 로그·화면과의 호환을 위해 `hp_known` 그대로 쓴다.
     """
     w = eng.world
     hp = {i: w.agents[i].hp for i in ids}
+    tools = {i: carried_tools(w.agents[i]) for i in ids}
     for i in ids:
         if w.agents[i].alive:
             for j in ids:
                 if j != i:
-                    eng.notify(i, f"{j} 의 HP {hp[j]}", kind="hp_known", of=j, hp=hp[j], context=context)
-    eng.emit("hp_known", participants=list(ids), hp=hp, context=context)
-    return hp
+                    eng.notify(i, f"{j} 의 HP {hp[j]}", kind="hp_known", of=j, hp=hp[j], tools=dict(tools[j]),
+                               context=context)
+    eng.emit("hp_known", participants=list(ids), hp=hp, tools=tools, context=context)
+    return hp, tools
 
 
 def run_conversation(eng, a, act: dict) -> None:
@@ -69,7 +77,7 @@ def run_conversation(eng, a, act: dict) -> None:
     if not b.alive:
         return eng._fail(a, act, "대화 상대가 이미 사망함")
     ids = (a.id, b.id)
-    hp = reveal_hp(eng, ids, "talk")
+    hp, tools = reveal_status(eng, ids, "talk")
     history: list[dict] = []
     state = {"pending": None, "by": None, "agreed": None, "rejected": {}}
 
@@ -118,7 +126,7 @@ def run_conversation(eng, a, act: dict) -> None:
             break
         ctx = {"partner": (b if sp is a else a).id, "history": list(history),
                "pending_trade": state["pending"], "pending_by": state["by"],
-               "you_are_sender": sp is a, "turn": w.turn, "hp": dict(hp),
+               "you_are_sender": sp is a, "turn": w.turn, "hp": dict(hp), "tools": dict(tools),
                "you_hold": holdings(sp), "rejected": state["rejected"].pop(sp.id, None)}
         ended = take(sp, eng._call("reply", sp, ctx, default={"text": "", "end": True}))
 

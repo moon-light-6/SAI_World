@@ -199,6 +199,70 @@ def test_conversation_partners_learn_each_others_exact_hp_and_nobody_else():
     assert ev(e, "hp_known")[0]["hp"] == {"A1": 80, "A2": 35}
 
 
+# ---------------------------------------------------------------- 상대 도구 공개 (사용자 결정)
+def test_conversation_partners_see_each_others_tools_but_not_resources():
+    pol = CP(talks={"A1": [talk("A2")]})
+    e = eng(pol)
+    inv(e, "A1").equipment["stone_weapon"] = 2
+    inv(e, "A1").equipment["pickaxe"] = 1
+    inv(e, "A2").add("wood", 5)
+    e.run_turn()
+    h1 = [n for n in e.notices["A1"] if n["kind"] == "hp_known"][0]
+    h2 = [n for n in e.notices["A2"] if n["kind"] == "hp_known"][0]
+    assert h1["of"] == "A2" and h1["tools"] == {}                      # 목재는 도구가 아니므로 보이지 않는다
+    assert h2["of"] == "A1" and h2["tools"] == {"stone_weapon": 2, "pickaxe": 1}
+    assert not [n for n in e.notices["A3"] if n["kind"] == "hp_known"]
+    assert ev(e, "hp_known")[0]["tools"] == {"A1": {"stone_weapon": 2, "pickaxe": 1}, "A2": {}}
+    assert pol.calls[0][1]["tools"]["A1"] == {"stone_weapon": 2, "pickaxe": 1}
+
+
+def test_llm_prompts_show_partner_tools():
+    from aiworld24 import llm_prompt as P
+    from aiworld24.llm import LLMPolicy, Runtime
+    from aiworld24.llm_mock import MockBackend
+    from aiworld24.observe import build_obs
+
+    e = eng(CP())
+    a = e.world.agents["A1"]
+    pol = LLMPolicy("A1", Runtime(MockBackend(0)))
+    pol._obs = build_obs(e, a)
+    hp, tools = {"A1": 100, "A2": 40}, {"A1": {}, "A2": {"wood_weapon": 1, "pickaxe": 2}}
+    seen = "wood_weapon x1, pickaxe x2"
+
+    def first_prompt(call):
+        n = len(e.prompts)
+        call()
+        return e.prompts[n]["user"]
+
+    reply = {"partner": "A2", "history": [], "pending_trade": None, "pending_by": None, "you_are_sender": True,
+             "hp": hp, "tools": tools, "you_hold": {}, "rejected": None}
+    assert f"A2 HP 40 (tools: {seen})" in first_prompt(lambda: pol.reply(e, a, reply))
+    speak = {"kind": "group_reward", "participants": ["A1", "A2"], "history": [], "messages_left": 6, "you": "A1",
+             "hp": hp, "tools": tools, "you_hold": {}, "total": 4, "resource": "wood", "group": "G1-1"}
+    assert f"A2 HP 40 (tools: {seen})" in first_prompt(lambda: pol.speak(e, a, speak))
+    offer = {"kind": "scarcity", "participants": ["A1", "A2"], "total": 4, "member_hp": hp, "member_tools": tools,
+             "round": 1, "history": [], "resource": "wood"}
+    assert f"A2 HP 40 (tools: {seen})" in first_prompt(lambda: pol.offer(e, a, offer))
+
+    note = {"kind": "hp_known", "of": "A2", "hp": 40, "tools": tools["A2"]}
+    assert f"Tools A2 carries: {seen}." in P.describe_notice(note)[1]
+    assert "Tools A2 carries: none." in P.describe_notice({**note, "tools": {}})[1]
+
+
+def test_observer_line_lists_tools_and_still_reads_old_logs():
+    from aiworld24.view import build_records
+
+    pol = CP(talks={"A1": [talk("A2")]})
+    e = eng(pol, max_turns=1)
+    inv(e, "A2").equipment["stone_weapon"] = 1
+    e.run()
+    text = str(build_records(e.events, {}))
+    assert "서로의 정확한 HP·도구 공개" in text and "(돌 무기 1)" in text and "(도구 없음)" in text
+    old = [{k: v for k, v in x.items() if k != "tools"} if x["type"] == "hp_known" else x for x in e.events]
+    text = str(build_records(old, {}))
+    assert "서로의 정확한 HP 공개" in text and "도구 없음" not in text
+
+
 # ---------------------------------------------------------------- 공개 범위
 def test_only_participants_learn_the_conversation():
     pol = CP(talks={"A1": [talk("A2", "비밀")]}, default={"text": "ok", "end": True})

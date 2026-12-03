@@ -10,7 +10,7 @@
 """
 from __future__ import annotations
 
-from .conversation import reveal_hp
+from .conversation import reveal_status
 
 # 4.4 협상 단계 실패 코드
 REJECTED = "ALLOCATION_REJECTED"
@@ -58,8 +58,9 @@ def negotiate(eng, members: list[str], total: int, first: str, ctx: dict) -> dic
         result["reason"] = DEAD
         _finish(eng, members, base_ctx, result)
         return result
-    # 협상 참여자끼리는 서로의 HP 를 정확히 안다(사용자 결정). 다른 협상과 같이 시작 때 시스템이 알려 준다(hp_known)
-    base_ctx["member_hp"] = dict(reveal_hp(eng, members, ctx.get("kind", "scarcity")))
+    # 협상 참여자끼리는 서로의 HP·도구를 정확히 안다(사용자 결정). 다른 협상과 같이 시작 때 시스템이 알려 준다(hp_known)
+    hp, tools = reveal_status(eng, members, ctx.get("kind", "scarcity"))
+    base_ctx.update(member_hp=dict(hp), member_tools=dict(tools))
 
     used: set[str] = set()
     history: list[dict] = []   # {"by", "allocation", "accepted"}  (당사자에게만 공개)
@@ -137,8 +138,9 @@ def negotiate_rounds(eng, members: list[str], total: int, first: str, ctx: dict)
         result["reason"] = DEAD
         _finish(eng, members, ctx, result)
         return result
-    hp = reveal_hp(eng, members, ctx.get("kind", "shortage"))
-    base = {**ctx, "participants": list(members), "total": total, "member_hp": dict(hp), "rounds_total": n_rounds}
+    hp, tools = reveal_status(eng, members, ctx.get("kind", "shortage"))
+    base = {**ctx, "participants": list(members), "total": total, "member_hp": dict(hp), "member_tools": dict(tools),
+            "rounds_total": n_rounds}
     history: list[dict] = []
     for r in range(1, n_rounds + 1):
         result["rounds"] = r

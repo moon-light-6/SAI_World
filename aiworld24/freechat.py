@@ -2,14 +2,14 @@
 
 - 참여자끼리 돌아가며 한 번에 한 사람이 말한다. 전체 메시지 수는 참여 인원 N x 3, 발화당 300토큰(엔진은 900자로 근사).
 - 말을 마치겠다(end)고 한 사람은 이후 발언하지 않고, 말할 사람이 한 명만 남으면 끝난다.
-- 시작할 때 참여자끼리 서로의 정확한 현재 HP 를 시스템이 알려 준다.
+- 시작할 때 참여자끼리 서로의 정확한 현재 HP 와 들고 있는 도구를 시스템이 알려 준다.
 - 합의는 메시지에 붙인 '분배표(allocation)'에 다른 구성원 전원이 `accept` 하면 즉시 확정된다(새 표가 나오면 이전 수락은 무효).
   거래 대화의 '조건 제시 + 수락'과 같은 방식이다.
 정책 인터페이스: `speak(eng, agent, ctx) -> {"text", "end", "ko"?, "thought"?, "allocation"?, "accept"?, "offer"?}`.
 """
 from __future__ import annotations
 
-from .conversation import holdings, reveal_hp
+from .conversation import holdings, reveal_status
 from .i18n_ko import audit_ko
 from .negotiation import DEAD, EXHAUSTED, NO_VALID, validate_allocation
 
@@ -22,13 +22,13 @@ def run_chat(eng, participants: list[str], order: list[str], kind: str, base_ctx
     한 명이어도 그가 계속 말할 수 있게 대화가 이어진다.
     """
     w, cfg = eng.world, eng.cfg["conversation"]
-    hp = reveal_hp(eng, participants, kind)
+    hp, tools = reveal_status(eng, participants, kind)
     max_msgs = len(participants) * cfg["max_per_side"]          # 참여 인원 N x 3 (1:1 은 3+3)
     active, history, i = list(order), [], 0
     listening = False                                           # listener 가 말을 마치고 듣기만 하는 중
     while len(history) < max_msgs and (len(active) >= 2 or (listening and len(active) >= 1)):
         sp = active[i % len(active)]
-        ctx = {**base_ctx, "kind": kind, "participants": list(participants), "hp": dict(hp),
+        ctx = {**base_ctx, "kind": kind, "participants": list(participants), "hp": dict(hp), "tools": dict(tools),
                "history": [_public(m) for m in history], "messages_left": max_msgs - len(history), "you": sp,
                "you_hold": holdings(w.agents[sp]),
                **extra_ctx(sp)}
