@@ -48,4 +48,8 @@ def export_run(eng, out_dir: str, run_id: str, extra: dict | None = None) -> dic
           ({"agent": aid, **n} for aid, ns in eng.notices.items() for n in ns))
     with open(os.path.join(out_dir, "summary.json"), "w", encoding="utf-8") as f:
         json.dump(summary, f, ensure_ascii=False, indent=2, default=str)
+    # This is intentionally last: the exporter consumes completed local files,
+    # and is a no-op unless GOOGLE_SHEETS_EXPORT_CONFIG enables it.
+    from .sheets_export import maybe_upload_completed_run
+    maybe_upload_completed_run(out_dir)
     return summary

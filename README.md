@@ -39,6 +39,36 @@ python scripts/simulate.py --team coop --seeds 3 --log-dir logs/sim --log-first 
 `meta.json`(run_id·규칙 버전·시드·설정·종료 사유) / `truth.jsonl`(전체 사건) / `rng.jsonl`(모든 난수) /
 `views.jsonl`(에이전트가 실제로 본 관측) / `notices.jsonl`(비공개 통지) / `summary.json`(지표).
 
+### 선택: 실행 결과를 Google Sheets 한 행에 기록
+
+`google_sheets.export.example.json`을 `google_sheets.export.json`으로 복사한다. 현재 예시는 팀 운영 시트와 `team_v1` 양식을 가리킨다. 이 설정 파일과 서비스 계정 JSON은 `.gitignore` 대상이다. 서비스 계정 이메일에 해당 스프레드시트의 편집 권한도 공유해야 한다.
+
+`team_v1`은 `01_실험·실행관리`을 **읽기 전용 실행 ID 등록부**로 사용한다. 등록되지 않은 실행에는 어떤 탭에도 새 행을 만들지 않으며, 등록 후 같은 CLI로 재전송한다. `02_결과요약`·`03_결과상세`의 같은 실행 ID 기존 행만 갱신하고, `04_에이전트소감`은 계산된 실행 ID와 에이전트 순번이 모두 맞는 행만 갱신한다. `01`, `06_결과분석`, `※오류정리`는 수정하지 않는다.
+
+`truth.jsonl`의 `encounter.defeated`를 사건 단위로 성공/실패(`성공 / 실패`)로 세고, 실제 성공한 `craft` 이벤트만 도구 생성으로 센다. 그룹 조우는 엔진이 사건당 한 `encounter` 행만 남기므로 참여자 수로 중복 계산하지 않는다. 팀 양식의 `02` 도구 총계 및 `03` 도구 종류별 상세는 모두 성공 이벤트 수 기준이며, 상세 표기는 `5(A, B, C, G, H)`처럼 괄호 앞 공백 없이 작성한다.
+
+```powershell
+# 기존 로그를 Google 인증 없이 점검
+python scripts\export_sheets.py logs\llm_mixed_v1_s1_20261202_215126 --dry-run --config .\google_sheets.export.json
+
+# 명시적으로 한 번 전송/재전송
+python scripts\export_sheets.py logs\llm_mixed_v1_s1_20261202_215126 --config .\google_sheets.export.json
+
+# 이후 실행에서 로그 저장이 끝날 때만 자동 전송 (PowerShell 현재 세션)
+$env:GOOGLE_SHEETS_EXPORT_CONFIG = (Resolve-Path .\google_sheets.export.json)
+python scripts\run_llm.py --mock --turns 12
+```
+
+전송은 확인된 대상 셀만 `RAW`로 쓴다. 숫자 열은 숫자로, `성공 / 실패`·도구 상세·실패 사유는 문자열로 기록한다. 대상 셀에 수식이 있거나 실행 ID/헤더가 중복·누락이면 쓰기 전에 중단한다. 실행 행을 append하지 않으므로 동시 신규 실행도 `01`에 팀원이 등록한 행을 각각 찾아 갱신하며, 같은 로그 재전송은 그 행의 자동 집계 셀만 갱신한다.
+
+| 시트 탭·열 | 원본 | 처리 |
+| --- | --- | --- |
+| `02_결과요약` E:AG | `meta.json`, `summary.json`, `truth.jsonl` | 수치·실행 시간·토큰·사건 합계를 숫자로 기록. A:D 및 특수 에이전트 수는 보존 |
+| `03_결과상세` D:AO | `meta.json`, `truth.jsonl` 마지막 `turn_state` | 생존일/사망원인, 종별 조우 성공·실패, 성공 도구 생성, 시설 사건, 자연 풀 최종량 |
+| `04_에이전트소감` D:G | `truth.jsonl`의 저장된 `reflection`, `meta.json` 모델 배정 | 실행 ID와 순번이 모두 맞는 행에만 실제 저장 소감·모델 기록 |
+| `05_특수에이전트` C:E | `meta.json` 또는 설정의 `special_agents` | 기존 `(실행 ID, 에이전트 ID)` 행에서 확인된 필드만 기록 |
+| `06_결과분석` | `truth.jsonl` | 쓰지 않음. dry-run에 객관적 이벤트 후보만 표시 |
+
 ## 관찰자 UI (실행 화면)
 ```
 python -m uvicorn --app-dir . server24.app:app --port 8024        # http://127.0.0.1:8024
