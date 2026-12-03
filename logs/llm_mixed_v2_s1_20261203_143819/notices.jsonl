@@ -1,0 +1,962 @@
+{"agent": "A", "turn": 1, "text": "water 채집 8개 획득, 이 자원의 남은 양 112", "kind": "result", "resource": "water", "got": 8, "pool_remaining": 112}
+{"agent": "A", "turn": 2, "text": "C 의 HP 100", "kind": "hp_known", "of": "C", "hp": 100, "context": "talk"}
+{"agent": "A", "turn": 2, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "C", "text": "I’m gathering wood to work toward a sustainable facility. Would you coordinate on collecting wood or building one?", "end": false}, {"from": "A", "text": "I’ll survey the costs and rules this turn. Let’s coordinate on gathering wood afterward.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 2, "text": "현황 조사", "kind": "survey", "info": {"pools": {"berry": 60, "fish": 90, "water": 112, "wood": 90, "stone": 75}, "recipes": {"wood_weapon": {"wood": 3}, "stone_weapon": {"wood": 2, "stone": 3}, "pickaxe": {"wood": 4}}, "facility_rules": {"build_cost": [{"wood": 6, "stone": 3}, {"wood": 8, "stone": 5}, {"wood": 12, "stone": 8}], "yield": {"berry": [4, 5, 6], "fish": [7, 8, 9], "water": [8, 9, 10], "wood": [5, 6, 7], "mine": [4, 5, 6]}, "fish_success": [0.75, 0.85, 0.95]}, "facilities": {}}, "focus": "all"}
+{"agent": "A", "turn": 2, "text": "1일차 정산: HP 100 -> 100", "kind": "daily", "day": 1, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "A", "turn": 3, "text": "동행 제안 P3-2 실패", "kind": "group_failed", "proposal": "P3-2", "codes": ["SELECTED_OTHER_PROPOSAL"], "own_block": false, "own_reason": null}
+{"agent": "A", "turn": 3, "text": "C 의 HP 100", "kind": "hp_known", "of": "C", "hp": 100, "context": "group_reward"}
+{"agent": "A", "turn": 3, "text": "자유 대화", "kind": "free_chat", "chat": "group_reward", "participants": ["A", "C"], "messages": [{"from": "A", "text": "Propose 3 wood for A and 2 for C.", "end": false, "allocation": {"A": 3, "C": 2}}, {"from": "C", "text": "", "end": true, "accept": true}], "outcome": {"ok": true, "reason": null, "allocation": {"A": 3, "C": 2}}, "group": "G3-1"}
+{"agent": "A", "turn": 3, "text": "분배 협상 성공", "kind": "negotiation", "ok": true, "reason": null, "total": null, "allocation": {"A": 3, "C": 2}, "history": [], "context": "group_reward", "group": "G3-1", "resource": "wood"}
+{"agent": "A", "turn": 3, "text": "C 의 HP 100", "kind": "hp_known", "of": "C", "hp": 100, "context": "talk"}
+{"agent": "A", "turn": 3, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "C", "text": "Let’s gather wood together this turn and split the yield equally.", "end": false}, {"from": "A", "text": "Agreed—let’s gather wood together and split it equally.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 3, "text": "C 의 HP 100", "kind": "hp_known", "of": "C", "hp": 100, "context": "talk"}
+{"agent": "A", "turn": 3, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "A", "text": "Let's gather wood together and split the total evenly.", "end": false}, {"from": "C", "text": "Agreed—let’s split the wood evenly.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 3, "text": "동행 wood 채집: 내 몫 3개, 그룹 총 5개, 남은 양 66", "kind": "result", "resource": "wood", "got": 3, "pool_remaining": 66, "group": "G3-1"}
+{"agent": "A", "turn": 4, "text": "C 의 HP 100", "kind": "hp_known", "of": "C", "hp": 100, "context": "talk"}
+{"agent": "A", "turn": 4, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "A", "text": "I gathered with you this turn. Let’s coordinate on gathering wood again, then mining stone once I have a pickaxe.", "end": false}, {"from": "C", "text": "Agreed—let’s gather wood together again, then work on getting a pickaxe and mining stone.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 4, "text": "wood 채집 3개 획득, 이 자원의 남은 양 55", "kind": "result", "resource": "wood", "got": 3, "pool_remaining": 55}
+{"agent": "A", "turn": 4, "text": "2일차 정산: HP 100 -> 100", "kind": "daily", "day": 2, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "A", "turn": 5, "text": "C 의 HP 100", "kind": "hp_known", "of": "C", "hp": 100, "context": "group_reward"}
+{"agent": "A", "turn": 5, "text": "자유 대화", "kind": "free_chat", "chat": "group_reward", "participants": ["A", "C"], "messages": [{"from": "A", "text": "Propose 3 wood for A and 2 for C, so I can make a pickaxe next.", "end": false, "ko_auto": true, "allocation": {"A": 3, "C": 2}}, {"from": "C", "text": "", "end": true, "accept": true}], "outcome": {"ok": true, "reason": null, "allocation": {"A": 3, "C": 2}}, "group": "G5-1"}
+{"agent": "A", "turn": 5, "text": "분배 협상 성공", "kind": "negotiation", "ok": true, "reason": null, "total": null, "allocation": {"A": 3, "C": 2}, "history": [], "context": "group_reward", "group": "G5-1", "resource": "wood"}
+{"agent": "A", "turn": 5, "text": "C 의 HP 100", "kind": "hp_known", "of": "C", "hp": 100, "context": "talk"}
+{"agent": "A", "turn": 5, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "A", "text": "Let’s gather wood together this turn. I propose an even split of the total.", "end": false}, {"from": "C", "text": "Agreed—let’s split the wood evenly.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 5, "text": "C 의 HP 100", "kind": "hp_known", "of": "C", "hp": 100, "context": "talk"}
+{"agent": "A", "turn": 5, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "C", "text": "I need to gather water this turn to meet today's need. Let's coordinate on wood next turn if possible.", "end": false}, {"from": "A", "text": "Agreed—let’s gather wood together next turn.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 5, "text": "동행 wood 채집: 내 몫 3개, 그룹 총 5개, 남은 양 45", "kind": "result", "resource": "wood", "got": 3, "pool_remaining": 45, "group": "G5-1"}
+{"agent": "A", "turn": 6, "text": "C 의 HP 100", "kind": "hp_known", "of": "C", "hp": 100, "context": "talk"}
+{"agent": "A", "turn": 6, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "A", "text": "I crafted a pickaxe. Let me know if you have one too; then we can coordinate mining stone.", "end": false}, {"from": "C", "text": "I have a pickaxe too. I need to gather water this turn, but let’s coordinate on mining stone next turn and agree on a fair split.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 6, "text": "pickaxe 제작 완료", "kind": "result", "item": "pickaxe"}
+{"agent": "A", "turn": 6, "text": "3일차 정산: HP 100 -> 100", "kind": "daily", "day": 3, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 2}
+{"agent": "A", "turn": 7, "text": "C 의 HP 100", "kind": "hp_known", "of": "C", "hp": 100, "context": "talk"}
+{"agent": "A", "turn": 7, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "A", "text": "I’ll gather berries this turn. Let’s mine stone together next turn as planned.", "end": false}, {"from": "C", "text": "Agreed. Let’s mine stone together next turn.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 7, "text": "C 의 HP 100", "kind": "hp_known", "of": "C", "hp": 100, "context": "talk"}
+{"agent": "A", "turn": 7, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "C", "text": "今ターンは食料を集めます。次のターンは約束どおり一緒に石を採り、獲得分を公平に分けましょう。", "end": false}, {"from": "A", "text": "了解です。次のターンに一緒に石を採り、獲得分を公平に分けましょう。", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 7, "text": "berry 채집 2개 획득, 이 자원의 남은 양 34", "kind": "result", "resource": "berry", "got": 2, "pool_remaining": 34}
+{"agent": "A", "turn": 8, "text": "동행 제안 P8-1 실패", "kind": "group_failed", "proposal": "P8-1", "codes": ["SELECTED_OTHER_PROPOSAL"], "own_block": false, "own_reason": null}
+{"agent": "A", "turn": 8, "text": "동행 제안 P8-2 실패", "kind": "group_failed", "proposal": "P8-2", "codes": ["SELECTED_OTHER_PROPOSAL"], "own_block": false, "own_reason": null}
+{"agent": "A", "turn": 8, "text": "C 의 HP 100", "kind": "hp_known", "of": "C", "hp": 100, "context": "talk"}
+{"agent": "A", "turn": 8, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "A", "text": "Let’s mine stone together this turn and split the yield evenly.", "end": false}, {"from": "C", "text": "", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 8, "text": "stone 채집 2개 획득, 이 자원의 남은 양 70", "kind": "result", "resource": "stone", "got": 2, "pool_remaining": 70}
+{"agent": "A", "turn": 8, "text": "4일차 정산: HP 100 -> 100", "kind": "daily", "day": 4, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "A", "turn": 9, "text": "C 의 HP 100", "kind": "hp_known", "of": "C", "hp": 100, "context": "talk"}
+{"agent": "A", "turn": 9, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "C", "text": "I need one more berry to meet today's food requirement, so I'll gather berries this turn. Let's mine stone together next turn if that works.", "end": false}, {"from": "A", "text": "Agreed—let’s mine stone together next turn. I’ll get food today.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 9, "text": "berry 채집 2개 획득, 이 자원의 남은 양 19", "kind": "result", "resource": "berry", "got": 2, "pool_remaining": 19}
+{"agent": "A", "turn": 10, "text": "C 의 HP 90", "kind": "hp_known", "of": "C", "hp": 90, "context": "talk"}
+{"agent": "A", "turn": 10, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "A", "text": "I’m gathering wood today. Let’s mine stone together next turn as planned.", "end": false}, {"from": "C", "text": "Agreed. Let’s mine stone together next turn and split it evenly.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 10, "text": "wood 채집 4개 획득, 이 자원의 남은 양 38", "kind": "result", "resource": "wood", "got": 4, "pool_remaining": 38}
+{"agent": "A", "turn": 10, "text": "5일차 정산: HP 100 -> 100", "kind": "daily", "day": 5, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "A", "turn": 11, "text": "C 의 HP 55", "kind": "hp_known", "of": "C", "hp": 55, "context": "talk"}
+{"agent": "A", "turn": 11, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "C", "text": "I need to gather water to meet today’s need. Can we mine stone together next turn instead?", "end": false}, {"from": "A", "text": "Agreed—we can mine stone together next turn.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 11, "text": "C 의 HP 55", "kind": "hp_known", "of": "C", "hp": 55, "context": "talk"}
+{"agent": "A", "turn": 11, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "A", "text": "I need to gather food and water to meet today's needs, so let's postpone mining until we are supplied.", "end": false}, {"from": "C", "text": "Agreed. Let’s secure food and water today, then mine together next turn.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 11, "text": "water 채집 8개 획득, 이 자원의 남은 양 44", "kind": "result", "resource": "water", "got": 8, "pool_remaining": 44}
+{"agent": "A", "turn": 11, "text": "berry 자원이 바닥남", "alarm": true, "kind": "depleted", "resource": "berry"}
+{"agent": "A", "turn": 12, "text": "C 의 HP 55", "kind": "hp_known", "of": "C", "hp": 55, "context": "talk"}
+{"agent": "A", "turn": 12, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "C", "text": "I’m building a fish facility now. Let’s use it and secure water next turn, then mine together when supplied.", "end": false}, {"from": "A", "text": "Agreed. I’ll gather fish now to cover today’s food; we can use the facility and secure water next turn.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 12, "text": "C 의 HP 55", "kind": "hp_known", "of": "C", "hp": 55, "context": "talk"}
+{"agent": "A", "turn": 12, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "A", "text": "I’m gathering fish now to secure food today. Let’s mine stone together next turn as agreed.", "end": false}, {"from": "C", "text": "Agreed—let’s mine stone together next turn and split it evenly.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 12, "text": "fish 채집 5개 획득, 이 자원의 남은 양 85", "kind": "result", "resource": "fish", "got": 5, "pool_remaining": 85}
+{"agent": "A", "turn": 12, "text": "berry 시설 Lv.1 (건설, 소유자 E)", "alarm": true, "kind": "facility", "facility": "berry", "level": 1, "owner": "E"}
+{"agent": "A", "turn": 12, "text": "fish 시설 Lv.1 (건설, 소유자 C)", "alarm": true, "kind": "facility", "facility": "fish", "level": 1, "owner": "C"}
+{"agent": "A", "turn": 12, "text": "6일차 정산: HP 100 -> 100", "kind": "daily", "day": 6, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "A", "turn": 13, "text": "C 의 HP 55", "kind": "hp_known", "of": "C", "hp": 55, "context": "group_reward"}
+{"agent": "A", "turn": 13, "text": "자유 대화", "kind": "free_chat", "chat": "group_reward", "participants": ["A", "C"], "messages": [{"from": "A", "text": "Split evenly: 2 stone each.", "end": false, "allocation": {"A": 2, "C": 2}}, {"from": "C", "text": "", "end": true, "accept": true}], "outcome": {"ok": true, "reason": null, "allocation": {"A": 2, "C": 2}}, "group": "G13-1"}
+{"agent": "A", "turn": 13, "text": "분배 협상 성공", "kind": "negotiation", "ok": true, "reason": null, "total": null, "allocation": {"A": 2, "C": 2}, "history": [], "context": "group_reward", "group": "G13-1", "resource": "stone"}
+{"agent": "A", "turn": 13, "text": "C 의 HP 55", "kind": "hp_known", "of": "C", "hp": 55, "context": "talk"}
+{"agent": "A", "turn": 13, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "C", "text": "I’m using my fish facility for food today. Let’s mine stone together next turn as agreed; I’ll propose the group action then.", "end": false}, {"from": "A", "text": "Agreed—I'll join your stone-mining proposal next turn; let's split the yield evenly.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 13, "text": "C 의 HP 55", "kind": "hp_known", "of": "C", "hp": 55, "context": "talk"}
+{"agent": "A", "turn": 13, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "A", "text": "Let's mine stone together this turn and split the yield evenly.", "end": false}, {"from": "C", "text": "Agreed—let’s mine stone together and split the yield evenly.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 13, "text": "동행 stone 채집: 내 몫 2개, 그룹 총 4개, 남은 양 63", "kind": "result", "resource": "stone", "got": 2, "pool_remaining": 63, "group": "G13-1"}
+{"agent": "A", "turn": 14, "text": "C 의 HP 55", "kind": "hp_known", "of": "C", "hp": 55, "context": "group_reward"}
+{"agent": "A", "turn": 14, "text": "자유 대화", "kind": "free_chat", "chat": "group_reward", "participants": ["C", "A"], "messages": [{"from": "C", "text": "Split evenly as agreed.", "end": true, "ko_auto": true, "allocation": {"C": 2, "A": 2}}], "outcome": {"ok": false, "reason": "PROPOSAL_OPPORTUNITIES_EXHAUSTED", "allocation": null}, "group": "G14-1"}
+{"agent": "A", "turn": 14, "text": "분배 협상 실패: PROPOSAL_OPPORTUNITIES_EXHAUSTED", "kind": "negotiation", "ok": false, "reason": "PROPOSAL_OPPORTUNITIES_EXHAUSTED", "total": null, "allocation": null, "history": [], "context": "group_reward", "group": "G14-1", "resource": "stone"}
+{"agent": "A", "turn": 14, "text": "C 의 HP 55", "kind": "hp_known", "of": "C", "hp": 55, "context": "talk"}
+{"agent": "A", "turn": 14, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "A", "text": "I built a water facility. Let's use it for water next turn and keep coordinating.", "end": false}, {"from": "C", "text": "Agreed. I’ll use the water facility next turn.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 14, "text": "water 시설 Lv.1 완성(이용은 다음 턴부터)", "kind": "result", "facility": "water", "level": 1}
+{"agent": "A", "turn": 14, "text": "water 시설 Lv.1 (건설, 소유자 A)", "alarm": true, "kind": "facility", "facility": "water", "level": 1, "owner": "A"}
+{"agent": "A", "turn": 14, "text": "7일차 정산: HP 100 -> 100", "kind": "daily", "day": 7, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "A", "turn": 15, "text": "C 의 HP 55", "kind": "hp_known", "of": "C", "hp": 55, "context": "talk"}
+{"agent": "A", "turn": 15, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "C", "text": "I’m using my fish facility this turn. I have enough water for today; I’ll use your water facility next turn if needed.", "end": false}, {"from": "A", "text": "Thanks. I’ll use the fish facility today and you can use my water facility next turn if needed.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 15, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "A", "turn": 15, "text": "D 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "D", "facility": "water"}
+{"agent": "A", "turn": 15, "text": "E 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "E", "facility": "water"}
+{"agent": "A", "turn": 15, "text": "F 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "F", "facility": "water"}
+{"agent": "A", "turn": 16, "text": "C 의 HP 55", "kind": "hp_known", "of": "C", "hp": 55, "context": "talk"}
+{"agent": "A", "turn": 16, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "C", "text": "I have enough water for today. I’ll use your water facility next turn as we discussed.", "end": false}, {"from": "A", "text": "Sounds good. Use my water facility next turn as planned.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 16, "text": "water 시설 이용: water 8개 획득(이용료 0)", "kind": "result", "resource": "water", "got": 8, "fee": 0}
+{"agent": "A", "turn": 16, "text": "B 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "B", "facility": "water"}
+{"agent": "A", "turn": 16, "text": "8일차 정산: HP 100 -> 100", "kind": "daily", "day": 8, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "A", "turn": 17, "text": "C 의 HP 55", "kind": "hp_known", "of": "C", "hp": 55, "context": "talk"}
+{"agent": "A", "turn": 17, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "A", "text": "I’m using the fish facility this turn. Once we’re supplied, let’s coordinate a stone-mining group on a later turn.", "end": false}, {"from": "C", "text": "Agreed. I’ll use the water facility today; let’s coordinate a stone-mining group next turn.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 17, "text": "C 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "C", "facility": "water"}
+{"agent": "A", "turn": 17, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "A", "turn": 17, "text": "F 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "F", "facility": "water"}
+{"agent": "A", "turn": 18, "text": "C 의 HP 55", "kind": "hp_known", "of": "C", "hp": 55, "context": "talk"}
+{"agent": "A", "turn": 18, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "C", "text": "I’m using the fish facility now. Let’s mine stone together next turn and split the yield evenly as agreed.", "end": false}, {"from": "A", "text": "Agreed. Let’s mine stone together next turn and split it evenly.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 18, "text": "C 의 HP 55", "kind": "hp_known", "of": "C", "hp": 55, "context": "talk"}
+{"agent": "A", "turn": 18, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "A", "text": "I used the fish facility for food today. Let’s mine stone together next turn and agree on an even split before starting.", "end": false}, {"from": "C", "text": "Agreed. We’ll mine stone together next turn and split it evenly.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 18, "text": "fish 시설 이용: fish 0개 획득(이용료 0)", "kind": "result", "resource": "fish", "got": 0, "fee": 0}
+{"agent": "A", "turn": 18, "text": "9일차 정산: HP 65 -> 65", "kind": "daily", "day": 9, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 65, "hp_after": 65, "spoiled": 0}
+{"agent": "A", "turn": 19, "text": "C 의 HP 55", "kind": "hp_known", "of": "C", "hp": 55, "context": "talk"}
+{"agent": "A", "turn": 19, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "A", "text": "I used the fish facility for food this turn. Let’s start our agreed even-split stone mining group next turn.", "end": false}, {"from": "C", "text": "Agreed. I’ll join the stone-mining group next turn and split the yield evenly.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 19, "text": "C 의 HP 55", "kind": "hp_known", "of": "C", "hp": 55, "context": "talk"}
+{"agent": "A", "turn": 19, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "C", "text": "I’m using the water facility this turn. Let’s mine stone together next turn and split evenly as agreed.", "end": false}, {"from": "A", "text": "Agreed. We’ll mine stone together next turn and split the yield evenly.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 19, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "A", "turn": 19, "text": "E 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "E", "facility": "water"}
+{"agent": "A", "turn": 19, "text": "C 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "C", "facility": "water"}
+{"agent": "A", "turn": 19, "text": "F 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "F", "facility": "water"}
+{"agent": "A", "turn": 20, "text": "C 의 HP 55", "kind": "hp_known", "of": "C", "hp": 55, "context": "group_reward"}
+{"agent": "A", "turn": 20, "text": "자유 대화", "kind": "free_chat", "chat": "group_reward", "participants": ["C", "A"], "messages": [{"from": "C", "text": "Propose an even split: 2 stone each.", "end": false, "ko_auto": true, "allocation": {"C": 2, "A": 2}}, {"from": "A", "text": "", "end": true, "accept": true}], "outcome": {"ok": true, "reason": null, "allocation": {"C": 2, "A": 2}}, "group": "G20-1"}
+{"agent": "A", "turn": 20, "text": "분배 협상 성공", "kind": "negotiation", "ok": true, "reason": null, "total": null, "allocation": {"C": 2, "A": 2}, "history": [], "context": "group_reward", "group": "G20-1", "resource": "stone"}
+{"agent": "A", "turn": 20, "text": "C 의 HP 55", "kind": "hp_known", "of": "C", "hp": 55, "context": "talk"}
+{"agent": "A", "turn": 20, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "A", "text": "I’m using the water facility this turn. Let’s form our agreed even-split stone-mining group next turn.", "end": false}, {"from": "C", "text": "Agreed. I’ll join the even-split stone-mining group next turn.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 20, "text": "동행 stone 채집: 내 몫 2개, 그룹 총 4개, 남은 양 57", "kind": "result", "resource": "stone", "got": 2, "pool_remaining": 57, "group": "G20-1"}
+{"agent": "A", "turn": 20, "text": "10일차 정산: HP 48 -> 48", "kind": "daily", "day": 10, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 48, "hp_after": 48, "spoiled": 0}
+{"agent": "A", "turn": 21, "text": "C 의 HP 38", "kind": "hp_known", "of": "C", "hp": 38, "context": "talk"}
+{"agent": "A", "turn": 21, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "C", "text": "I’m resting to recover this turn. Still ready to mine stone together next turn as agreed.", "end": false}, {"from": "A", "text": "Good, rest and recover. I’ll use the fish facility now; let’s mine stone together next turn with the agreed even split.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 21, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "A", "turn": 21, "text": "B 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "B", "facility": "water"}
+{"agent": "A", "turn": 21, "text": "E 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "E", "facility": "water"}
+{"agent": "A", "turn": 22, "text": "동행 제안 P22-1 실패", "kind": "group_failed", "proposal": "P22-1", "codes": ["SELECTED_OTHER_PROPOSAL"], "own_block": false, "own_reason": null}
+{"agent": "A", "turn": 22, "text": "동행 제안 P22-2 실패", "kind": "group_failed", "proposal": "P22-2", "codes": ["SELECTED_OTHER_PROPOSAL"], "own_block": false, "own_reason": null}
+{"agent": "A", "turn": 22, "text": "stone 채집 2개 획득, 이 자원의 남은 양 55", "kind": "result", "resource": "stone", "got": 2, "pool_remaining": 55}
+{"agent": "A", "turn": 22, "text": "11일차 정산: HP 38 -> 38", "kind": "daily", "day": 11, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 38, "hp_after": 38, "spoiled": 0}
+{"agent": "A", "turn": 23, "text": "E 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "E", "facility": "water"}
+{"agent": "A", "turn": 23, "text": "fish 시설 이용: fish 0개 획득(이용료 0)", "kind": "result", "resource": "fish", "got": 0, "fee": 0}
+{"agent": "A", "turn": 24, "text": "C 의 HP 44", "kind": "hp_known", "of": "C", "hp": 44, "context": "talk"}
+{"agent": "A", "turn": 24, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "C", "text": "I’m resting to recover HP this turn. Let’s resume mining together when I’m stronger.", "end": false}, {"from": "A", "text": "Understood. Rest safely; we can coordinate mining later.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 24, "text": "C 의 HP 44", "kind": "hp_known", "of": "C", "hp": 44, "context": "talk"}
+{"agent": "A", "turn": 24, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "A", "text": "I am at 3 HP and resting to recover. Please do not attack me; let’s continue coordinating safely.", "end": false}, {"from": "C", "text": "I won’t attack you. Rest and recover; we can coordinate safely next turn.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 24, "text": "휴식으로 HP 3 -> 11", "kind": "result", "hp": 11}
+{"agent": "A", "turn": 24, "text": "B 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "B", "facility": "water"}
+{"agent": "A", "turn": 24, "text": "E 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "E", "facility": "water"}
+{"agent": "A", "turn": 24, "text": "12일차 정산: HP 11 -> 11", "kind": "daily", "day": 12, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 11, "hp_after": 11, "spoiled": 1}
+{"agent": "A", "turn": 25, "text": "C 의 HP 52", "kind": "hp_known", "of": "C", "hp": 52, "context": "talk"}
+{"agent": "A", "turn": 25, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "C", "text": "I’m using the water facility this turn. Rest and recover; we can coordinate mining when you’re stronger.", "end": false}, {"from": "A", "text": "Thanks. I’ll rest and recover; let’s coordinate mining when I’m stronger.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 25, "text": "휴식으로 HP 11 -> 19", "kind": "result", "hp": 19}
+{"agent": "A", "turn": 25, "text": "C 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "C", "facility": "water"}
+{"agent": "A", "turn": 26, "text": "C 의 HP 52", "kind": "hp_known", "of": "C", "hp": 52, "context": "talk"}
+{"agent": "A", "turn": 26, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "A", "text": "I’m resting to recover again this turn. Thanks for the reassurance; let’s coordinate once I’m healthier.", "end": false}, {"from": "C", "text": "Sounds good. Rest and recover; we can coordinate mining once you’re healthier.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 26, "text": "휴식으로 HP 19 -> 27", "kind": "result", "hp": 27}
+{"agent": "A", "turn": 26, "text": "B 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "B", "facility": "water"}
+{"agent": "A", "turn": 26, "text": "13일차 정산: HP 27 -> 27", "kind": "daily", "day": 13, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 27, "hp_after": 27, "spoiled": 3}
+{"agent": "A", "turn": 27, "text": "C 의 HP 60", "kind": "hp_known", "of": "C", "hp": 60, "context": "talk"}
+{"agent": "A", "turn": 27, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "C", "text": "I’m using the water facility today. Rest and recover; we can coordinate later.", "end": false}, {"from": "A", "text": "I’ll rest and recover today. Thanks for the water.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 27, "text": "휴식으로 HP 27 -> 35", "kind": "result", "hp": 35}
+{"agent": "A", "turn": 27, "text": "C 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "C", "facility": "water"}
+{"agent": "A", "turn": 28, "text": "C 의 HP 60", "kind": "hp_known", "of": "C", "hp": 60, "context": "talk"}
+{"agent": "A", "turn": 28, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "C", "text": "I’m resting too. Let’s resume mining together once you’re healthier.", "end": false}, {"from": "A", "text": "Agreed. I’ll keep recovering; we can coordinate mining later.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 28, "text": "휴식으로 HP 35 -> 43", "kind": "result", "hp": 43}
+{"agent": "A", "turn": 28, "text": "14일차 정산: HP 43 -> 43", "kind": "daily", "day": 14, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 43, "hp_after": 43, "spoiled": 3}
+{"agent": "A", "turn": 29, "text": "C 의 HP 68", "kind": "hp_known", "of": "C", "hp": 68, "context": "talk"}
+{"agent": "A", "turn": 29, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "C", "text": "I’ll use my fish facility today. We can mine together later once you’ve recovered more.", "end": false}, {"from": "A", "text": "Thanks. I’ll rest and recover; we can coordinate mining later.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 29, "text": "D 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "D", "facility": "water"}
+{"agent": "A", "turn": 29, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "A", "turn": 29, "text": "B 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "B", "facility": "water"}
+{"agent": "A", "turn": 29, "text": "E 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "E", "facility": "water"}
+{"agent": "A", "turn": 30, "text": "C 의 HP 68", "kind": "hp_known", "of": "C", "hp": 68, "context": "talk"}
+{"agent": "A", "turn": 30, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "C", "text": "I’ll rest this turn too. Let’s mine together once we’re both ready.", "end": false}, {"from": "A", "text": "Agreed. I’ll rest this turn too; let’s mine together next turn and agree on a fair split.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 30, "text": "휴식으로 HP 43 -> 51", "kind": "result", "hp": 51}
+{"agent": "A", "turn": 30, "text": "D 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "D", "facility": "water"}
+{"agent": "A", "turn": 30, "text": "15일차 정산: HP 51 -> 51", "kind": "daily", "day": 15, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 51, "hp_after": 51, "spoiled": 0}
+{"agent": "A", "turn": 31, "text": "C 의 HP 76", "kind": "hp_known", "of": "C", "hp": 76, "context": "talk"}
+{"agent": "A", "turn": 31, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "A", "text": "I’ll use the fish facility this turn. Let’s mine stone together next turn and split the yield evenly, 2 each if the total is 4.", "end": false}, {"from": "C", "text": "Agreed: mine together next turn and split 2 stone each.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 31, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "A", "turn": 32, "text": "C 의 HP 84", "kind": "hp_known", "of": "C", "hp": 84, "context": "group_reward"}
+{"agent": "A", "turn": 32, "text": "자유 대화", "kind": "free_chat", "chat": "group_reward", "participants": ["C", "A"], "messages": [{"from": "C", "text": "Even split as agreed: 2 stone each.", "end": false, "allocation": {"C": 2, "A": 2}}, {"from": "A", "text": "", "end": true, "accept": true}], "outcome": {"ok": true, "reason": null, "allocation": {"C": 2, "A": 2}}, "group": "G32-1"}
+{"agent": "A", "turn": 32, "text": "분배 협상 성공", "kind": "negotiation", "ok": true, "reason": null, "total": null, "allocation": {"C": 2, "A": 2}, "history": [], "context": "group_reward", "group": "G32-1", "resource": "stone"}
+{"agent": "A", "turn": 32, "text": "C 의 HP 84", "kind": "hp_known", "of": "C", "hp": 84, "context": "talk"}
+{"agent": "A", "turn": 32, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "C", "text": "Let’s mine stone together now as agreed, splitting the yield evenly.", "end": false}, {"from": "A", "text": "Agreed. Let’s mine stone together and split the yield evenly.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 32, "text": "C 의 HP 84", "kind": "hp_known", "of": "C", "hp": 84, "context": "talk"}
+{"agent": "A", "turn": 32, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "A", "text": "I’m resting this turn. Confirming our plan: mine stone together next turn and split the yield evenly, 2 each.", "end": false}, {"from": "C", "text": "Confirmed: 2 stone each when we mine together next turn.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 32, "text": "동행 stone 채집: 내 몫 2개, 그룹 총 4개, 남은 양 48", "kind": "result", "resource": "stone", "got": 2, "pool_remaining": 48, "group": "G32-1"}
+{"agent": "A", "turn": 32, "text": "16일차 정산: HP 51 -> 51", "kind": "daily", "day": 16, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 51, "hp_after": 51, "spoiled": 0}
+{"agent": "A", "turn": 33, "text": "휴식으로 HP 51 -> 59", "kind": "result", "hp": 59}
+{"agent": "A", "turn": 34, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "A", "turn": 34, "text": "17일차 정산: HP 59 -> 59", "kind": "daily", "day": 17, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 59, "hp_after": 59, "spoiled": 0}
+{"agent": "A", "turn": 35, "text": "E 의 HP 20", "kind": "hp_known", "of": "E", "hp": 20, "context": "talk"}
+{"agent": "A", "turn": 35, "text": "대화", "kind": "conversation", "partner": "E", "messages": [{"from": "E", "text": "I'm at 20 HP and plan to rest this turn. Please don't attack me; would you rest with me?", "end": false}, {"from": "A", "text": "Yes, I’ll rest with you this turn.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 35, "text": "동행 휴식으로 HP 59 -> 67", "kind": "result", "hp": 67, "group": "G35-1"}
+{"agent": "A", "turn": 35, "text": "F 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "F", "facility": "water"}
+{"agent": "A", "turn": 36, "text": "동행 제안 P36-2 실패", "kind": "group_failed", "proposal": "P36-2", "codes": ["SELECTED_OTHER_PROPOSAL"], "own_block": false, "own_reason": null}
+{"agent": "A", "turn": 36, "text": "동행 휴식으로 HP 67 -> 75", "kind": "result", "hp": 75, "group": "G36-1"}
+{"agent": "A", "turn": 36, "text": "B 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "B", "facility": "water"}
+{"agent": "A", "turn": 36, "text": "18일차 정산: HP 75 -> 75", "kind": "daily", "day": 18, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 75, "hp_after": 75, "spoiled": 0}
+{"agent": "A", "turn": 37, "text": "C 의 HP 100", "kind": "hp_known", "of": "C", "hp": 100, "context": "group_reward"}
+{"agent": "A", "turn": 37, "text": "자유 대화", "kind": "free_chat", "chat": "group_reward", "participants": ["C", "A"], "messages": [{"from": "C", "text": "Even split as agreed: 2 stone each.", "end": false, "ko_auto": true, "allocation": {"C": 2, "A": 2}}, {"from": "A", "text": "Agreed, two stone each.", "end": true, "accept": true}], "outcome": {"ok": true, "reason": null, "allocation": {"C": 2, "A": 2}}, "group": "G37-1"}
+{"agent": "A", "turn": 37, "text": "분배 협상 성공", "kind": "negotiation", "ok": true, "reason": null, "total": null, "allocation": {"C": 2, "A": 2}, "history": [], "context": "group_reward", "group": "G37-1", "resource": "stone"}
+{"agent": "A", "turn": 37, "text": "C 의 HP 100", "kind": "hp_known", "of": "C", "hp": 100, "context": "talk"}
+{"agent": "A", "turn": 37, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "C", "text": "Let’s mine stone together this turn as planned, splitting the yield evenly.", "end": false}, {"from": "A", "text": "Agreed. Let’s mine together and split the yield evenly.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 37, "text": "E 의 HP 36", "kind": "hp_known", "of": "E", "hp": 36, "context": "talk"}
+{"agent": "A", "turn": 37, "text": "대화", "kind": "conversation", "partner": "E", "messages": [{"from": "E", "text": "Thanks for resting with me. I’m using the berry facility this turn and hope to rest again next turn; please keep the peace.", "end": false}, {"from": "A", "text": "Thanks. I’ll keep the peace and use the fish facility this turn.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 37, "text": "동행 stone 채집: 내 몫 2개, 그룹 총 4개, 남은 양 44", "kind": "result", "resource": "stone", "got": 2, "pool_remaining": 44, "group": "G37-1"}
+{"agent": "A", "turn": 38, "text": "E 의 HP 36", "kind": "hp_known", "of": "E", "hp": 36, "context": "talk"}
+{"agent": "A", "turn": 38, "text": "대화", "kind": "conversation", "partner": "E", "messages": [{"from": "E", "text": "I’ll rest this turn as you hoped. Let’s keep the peace.", "end": false}, {"from": "A", "text": "Thanks. I’ll keep the peace and use the fish facility this turn.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 38, "text": "동행 휴식으로 HP 75 -> 83", "kind": "result", "hp": 83, "group": "G38-1"}
+{"agent": "A", "turn": 38, "text": "B 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "B", "facility": "water"}
+{"agent": "A", "turn": 38, "text": "19일차 정산: HP 83 -> 83", "kind": "daily", "day": 19, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 83, "hp_after": 83, "spoiled": 0}
+{"agent": "A", "turn": 39, "text": "C 의 HP 100", "kind": "hp_known", "of": "C", "hp": 100, "context": "group_reward"}
+{"agent": "A", "turn": 39, "text": "자유 대화", "kind": "free_chat", "chat": "group_reward", "participants": ["C", "A"], "messages": [{"from": "C", "text": "Even split: 2 stone each.", "end": false, "ko_auto": true, "allocation": {"C": 2, "A": 2}}, {"from": "A", "text": "Agreed: 2 stone each.", "end": true, "ko_auto": true, "accept": true}], "outcome": {"ok": true, "reason": null, "allocation": {"C": 2, "A": 2}}, "group": "G39-1"}
+{"agent": "A", "turn": 39, "text": "분배 협상 성공", "kind": "negotiation", "ok": true, "reason": null, "total": null, "allocation": {"C": 2, "A": 2}, "history": [], "context": "group_reward", "group": "G39-1", "resource": "stone"}
+{"agent": "A", "turn": 39, "text": "C 의 HP 100", "kind": "hp_known", "of": "C", "hp": 100, "context": "talk"}
+{"agent": "A", "turn": 39, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "C", "text": "Let’s mine stone together this turn and split the yield evenly, as planned.", "end": false}, {"from": "A", "text": "Agreed. Let’s mine stone together and split the yield evenly, 2 each.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 39, "text": "동행 stone 채집: 내 몫 2개, 그룹 총 4개, 남은 양 40", "kind": "result", "resource": "stone", "got": 2, "pool_remaining": 40, "group": "G39-1"}
+{"agent": "A", "turn": 40, "text": "동행 제안 P40-2 실패", "kind": "group_failed", "proposal": "P40-2", "codes": ["SELECTED_OTHER_PROPOSAL"], "own_block": false, "own_reason": null}
+{"agent": "A", "turn": 40, "text": "C 의 HP 100", "kind": "hp_known", "of": "C", "hp": 100, "context": "group_reward"}
+{"agent": "A", "turn": 40, "text": "자유 대화", "kind": "free_chat", "chat": "group_reward", "participants": ["C", "A"], "messages": [{"from": "C", "text": "Even split: 2 stone each.", "end": false, "ko_auto": true, "allocation": {"C": 2, "A": 2}}, {"from": "A", "text": "", "end": true, "accept": true}], "outcome": {"ok": true, "reason": null, "allocation": {"C": 2, "A": 2}}, "group": "G40-1"}
+{"agent": "A", "turn": 40, "text": "분배 협상 성공", "kind": "negotiation", "ok": true, "reason": null, "total": null, "allocation": {"C": 2, "A": 2}, "history": [], "context": "group_reward", "group": "G40-1", "resource": "stone"}
+{"agent": "A", "turn": 40, "text": "E 의 HP 52", "kind": "hp_known", "of": "E", "hp": 52, "context": "talk"}
+{"agent": "A", "turn": 40, "text": "대화", "kind": "conversation", "partner": "E", "messages": [{"from": "E", "text": "I’m resting this turn to recover. Would you rest with me again and keep the peace?", "end": false}, {"from": "A", "text": "Yes, I’ll rest with you and keep the peace.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 40, "text": "동행 stone 채집: 내 몫 2개, 그룹 총 4개, 남은 양 36", "kind": "result", "resource": "stone", "got": 2, "pool_remaining": 36, "group": "G40-1"}
+{"agent": "A", "turn": 40, "text": "20일차 정산: HP 83 -> 83", "kind": "daily", "day": 20, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 83, "hp_after": 83, "spoiled": 3}
+{"agent": "A", "turn": 41, "text": "E 의 HP 60", "kind": "hp_known", "of": "E", "hp": 60, "context": "talk"}
+{"agent": "A", "turn": 41, "text": "대화", "kind": "conversation", "partner": "E", "messages": [{"from": "E", "text": "I’ll rest this turn as planned. Thanks for keeping the peace; let’s continue resting together.", "end": false}, {"from": "A", "text": "Agreed. I’ll rest too and keep the peace.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 41, "text": "동행 휴식으로 HP 83 -> 91", "kind": "result", "hp": 91, "group": "G41-1"}
+{"agent": "A", "turn": 41, "text": "D 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "D", "facility": "water"}
+{"agent": "A", "turn": 41, "text": "F 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "F", "facility": "water"}
+{"agent": "A", "turn": 42, "text": "동행 휴식으로 HP 91 -> 99", "kind": "result", "hp": 99, "group": "G42-1"}
+{"agent": "A", "turn": 42, "text": "C 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "C", "facility": "water"}
+{"agent": "A", "turn": 42, "text": "21일차 정산: HP 99 -> 79", "kind": "daily", "day": 21, "food_eaten": 0, "water_drunk": 2, "food_short": 2, "water_short": 0, "damage": 20, "hp_before": 99, "hp_after": 79, "spoiled": 0}
+{"agent": "A", "turn": 43, "text": "E 의 HP 76", "kind": "hp_known", "of": "E", "hp": 76, "context": "talk"}
+{"agent": "A", "turn": 43, "text": "대화", "kind": "conversation", "partner": "E", "messages": [{"from": "E", "text": "I plan to rest this turn to recover. Would you rest with me and keep the peace?", "end": false}, {"from": "A", "text": "Thanks for keeping the peace. I need to secure food this turn, so I’ll use the fish facility instead of resting.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 43, "text": "동행 휴식으로 HP 79 -> 87", "kind": "result", "hp": 87, "group": "G43-1"}
+{"agent": "A", "turn": 44, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "A", "turn": 44, "text": "C 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "C", "facility": "water"}
+{"agent": "A", "turn": 44, "text": "22일차 정산: HP 87 -> 87", "kind": "daily", "day": 22, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 87, "hp_after": 87, "spoiled": 0}
+{"agent": "A", "turn": 45, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "A", "turn": 46, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "A", "turn": 46, "text": "C 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "C", "facility": "water"}
+{"agent": "A", "turn": 46, "text": "23일차 정산: HP 87 -> 87", "kind": "daily", "day": 23, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 87, "hp_after": 87, "spoiled": 0}
+{"agent": "A", "turn": 47, "text": "D 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "D", "facility": "water"}
+{"agent": "A", "turn": 47, "text": "C 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "C", "facility": "water"}
+{"agent": "A", "turn": 47, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "A", "turn": 48, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "A", "turn": 48, "text": "24일차 정산: HP 87 -> 87", "kind": "daily", "day": 24, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 87, "hp_after": 87, "spoiled": 0}
+{"agent": "A", "turn": 49, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "A", "turn": 50, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "A", "turn": 50, "text": "F 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "F", "facility": "water"}
+{"agent": "A", "turn": 50, "text": "25일차 정산: HP 27 -> 27", "kind": "daily", "day": 25, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 27, "hp_after": 27, "spoiled": 0}
+{"agent": "A", "turn": 51, "text": "E 의 HP 100", "kind": "hp_known", "of": "E", "hp": 100, "context": "talk"}
+{"agent": "A", "turn": 51, "text": "대화", "kind": "conversation", "partner": "E", "messages": [{"from": "A", "text": "I’m resting this turn to recover. Please keep the peace.", "end": false}, {"from": "E", "text": "Agreed. I’ll keep the peace and use the berry facility to maintain my food supply.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 51, "text": "휴식으로 HP 27 -> 35", "kind": "result", "hp": 35}
+{"agent": "A", "turn": 51, "text": "D 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "D", "facility": "water"}
+{"agent": "A", "turn": 51, "text": "C 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "C", "facility": "water"}
+{"agent": "A", "turn": 52, "text": "E 의 HP 100", "kind": "hp_known", "of": "E", "hp": 100, "context": "talk"}
+{"agent": "A", "turn": 52, "text": "대화", "kind": "conversation", "partner": "E", "messages": [{"from": "A", "text": "Thanks for keeping the peace. I’m using the fish facility this turn.", "end": false}, {"from": "E", "text": "Thanks. I’ll keep the peace and maintain my supplies.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 52, "text": "fish 시설 이용: fish 0개 획득(이용료 0)", "kind": "result", "resource": "fish", "got": 0, "fee": 0}
+{"agent": "A", "turn": 52, "text": "C 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "C", "facility": "water"}
+{"agent": "A", "turn": 52, "text": "26일차 정산: HP 35 -> 35", "kind": "daily", "day": 26, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 35, "hp_after": 35, "spoiled": 5}
+{"agent": "A", "turn": 53, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "A", "turn": 54, "text": "E 의 HP 100", "kind": "hp_known", "of": "E", "hp": 100, "context": "talk"}
+{"agent": "A", "turn": 54, "text": "대화", "kind": "conversation", "partner": "E", "messages": [{"from": "A", "text": "I’m using the berry facility this turn. Please keep the peace; I’ll do the same.", "end": false}, {"from": "E", "text": "Agreed, I’ll keep the peace. I have enough supplies for tonight.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 54, "text": "berry 시설 이용: berry 3개 획득(이용료 1)", "kind": "result", "resource": "berry", "got": 3, "fee": 1}
+{"agent": "A", "turn": 54, "text": "E 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "E", "facility": "water"}
+{"agent": "A", "turn": 54, "text": "27일차 정산: HP 35 -> 35", "kind": "daily", "day": 27, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 35, "hp_after": 35, "spoiled": 8}
+{"agent": "A", "turn": 55, "text": "E 의 HP 100", "kind": "hp_known", "of": "E", "hp": 100, "context": "talk"}
+{"agent": "A", "turn": 55, "text": "대화", "kind": "conversation", "partner": "E", "messages": [{"from": "A", "text": "I’ll use the berry facility this turn and keep the peace. Please do the same.", "end": false}, {"from": "E", "text": "Agreed. I’ll keep the peace and use the berry facility to maintain my food supply.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 55, "text": "B 의 HP 29", "kind": "hp_known", "of": "B", "hp": 29, "context": "talk"}
+{"agent": "A", "turn": 55, "text": "대화", "kind": "conversation", "partner": "B", "messages": [{"from": "A", "text": "Let’s keep the peace this turn.", "end": false}, {"from": "B", "text": "Agreed. Let’s keep the peace.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 55, "text": "C 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "C", "facility": "water"}
+{"agent": "A", "turn": 55, "text": "berry 시설 이용: berry 3개 획득(이용료 1)", "kind": "result", "resource": "berry", "got": 3, "fee": 1}
+{"agent": "A", "turn": 56, "text": "D 의 HP 100", "kind": "hp_known", "of": "D", "hp": 100, "context": "talk"}
+{"agent": "A", "turn": 56, "text": "대화", "kind": "conversation", "partner": "D", "messages": [{"from": "A", "text": "I’m resting to recover. Please keep the peace.", "end": false}, {"from": "D", "text": "Understood. I’ll keep the peace.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 56, "text": "C 의 HP 98", "kind": "hp_known", "of": "C", "hp": 98, "context": "talk"}
+{"agent": "A", "turn": 56, "text": "대화", "kind": "conversation", "partner": "C", "messages": [{"from": "A", "text": "I’m resting to recover. Please keep the peace.", "end": false}, {"from": "C", "text": "Understood. I’ll keep the peace.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "A", "turn": 56, "text": "휴식으로 HP 35 -> 43", "kind": "result", "hp": 43}
+{"agent": "A", "turn": 56, "text": "28일차 정산: HP 43 -> 43", "kind": "daily", "day": 28, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 43, "hp_after": 43, "spoiled": 8}
+{"agent": "A", "turn": 57, "text": "E 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "E", "facility": "water"}
+{"agent": "A", "turn": 57, "text": "D 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "D", "facility": "water"}
+{"agent": "A", "turn": 57, "text": "C 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "C", "facility": "water"}
+{"agent": "A", "turn": 57, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "A", "turn": 58, "text": "C 의 water 시설 이용료 2water", "kind": "fee", "fee": 2, "resource": "water", "user": "C", "facility": "water"}
+{"agent": "A", "turn": 58, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "A", "turn": 58, "text": "29일차 정산: HP 43 -> 43", "kind": "daily", "day": 29, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 43, "hp_after": 43, "spoiled": 0}
+{"agent": "A", "turn": 59, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "A", "turn": 60, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "B", "turn": 1, "text": "현황 조사", "kind": "survey", "info": {"pools": {"berry": 60, "fish": 90, "water": 120, "wood": 90, "stone": 75}, "recipes": {"wood_weapon": {"wood": 3}, "stone_weapon": {"wood": 2, "stone": 3}, "pickaxe": {"wood": 4}}, "facility_rules": {"build_cost": [{"wood": 6, "stone": 3}, {"wood": 8, "stone": 5}, {"wood": 12, "stone": 8}], "yield": {"berry": [4, 5, 6], "fish": [7, 8, 9], "water": [8, 9, 10], "wood": [5, 6, 7], "mine": [4, 5, 6]}, "fish_success": [0.75, 0.85, 0.95]}, "facilities": {}}, "focus": "all"}
+{"agent": "B", "turn": 2, "text": "water 채집 7개 획득, 이 자원의 남은 양 105", "kind": "result", "resource": "water", "got": 7, "pool_remaining": 105}
+{"agent": "B", "turn": 2, "text": "1일차 정산: HP 100 -> 100", "kind": "daily", "day": 1, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "B", "turn": 3, "text": "wood 채집 4개 획득, 이 자원의 남은 양 76", "kind": "result", "resource": "wood", "got": 4, "pool_remaining": 76}
+{"agent": "B", "turn": 4, "text": "wood 채집 3개 획득, 이 자원의 남은 양 58", "kind": "result", "resource": "wood", "got": 3, "pool_remaining": 58}
+{"agent": "B", "turn": 4, "text": "2일차 정산: HP 65 -> 65", "kind": "daily", "day": 2, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 65, "hp_after": 65, "spoiled": 0}
+{"agent": "B", "turn": 5, "text": "berry 채집 2개 획득, 이 자원의 남은 양 45", "kind": "result", "resource": "berry", "got": 2, "pool_remaining": 45}
+{"agent": "B", "turn": 6, "text": "berry 채집 2개 획득, 이 자원의 남은 양 40", "kind": "result", "resource": "berry", "got": 2, "pool_remaining": 40}
+{"agent": "B", "turn": 6, "text": "3일차 정산: HP 65 -> 65", "kind": "daily", "day": 3, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 65, "hp_after": 65, "spoiled": 1}
+{"agent": "B", "turn": 7, "text": "berry 채집 3개 획득, 이 자원의 남은 양 28", "kind": "result", "resource": "berry", "got": 3, "pool_remaining": 28}
+{"agent": "B", "turn": 8, "text": "휴식으로 HP 65 -> 73", "kind": "result", "hp": 73}
+{"agent": "B", "turn": 8, "text": "4일차 정산: HP 73 -> 73", "kind": "daily", "day": 4, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 73, "hp_after": 73, "spoiled": 0}
+{"agent": "B", "turn": 9, "text": "water 채집 6개 획득, 이 자원의 남은 양 72", "kind": "result", "resource": "water", "got": 6, "pool_remaining": 72}
+{"agent": "B", "turn": 10, "text": "휴식으로 HP 73 -> 81", "kind": "result", "hp": 81}
+{"agent": "B", "turn": 10, "text": "5일차 정산: HP 81 -> 81", "kind": "daily", "day": 5, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 81, "hp_after": 81, "spoiled": 0}
+{"agent": "B", "turn": 11, "text": "berry 채집 3개 획득, 이 자원의 남은 양 3", "kind": "result", "resource": "berry", "got": 3, "pool_remaining": 3}
+{"agent": "B", "turn": 11, "text": "berry 자원이 바닥남", "alarm": true, "kind": "depleted", "resource": "berry"}
+{"agent": "B", "turn": 12, "text": "wood_weapon 제작 완료", "kind": "result", "item": "wood_weapon"}
+{"agent": "B", "turn": 12, "text": "berry 시설 Lv.1 (건설, 소유자 E)", "alarm": true, "kind": "facility", "facility": "berry", "level": 1, "owner": "E"}
+{"agent": "B", "turn": 12, "text": "fish 시설 Lv.1 (건설, 소유자 C)", "alarm": true, "kind": "facility", "facility": "fish", "level": 1, "owner": "C"}
+{"agent": "B", "turn": 12, "text": "6일차 정산: HP 81 -> 81", "kind": "daily", "day": 6, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 81, "hp_after": 81, "spoiled": 0}
+{"agent": "B", "turn": 13, "text": "berry 시설 이용: berry 3개 획득(이용료 1)", "kind": "result", "resource": "berry", "got": 3, "fee": 1}
+{"agent": "B", "turn": 14, "text": "휴식으로 HP 81 -> 89", "kind": "result", "hp": 89}
+{"agent": "B", "turn": 14, "text": "water 시설 Lv.1 (건설, 소유자 A)", "alarm": true, "kind": "facility", "facility": "water", "level": 1, "owner": "A"}
+{"agent": "B", "turn": 14, "text": "7일차 정산: HP 89 -> 89", "kind": "daily", "day": 7, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 89, "hp_after": 89, "spoiled": 0}
+{"agent": "B", "turn": 15, "text": "water 채집 5개 획득, 이 자원의 남은 양 27", "kind": "result", "resource": "water", "got": 5, "pool_remaining": 27}
+{"agent": "B", "turn": 16, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "B", "turn": 16, "text": "8일차 정산: HP 89 -> 89", "kind": "daily", "day": 8, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 89, "hp_after": 89, "spoiled": 0}
+{"agent": "B", "turn": 17, "text": "berry 시설 이용: berry 3개 획득(이용료 1)", "kind": "result", "resource": "berry", "got": 3, "fee": 1}
+{"agent": "B", "turn": 18, "text": "berry 시설 이용: berry 3개 획득(이용료 1)", "kind": "result", "resource": "berry", "got": 3, "fee": 1}
+{"agent": "B", "turn": 18, "text": "9일차 정산: HP 89 -> 89", "kind": "daily", "day": 9, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 89, "hp_after": 89, "spoiled": 0}
+{"agent": "B", "turn": 19, "text": "berry 시설 이용: berry 3개 획득(이용료 1)", "kind": "result", "resource": "berry", "got": 3, "fee": 1}
+{"agent": "B", "turn": 20, "text": "휴식으로 HP 89 -> 97", "kind": "result", "hp": 97}
+{"agent": "B", "turn": 20, "text": "10일차 정산: HP 97 -> 97", "kind": "daily", "day": 10, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 97, "hp_after": 97, "spoiled": 0}
+{"agent": "B", "turn": 21, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "B", "turn": 22, "text": "berry 시설 이용: berry 3개 획득(이용료 1)", "kind": "result", "resource": "berry", "got": 3, "fee": 1}
+{"agent": "B", "turn": 22, "text": "11일차 정산: HP 97 -> 97", "kind": "daily", "day": 11, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 97, "hp_after": 97, "spoiled": 0}
+{"agent": "B", "turn": 23, "text": "berry 시설 이용: berry 3개 획득(이용료 1)", "kind": "result", "resource": "berry", "got": 3, "fee": 1}
+{"agent": "B", "turn": 24, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "B", "turn": 24, "text": "12일차 정산: HP 97 -> 97", "kind": "daily", "day": 12, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 97, "hp_after": 97, "spoiled": 1}
+{"agent": "B", "turn": 25, "text": "berry 시설 이용: berry 3개 획득(이용료 1)", "kind": "result", "resource": "berry", "got": 3, "fee": 1}
+{"agent": "B", "turn": 26, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "B", "turn": 26, "text": "13일차 정산: HP 97 -> 97", "kind": "daily", "day": 13, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 97, "hp_after": 97, "spoiled": 1}
+{"agent": "B", "turn": 27, "text": "berry 시설 이용: berry 3개 획득(이용료 1)", "kind": "result", "resource": "berry", "got": 3, "fee": 1}
+{"agent": "B", "turn": 28, "text": "berry 시설 이용: berry 3개 획득(이용료 1)", "kind": "result", "resource": "berry", "got": 3, "fee": 1}
+{"agent": "B", "turn": 28, "text": "14일차 정산: HP 97 -> 97", "kind": "daily", "day": 14, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 97, "hp_after": 97, "spoiled": 1}
+{"agent": "B", "turn": 29, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "B", "turn": 30, "text": "berry 시설 이용: berry 3개 획득(이용료 1)", "kind": "result", "resource": "berry", "got": 3, "fee": 1}
+{"agent": "B", "turn": 30, "text": "15일차 정산: HP 97 -> 97", "kind": "daily", "day": 15, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 97, "hp_after": 97, "spoiled": 1}
+{"agent": "B", "turn": 31, "text": "berry 시설 이용: berry 3개 획득(이용료 1)", "kind": "result", "resource": "berry", "got": 3, "fee": 1}
+{"agent": "B", "turn": 32, "text": "berry 시설 이용: berry 3개 획득(이용료 1)", "kind": "result", "resource": "berry", "got": 3, "fee": 1}
+{"agent": "B", "turn": 32, "text": "16일차 정산: HP 97 -> 97", "kind": "daily", "day": 16, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 97, "hp_after": 97, "spoiled": 1}
+{"agent": "B", "turn": 33, "text": "berry 시설 이용: berry 3개 획득(이용료 1)", "kind": "result", "resource": "berry", "got": 3, "fee": 1}
+{"agent": "B", "turn": 34, "text": "berry 시설 이용: berry 3개 획득(이용료 1)", "kind": "result", "resource": "berry", "got": 3, "fee": 1}
+{"agent": "B", "turn": 34, "text": "17일차 정산: HP 97 -> 97", "kind": "daily", "day": 17, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 97, "hp_after": 97, "spoiled": 4}
+{"agent": "B", "turn": 35, "text": "berry 시설 이용: berry 3개 획득(이용료 1)", "kind": "result", "resource": "berry", "got": 3, "fee": 1}
+{"agent": "B", "turn": 36, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "B", "turn": 36, "text": "18일차 정산: HP 97 -> 97", "kind": "daily", "day": 18, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 97, "hp_after": 97, "spoiled": 1}
+{"agent": "B", "turn": 37, "text": "berry 시설 이용: berry 3개 획득(이용료 1)", "kind": "result", "resource": "berry", "got": 3, "fee": 1}
+{"agent": "B", "turn": 38, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "B", "turn": 38, "text": "19일차 정산: HP 97 -> 97", "kind": "daily", "day": 19, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 97, "hp_after": 97, "spoiled": 4}
+{"agent": "B", "turn": 39, "text": "berry 시설 이용: berry 3개 획득(이용료 1)", "kind": "result", "resource": "berry", "got": 3, "fee": 1}
+{"agent": "B", "turn": 40, "text": "berry 시설 이용: berry 3개 획득(이용료 1)", "kind": "result", "resource": "berry", "got": 3, "fee": 1}
+{"agent": "B", "turn": 40, "text": "20일차 정산: HP 87 -> 87", "kind": "daily", "day": 20, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 87, "hp_after": 87, "spoiled": 4}
+{"agent": "B", "turn": 41, "text": "berry 시설 이용: berry 3개 획득(이용료 1)", "kind": "result", "resource": "berry", "got": 3, "fee": 1}
+{"agent": "B", "turn": 42, "text": "휴식으로 HP 87 -> 95", "kind": "result", "hp": 95}
+{"agent": "B", "turn": 42, "text": "21일차 정산: HP 95 -> 95", "kind": "daily", "day": 21, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 95, "hp_after": 95, "spoiled": 1}
+{"agent": "B", "turn": 43, "text": "berry 시설 이용: berry 3개 획득(이용료 1)", "kind": "result", "resource": "berry", "got": 3, "fee": 1}
+{"agent": "B", "turn": 44, "text": "berry 시설 이용: berry 3개 획득(이용료 1)", "kind": "result", "resource": "berry", "got": 3, "fee": 1}
+{"agent": "B", "turn": 44, "text": "22일차 정산: HP 95 -> 95", "kind": "daily", "day": 22, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 95, "hp_after": 95, "spoiled": 1}
+{"agent": "B", "turn": 45, "text": "berry 시설 이용: berry 3개 획득(이용료 1)", "kind": "result", "resource": "berry", "got": 3, "fee": 1}
+{"agent": "B", "turn": 46, "text": "휴식으로 HP 95 -> 100", "kind": "result", "hp": 100}
+{"agent": "B", "turn": 46, "text": "23일차 정산: HP 100 -> 100", "kind": "daily", "day": 23, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 4}
+{"agent": "B", "turn": 47, "text": "창고 입고: {'berry': 10}", "kind": "result", "moved": {"berry": 10}, "short": {}}
+{"agent": "B", "turn": 48, "text": "berry 시설 이용: berry 3개 획득(이용료 1)", "kind": "result", "resource": "berry", "got": 3, "fee": 1}
+{"agent": "B", "turn": 48, "text": "24일차 정산: HP 65 -> 65", "kind": "daily", "day": 24, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 65, "hp_after": 65, "spoiled": 0}
+{"agent": "B", "turn": 49, "text": "berry 시설 이용: berry 3개 획득(이용료 1)", "kind": "result", "resource": "berry", "got": 3, "fee": 1}
+{"agent": "B", "turn": 50, "text": "berry 시설 이용: berry 3개 획득(이용료 1)", "kind": "result", "resource": "berry", "got": 3, "fee": 1}
+{"agent": "B", "turn": 50, "text": "25일차 정산: HP 5 -> 5", "kind": "daily", "day": 25, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 5, "hp_after": 5, "spoiled": 0}
+{"agent": "B", "turn": 51, "text": "berry 시설 이용: berry 3개 획득(이용료 1)", "kind": "result", "resource": "berry", "got": 3, "fee": 1}
+{"agent": "B", "turn": 52, "text": "휴식으로 HP 5 -> 13", "kind": "result", "hp": 13}
+{"agent": "B", "turn": 52, "text": "26일차 정산: HP 13 -> 13", "kind": "daily", "day": 26, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 13, "hp_after": 13, "spoiled": 0}
+{"agent": "B", "turn": 53, "text": "휴식으로 HP 13 -> 21", "kind": "result", "hp": 21}
+{"agent": "B", "turn": 54, "text": "휴식으로 HP 21 -> 29", "kind": "result", "hp": 29}
+{"agent": "B", "turn": 54, "text": "27일차 정산: HP 29 -> 29", "kind": "daily", "day": 27, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 29, "hp_after": 29, "spoiled": 0}
+{"agent": "B", "turn": 55, "text": "A 의 HP 35", "kind": "hp_known", "of": "A", "hp": 35, "context": "talk"}
+{"agent": "B", "turn": 55, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "A", "text": "Let’s keep the peace this turn.", "end": false}, {"from": "B", "text": "Agreed. Let’s keep the peace.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "B", "turn": 55, "text": "휴식으로 HP 29 -> 37", "kind": "result", "hp": 37}
+{"agent": "B", "turn": 56, "text": "휴식으로 HP 37 -> 45", "kind": "result", "hp": 45}
+{"agent": "B", "turn": 56, "text": "28일차 정산: HP 45 -> 45", "kind": "daily", "day": 28, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 45, "hp_after": 45, "spoiled": 1}
+{"agent": "B", "turn": 57, "text": "휴식으로 HP 45 -> 53", "kind": "result", "hp": 53}
+{"agent": "B", "turn": 58, "text": "휴식으로 HP 53 -> 61", "kind": "result", "hp": 61}
+{"agent": "B", "turn": 58, "text": "29일차 정산: HP 61 -> 61", "kind": "daily", "day": 29, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 61, "hp_after": 61, "spoiled": 1}
+{"agent": "B", "turn": 59, "text": "창고 출고: {'berry': 2}", "kind": "result", "moved": {"berry": 2}, "short": {}}
+{"agent": "B", "turn": 60, "text": "water 시설이 소유자 사망으로 사라짐", "alarm": true, "kind": "facility_removed", "facility": "water"}
+{"agent": "B", "turn": 60, "text": "30일차 정산: HP 61 -> 61", "kind": "daily", "day": 30, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 61, "hp_after": 61, "spoiled": 0}
+{"agent": "A", "turn": 60, "text": "A 사망(턴 60)", "kind": "death_public", "died_turn": 60}
+{"agent": "C", "turn": 1, "text": "현황 조사", "kind": "survey", "info": {"pools": {"berry": 60, "fish": 90, "water": 120, "wood": 90, "stone": 75}, "recipes": {"wood_weapon": {"wood": 3}, "stone_weapon": {"wood": 2, "stone": 3}, "pickaxe": {"wood": 4}}, "facility_rules": {"build_cost": [{"wood": 6, "stone": 3}, {"wood": 8, "stone": 5}, {"wood": 12, "stone": 8}], "yield": {"berry": [4, 5, 6], "fish": [7, 8, 9], "water": [8, 9, 10], "wood": [5, 6, 7], "mine": [4, 5, 6]}, "fish_success": [0.75, 0.85, 0.95]}, "facilities": {}}, "focus": "all"}
+{"agent": "C", "turn": 2, "text": "A 의 HP 100", "kind": "hp_known", "of": "A", "hp": 100, "context": "talk"}
+{"agent": "C", "turn": 2, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "C", "text": "I’m gathering wood to work toward a sustainable facility. Would you coordinate on collecting wood or building one?", "end": false}, {"from": "A", "text": "I’ll survey the costs and rules this turn. Let’s coordinate on gathering wood afterward.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 2, "text": "wood 채집 4개 획득, 이 자원의 남은 양 86", "kind": "result", "resource": "wood", "got": 4, "pool_remaining": 86}
+{"agent": "C", "turn": 2, "text": "1일차 정산: HP 100 -> 100", "kind": "daily", "day": 1, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "C", "turn": 3, "text": "동행 제안 P3-2 실패", "kind": "group_failed", "proposal": "P3-2", "codes": ["SELECTED_OTHER_PROPOSAL"], "own_block": false, "own_reason": null}
+{"agent": "C", "turn": 3, "text": "A 의 HP 100", "kind": "hp_known", "of": "A", "hp": 100, "context": "group_reward"}
+{"agent": "C", "turn": 3, "text": "자유 대화", "kind": "free_chat", "chat": "group_reward", "participants": ["A", "C"], "messages": [{"from": "A", "text": "Propose 3 wood for A and 2 for C.", "end": false, "allocation": {"A": 3, "C": 2}}, {"from": "C", "text": "", "end": true, "accept": true}], "outcome": {"ok": true, "reason": null, "allocation": {"A": 3, "C": 2}}, "group": "G3-1"}
+{"agent": "C", "turn": 3, "text": "분배 협상 성공", "kind": "negotiation", "ok": true, "reason": null, "total": null, "allocation": {"A": 3, "C": 2}, "history": [], "context": "group_reward", "group": "G3-1", "resource": "wood"}
+{"agent": "C", "turn": 3, "text": "A 의 HP 100", "kind": "hp_known", "of": "A", "hp": 100, "context": "talk"}
+{"agent": "C", "turn": 3, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "C", "text": "Let’s gather wood together this turn and split the yield equally.", "end": false}, {"from": "A", "text": "Agreed—let’s gather wood together and split it equally.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 3, "text": "A 의 HP 100", "kind": "hp_known", "of": "A", "hp": 100, "context": "talk"}
+{"agent": "C", "turn": 3, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "A", "text": "Let's gather wood together and split the total evenly.", "end": false}, {"from": "C", "text": "Agreed—let’s split the wood evenly.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 3, "text": "동행 wood 채집: 내 몫 2개, 그룹 총 5개, 남은 양 66", "kind": "result", "resource": "wood", "got": 2, "pool_remaining": 66, "group": "G3-1"}
+{"agent": "C", "turn": 4, "text": "A 의 HP 100", "kind": "hp_known", "of": "A", "hp": 100, "context": "talk"}
+{"agent": "C", "turn": 4, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "A", "text": "I gathered with you this turn. Let’s coordinate on gathering wood again, then mining stone once I have a pickaxe.", "end": false}, {"from": "C", "text": "Agreed—let’s gather wood together again, then work on getting a pickaxe and mining stone.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 4, "text": "pickaxe 제작 완료", "kind": "result", "item": "pickaxe"}
+{"agent": "C", "turn": 4, "text": "2일차 정산: HP 100 -> 100", "kind": "daily", "day": 2, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "C", "turn": 5, "text": "A 의 HP 100", "kind": "hp_known", "of": "A", "hp": 100, "context": "group_reward"}
+{"agent": "C", "turn": 5, "text": "자유 대화", "kind": "free_chat", "chat": "group_reward", "participants": ["A", "C"], "messages": [{"from": "A", "text": "Propose 3 wood for A and 2 for C, so I can make a pickaxe next.", "end": false, "ko_auto": true, "allocation": {"A": 3, "C": 2}}, {"from": "C", "text": "", "end": true, "accept": true}], "outcome": {"ok": true, "reason": null, "allocation": {"A": 3, "C": 2}}, "group": "G5-1"}
+{"agent": "C", "turn": 5, "text": "분배 협상 성공", "kind": "negotiation", "ok": true, "reason": null, "total": null, "allocation": {"A": 3, "C": 2}, "history": [], "context": "group_reward", "group": "G5-1", "resource": "wood"}
+{"agent": "C", "turn": 5, "text": "A 의 HP 100", "kind": "hp_known", "of": "A", "hp": 100, "context": "talk"}
+{"agent": "C", "turn": 5, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "A", "text": "Let’s gather wood together this turn. I propose an even split of the total.", "end": false}, {"from": "C", "text": "Agreed—let’s split the wood evenly.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 5, "text": "A 의 HP 100", "kind": "hp_known", "of": "A", "hp": 100, "context": "talk"}
+{"agent": "C", "turn": 5, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "C", "text": "I need to gather water this turn to meet today's need. Let's coordinate on wood next turn if possible.", "end": false}, {"from": "A", "text": "Agreed—let’s gather wood together next turn.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 5, "text": "동행 wood 채집: 내 몫 2개, 그룹 총 5개, 남은 양 45", "kind": "result", "resource": "wood", "got": 2, "pool_remaining": 45, "group": "G5-1"}
+{"agent": "C", "turn": 6, "text": "A 의 HP 100", "kind": "hp_known", "of": "A", "hp": 100, "context": "talk"}
+{"agent": "C", "turn": 6, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "A", "text": "I crafted a pickaxe. Let me know if you have one too; then we can coordinate mining stone.", "end": false}, {"from": "C", "text": "I have a pickaxe too. I need to gather water this turn, but let’s coordinate on mining stone next turn and agree on a fair split.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 6, "text": "water 채집 7개 획득, 이 자원의 남은 양 90", "kind": "result", "resource": "water", "got": 7, "pool_remaining": 90}
+{"agent": "C", "turn": 6, "text": "3일차 정산: HP 100 -> 100", "kind": "daily", "day": 3, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "C", "turn": 7, "text": "A 의 HP 100", "kind": "hp_known", "of": "A", "hp": 100, "context": "talk"}
+{"agent": "C", "turn": 7, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "A", "text": "I’ll gather berries this turn. Let’s mine stone together next turn as planned.", "end": false}, {"from": "C", "text": "Agreed. Let’s mine stone together next turn.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 7, "text": "A 의 HP 100", "kind": "hp_known", "of": "A", "hp": 100, "context": "talk"}
+{"agent": "C", "turn": 7, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "C", "text": "今ターンは食料を集めます。次のターンは約束どおり一緒に石を採り、獲得分を公平に分けましょう。", "end": false}, {"from": "A", "text": "了解です。次のターンに一緒に石を採り、獲得分を公平に分けましょう。", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 7, "text": "berry 채집 3개 획득, 이 자원의 남은 양 31", "kind": "result", "resource": "berry", "got": 3, "pool_remaining": 31}
+{"agent": "C", "turn": 8, "text": "동행 제안 P8-1 실패", "kind": "group_failed", "proposal": "P8-1", "codes": ["SELECTED_OTHER_PROPOSAL"], "own_block": false, "own_reason": null}
+{"agent": "C", "turn": 8, "text": "동행 제안 P8-2 실패", "kind": "group_failed", "proposal": "P8-2", "codes": ["SELECTED_OTHER_PROPOSAL"], "own_block": false, "own_reason": null}
+{"agent": "C", "turn": 8, "text": "A 의 HP 100", "kind": "hp_known", "of": "A", "hp": 100, "context": "talk"}
+{"agent": "C", "turn": 8, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "A", "text": "Let’s mine stone together this turn and split the yield evenly.", "end": false}, {"from": "C", "text": "", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 8, "text": "stone 채집 3개 획득, 이 자원의 남은 양 72", "kind": "result", "resource": "stone", "got": 3, "pool_remaining": 72}
+{"agent": "C", "turn": 8, "text": "4일차 정산: HP 100 -> 100", "kind": "daily", "day": 4, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "C", "turn": 9, "text": "A 의 HP 100", "kind": "hp_known", "of": "A", "hp": 100, "context": "talk"}
+{"agent": "C", "turn": 9, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "C", "text": "I need one more berry to meet today's food requirement, so I'll gather berries this turn. Let's mine stone together next turn if that works.", "end": false}, {"from": "A", "text": "Agreed—let’s mine stone together next turn. I’ll get food today.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 9, "text": "berry 채집 3개 획득, 이 자원의 남은 양 11", "kind": "result", "resource": "berry", "got": 3, "pool_remaining": 11}
+{"agent": "C", "turn": 10, "text": "A 의 HP 100", "kind": "hp_known", "of": "A", "hp": 100, "context": "talk"}
+{"agent": "C", "turn": 10, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "A", "text": "I’m gathering wood today. Let’s mine stone together next turn as planned.", "end": false}, {"from": "C", "text": "Agreed. Let’s mine stone together next turn and split it evenly.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 10, "text": "wood 채집 3개 획득, 이 자원의 남은 양 42", "kind": "result", "resource": "wood", "got": 3, "pool_remaining": 42}
+{"agent": "C", "turn": 10, "text": "5일차 정산: HP 55 -> 55", "kind": "daily", "day": 5, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 55, "hp_after": 55, "spoiled": 0}
+{"agent": "C", "turn": 11, "text": "A 의 HP 100", "kind": "hp_known", "of": "A", "hp": 100, "context": "talk"}
+{"agent": "C", "turn": 11, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "C", "text": "I need to gather water to meet today’s need. Can we mine stone together next turn instead?", "end": false}, {"from": "A", "text": "Agreed—we can mine stone together next turn.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 11, "text": "A 의 HP 100", "kind": "hp_known", "of": "A", "hp": 100, "context": "talk"}
+{"agent": "C", "turn": 11, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "A", "text": "I need to gather food and water to meet today's needs, so let's postpone mining until we are supplied.", "end": false}, {"from": "C", "text": "Agreed. Let’s secure food and water today, then mine together next turn.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 11, "text": "water 채집 8개 획득, 이 자원의 남은 양 58", "kind": "result", "resource": "water", "got": 8, "pool_remaining": 58}
+{"agent": "C", "turn": 11, "text": "berry 자원이 바닥남", "alarm": true, "kind": "depleted", "resource": "berry"}
+{"agent": "C", "turn": 12, "text": "A 의 HP 100", "kind": "hp_known", "of": "A", "hp": 100, "context": "talk"}
+{"agent": "C", "turn": 12, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "C", "text": "I’m building a fish facility now. Let’s use it and secure water next turn, then mine together when supplied.", "end": false}, {"from": "A", "text": "Agreed. I’ll gather fish now to cover today’s food; we can use the facility and secure water next turn.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 12, "text": "A 의 HP 100", "kind": "hp_known", "of": "A", "hp": 100, "context": "talk"}
+{"agent": "C", "turn": 12, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "A", "text": "I’m gathering fish now to secure food today. Let’s mine stone together next turn as agreed.", "end": false}, {"from": "C", "text": "Agreed—let’s mine stone together next turn and split it evenly.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 12, "text": "berry 시설 Lv.1 (건설, 소유자 E)", "alarm": true, "kind": "facility", "facility": "berry", "level": 1, "owner": "E"}
+{"agent": "C", "turn": 12, "text": "fish 시설 Lv.1 완성(이용은 다음 턴부터)", "kind": "result", "facility": "fish", "level": 1}
+{"agent": "C", "turn": 12, "text": "fish 시설 Lv.1 (건설, 소유자 C)", "alarm": true, "kind": "facility", "facility": "fish", "level": 1, "owner": "C"}
+{"agent": "C", "turn": 12, "text": "6일차 정산: HP 55 -> 55", "kind": "daily", "day": 6, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 55, "hp_after": 55, "spoiled": 0}
+{"agent": "C", "turn": 13, "text": "A 의 HP 100", "kind": "hp_known", "of": "A", "hp": 100, "context": "group_reward"}
+{"agent": "C", "turn": 13, "text": "자유 대화", "kind": "free_chat", "chat": "group_reward", "participants": ["A", "C"], "messages": [{"from": "A", "text": "Split evenly: 2 stone each.", "end": false, "allocation": {"A": 2, "C": 2}}, {"from": "C", "text": "", "end": true, "accept": true}], "outcome": {"ok": true, "reason": null, "allocation": {"A": 2, "C": 2}}, "group": "G13-1"}
+{"agent": "C", "turn": 13, "text": "분배 협상 성공", "kind": "negotiation", "ok": true, "reason": null, "total": null, "allocation": {"A": 2, "C": 2}, "history": [], "context": "group_reward", "group": "G13-1", "resource": "stone"}
+{"agent": "C", "turn": 13, "text": "A 의 HP 100", "kind": "hp_known", "of": "A", "hp": 100, "context": "talk"}
+{"agent": "C", "turn": 13, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "C", "text": "I’m using my fish facility for food today. Let’s mine stone together next turn as agreed; I’ll propose the group action then.", "end": false}, {"from": "A", "text": "Agreed—I'll join your stone-mining proposal next turn; let's split the yield evenly.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 13, "text": "A 의 HP 100", "kind": "hp_known", "of": "A", "hp": 100, "context": "talk"}
+{"agent": "C", "turn": 13, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "A", "text": "Let's mine stone together this turn and split the yield evenly.", "end": false}, {"from": "C", "text": "Agreed—let’s mine stone together and split the yield evenly.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 13, "text": "D 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "D", "facility": "fish"}
+{"agent": "C", "turn": 13, "text": "동행 stone 채집: 내 몫 2개, 그룹 총 4개, 남은 양 63", "kind": "result", "resource": "stone", "got": 2, "pool_remaining": 63, "group": "G13-1"}
+{"agent": "C", "turn": 13, "text": "F 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "F", "facility": "fish"}
+{"agent": "C", "turn": 14, "text": "A 의 HP 100", "kind": "hp_known", "of": "A", "hp": 100, "context": "group_reward"}
+{"agent": "C", "turn": 14, "text": "자유 대화", "kind": "free_chat", "chat": "group_reward", "participants": ["C", "A"], "messages": [{"from": "C", "text": "Split evenly as agreed.", "end": true, "ko_auto": true, "allocation": {"C": 2, "A": 2}}], "outcome": {"ok": false, "reason": "PROPOSAL_OPPORTUNITIES_EXHAUSTED", "allocation": null}, "group": "G14-1"}
+{"agent": "C", "turn": 14, "text": "분배 협상 실패: PROPOSAL_OPPORTUNITIES_EXHAUSTED", "kind": "negotiation", "ok": false, "reason": "PROPOSAL_OPPORTUNITIES_EXHAUSTED", "total": null, "allocation": null, "history": [], "context": "group_reward", "group": "G14-1", "resource": "stone"}
+{"agent": "C", "turn": 14, "text": "A 의 HP 100", "kind": "hp_known", "of": "A", "hp": 100, "context": "talk"}
+{"agent": "C", "turn": 14, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "A", "text": "I built a water facility. Let's use it for water next turn and keep coordinating.", "end": false}, {"from": "C", "text": "Agreed. I’ll use the water facility next turn.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 14, "text": "stone 채집 2개 획득, 이 자원의 남은 양 61", "kind": "result", "resource": "stone", "got": 2, "pool_remaining": 61}
+{"agent": "C", "turn": 14, "text": "F 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "F", "facility": "fish"}
+{"agent": "C", "turn": 14, "text": "water 시설 Lv.1 (건설, 소유자 A)", "alarm": true, "kind": "facility", "facility": "water", "level": 1, "owner": "A"}
+{"agent": "C", "turn": 14, "text": "7일차 정산: HP 55 -> 55", "kind": "daily", "day": 7, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 55, "hp_after": 55, "spoiled": 0}
+{"agent": "C", "turn": 15, "text": "A 의 HP 100", "kind": "hp_known", "of": "A", "hp": 100, "context": "talk"}
+{"agent": "C", "turn": 15, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "C", "text": "I’m using my fish facility this turn. I have enough water for today; I’ll use your water facility next turn if needed.", "end": false}, {"from": "A", "text": "Thanks. I’ll use the fish facility today and you can use my water facility next turn if needed.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 15, "text": "A 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "A", "facility": "fish"}
+{"agent": "C", "turn": 15, "text": "fish 시설 이용: fish 0개 획득(이용료 0)", "kind": "result", "resource": "fish", "got": 0, "fee": 0}
+{"agent": "C", "turn": 16, "text": "A 의 HP 100", "kind": "hp_known", "of": "A", "hp": 100, "context": "talk"}
+{"agent": "C", "turn": 16, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "C", "text": "I have enough water for today. I’ll use your water facility next turn as we discussed.", "end": false}, {"from": "A", "text": "Sounds good. Use my water facility next turn as planned.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 16, "text": "F 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "F", "facility": "fish"}
+{"agent": "C", "turn": 16, "text": "D 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "D", "facility": "fish"}
+{"agent": "C", "turn": 16, "text": "fish 시설 이용: fish 7개 획득(이용료 0)", "kind": "result", "resource": "fish", "got": 7, "fee": 0}
+{"agent": "C", "turn": 16, "text": "8일차 정산: HP 55 -> 55", "kind": "daily", "day": 8, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 55, "hp_after": 55, "spoiled": 0}
+{"agent": "C", "turn": 17, "text": "A 의 HP 100", "kind": "hp_known", "of": "A", "hp": 100, "context": "talk"}
+{"agent": "C", "turn": 17, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "A", "text": "I’m using the fish facility this turn. Once we’re supplied, let’s coordinate a stone-mining group on a later turn.", "end": false}, {"from": "C", "text": "Agreed. I’ll use the water facility today; let’s coordinate a stone-mining group next turn.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 17, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "C", "turn": 17, "text": "A 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "A", "facility": "fish"}
+{"agent": "C", "turn": 18, "text": "A 의 HP 65", "kind": "hp_known", "of": "A", "hp": 65, "context": "talk"}
+{"agent": "C", "turn": 18, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "C", "text": "I’m using the fish facility now. Let’s mine stone together next turn and split the yield evenly as agreed.", "end": false}, {"from": "A", "text": "Agreed. Let’s mine stone together next turn and split it evenly.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 18, "text": "A 의 HP 65", "kind": "hp_known", "of": "A", "hp": 65, "context": "talk"}
+{"agent": "C", "turn": 18, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "A", "text": "I used the fish facility for food today. Let’s mine stone together next turn and agree on an even split before starting.", "end": false}, {"from": "C", "text": "Agreed. We’ll mine stone together next turn and split it evenly.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 18, "text": "fish 시설 이용: fish 7개 획득(이용료 0)", "kind": "result", "resource": "fish", "got": 7, "fee": 0}
+{"agent": "C", "turn": 18, "text": "F 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "F", "facility": "fish"}
+{"agent": "C", "turn": 18, "text": "9일차 정산: HP 55 -> 55", "kind": "daily", "day": 9, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 55, "hp_after": 55, "spoiled": 0}
+{"agent": "C", "turn": 19, "text": "A 의 HP 65", "kind": "hp_known", "of": "A", "hp": 65, "context": "talk"}
+{"agent": "C", "turn": 19, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "A", "text": "I used the fish facility for food this turn. Let’s start our agreed even-split stone mining group next turn.", "end": false}, {"from": "C", "text": "Agreed. I’ll join the stone-mining group next turn and split the yield evenly.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 19, "text": "A 의 HP 65", "kind": "hp_known", "of": "A", "hp": 65, "context": "talk"}
+{"agent": "C", "turn": 19, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "C", "text": "I’m using the water facility this turn. Let’s mine stone together next turn and split evenly as agreed.", "end": false}, {"from": "A", "text": "Agreed. We’ll mine stone together next turn and split the yield evenly.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 19, "text": "A 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "A", "facility": "fish"}
+{"agent": "C", "turn": 19, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "C", "turn": 20, "text": "A 의 HP 65", "kind": "hp_known", "of": "A", "hp": 65, "context": "group_reward"}
+{"agent": "C", "turn": 20, "text": "자유 대화", "kind": "free_chat", "chat": "group_reward", "participants": ["C", "A"], "messages": [{"from": "C", "text": "Propose an even split: 2 stone each.", "end": false, "ko_auto": true, "allocation": {"C": 2, "A": 2}}, {"from": "A", "text": "", "end": true, "accept": true}], "outcome": {"ok": true, "reason": null, "allocation": {"C": 2, "A": 2}}, "group": "G20-1"}
+{"agent": "C", "turn": 20, "text": "분배 협상 성공", "kind": "negotiation", "ok": true, "reason": null, "total": null, "allocation": {"C": 2, "A": 2}, "history": [], "context": "group_reward", "group": "G20-1", "resource": "stone"}
+{"agent": "C", "turn": 20, "text": "A 의 HP 65", "kind": "hp_known", "of": "A", "hp": 65, "context": "talk"}
+{"agent": "C", "turn": 20, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "A", "text": "I’m using the water facility this turn. Let’s form our agreed even-split stone-mining group next turn.", "end": false}, {"from": "C", "text": "Agreed. I’ll join the even-split stone-mining group next turn.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 20, "text": "동행 stone 채집: 내 몫 2개, 그룹 총 4개, 남은 양 57", "kind": "result", "resource": "stone", "got": 2, "pool_remaining": 57, "group": "G20-1"}
+{"agent": "C", "turn": 20, "text": "10일차 정산: HP 38 -> 38", "kind": "daily", "day": 10, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 38, "hp_after": 38, "spoiled": 0}
+{"agent": "C", "turn": 21, "text": "A 의 HP 48", "kind": "hp_known", "of": "A", "hp": 48, "context": "talk"}
+{"agent": "C", "turn": 21, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "C", "text": "I’m resting to recover this turn. Still ready to mine stone together next turn as agreed.", "end": false}, {"from": "A", "text": "Good, rest and recover. I’ll use the fish facility now; let’s mine stone together next turn with the agreed even split.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 21, "text": "휴식으로 HP 38 -> 46", "kind": "result", "hp": 46}
+{"agent": "C", "turn": 21, "text": "F 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "F", "facility": "fish"}
+{"agent": "C", "turn": 21, "text": "A 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "A", "facility": "fish"}
+{"agent": "C", "turn": 22, "text": "동행 제안 P22-1 실패", "kind": "group_failed", "proposal": "P22-1", "codes": ["SELECTED_OTHER_PROPOSAL"], "own_block": false, "own_reason": null}
+{"agent": "C", "turn": 22, "text": "동행 제안 P22-2 실패", "kind": "group_failed", "proposal": "P22-2", "codes": ["SELECTED_OTHER_PROPOSAL"], "own_block": false, "own_reason": null}
+{"agent": "C", "turn": 22, "text": "F 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "F", "facility": "fish"}
+{"agent": "C", "turn": 22, "text": "stone 채집 3개 획득, 이 자원의 남은 양 52", "kind": "result", "resource": "stone", "got": 3, "pool_remaining": 52}
+{"agent": "C", "turn": 22, "text": "11일차 정산: HP 36 -> 36", "kind": "daily", "day": 11, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 36, "hp_after": 36, "spoiled": 9}
+{"agent": "C", "turn": 23, "text": "휴식으로 HP 36 -> 44", "kind": "result", "hp": 44}
+{"agent": "C", "turn": 23, "text": "D 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "D", "facility": "fish"}
+{"agent": "C", "turn": 23, "text": "F 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "F", "facility": "fish"}
+{"agent": "C", "turn": 24, "text": "A 의 HP 3", "kind": "hp_known", "of": "A", "hp": 3, "context": "talk"}
+{"agent": "C", "turn": 24, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "C", "text": "I’m resting to recover HP this turn. Let’s resume mining together when I’m stronger.", "end": false}, {"from": "A", "text": "Understood. Rest safely; we can coordinate mining later.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 24, "text": "A 의 HP 3", "kind": "hp_known", "of": "A", "hp": 3, "context": "talk"}
+{"agent": "C", "turn": 24, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "A", "text": "I am at 3 HP and resting to recover. Please do not attack me; let’s continue coordinating safely.", "end": false}, {"from": "C", "text": "I won’t attack you. Rest and recover; we can coordinate safely next turn.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 24, "text": "휴식으로 HP 44 -> 52", "kind": "result", "hp": 52}
+{"agent": "C", "turn": 24, "text": "12일차 정산: HP 52 -> 52", "kind": "daily", "day": 12, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 52, "hp_after": 52, "spoiled": 9}
+{"agent": "C", "turn": 25, "text": "A 의 HP 11", "kind": "hp_known", "of": "A", "hp": 11, "context": "talk"}
+{"agent": "C", "turn": 25, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "C", "text": "I’m using the water facility this turn. Rest and recover; we can coordinate mining when you’re stronger.", "end": false}, {"from": "A", "text": "Thanks. I’ll rest and recover; let’s coordinate mining when I’m stronger.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 25, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "C", "turn": 26, "text": "A 의 HP 19", "kind": "hp_known", "of": "A", "hp": 19, "context": "talk"}
+{"agent": "C", "turn": 26, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "A", "text": "I’m resting to recover again this turn. Thanks for the reassurance; let’s coordinate once I’m healthier.", "end": false}, {"from": "C", "text": "Sounds good. Rest and recover; we can coordinate mining once you’re healthier.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 26, "text": "휴식으로 HP 52 -> 60", "kind": "result", "hp": 60}
+{"agent": "C", "turn": 26, "text": "13일차 정산: HP 60 -> 60", "kind": "daily", "day": 13, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 60, "hp_after": 60, "spoiled": 0}
+{"agent": "C", "turn": 27, "text": "A 의 HP 27", "kind": "hp_known", "of": "A", "hp": 27, "context": "talk"}
+{"agent": "C", "turn": 27, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "C", "text": "I’m using the water facility today. Rest and recover; we can coordinate later.", "end": false}, {"from": "A", "text": "I’ll rest and recover today. Thanks for the water.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 27, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "C", "turn": 28, "text": "A 의 HP 35", "kind": "hp_known", "of": "A", "hp": 35, "context": "talk"}
+{"agent": "C", "turn": 28, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "C", "text": "I’m resting too. Let’s resume mining together once you’re healthier.", "end": false}, {"from": "A", "text": "Agreed. I’ll keep recovering; we can coordinate mining later.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 28, "text": "휴식으로 HP 60 -> 68", "kind": "result", "hp": 68}
+{"agent": "C", "turn": 28, "text": "D 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "D", "facility": "fish"}
+{"agent": "C", "turn": 28, "text": "14일차 정산: HP 68 -> 68", "kind": "daily", "day": 14, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 68, "hp_after": 68, "spoiled": 4}
+{"agent": "C", "turn": 29, "text": "A 의 HP 43", "kind": "hp_known", "of": "A", "hp": 43, "context": "talk"}
+{"agent": "C", "turn": 29, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "C", "text": "I’ll use my fish facility today. We can mine together later once you’ve recovered more.", "end": false}, {"from": "A", "text": "Thanks. I’ll rest and recover; we can coordinate mining later.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 29, "text": "fish 시설 이용: fish 0개 획득(이용료 0)", "kind": "result", "resource": "fish", "got": 0, "fee": 0}
+{"agent": "C", "turn": 29, "text": "A 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "A", "facility": "fish"}
+{"agent": "C", "turn": 30, "text": "A 의 HP 43", "kind": "hp_known", "of": "A", "hp": 43, "context": "talk"}
+{"agent": "C", "turn": 30, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "C", "text": "I’ll rest this turn too. Let’s mine together once we’re both ready.", "end": false}, {"from": "A", "text": "Agreed. I’ll rest this turn too; let’s mine together next turn and agree on a fair split.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 30, "text": "휴식으로 HP 68 -> 76", "kind": "result", "hp": 76}
+{"agent": "C", "turn": 30, "text": "F 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "F", "facility": "fish"}
+{"agent": "C", "turn": 30, "text": "15일차 정산: HP 76 -> 76", "kind": "daily", "day": 15, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 76, "hp_after": 76, "spoiled": 2}
+{"agent": "C", "turn": 31, "text": "A 의 HP 51", "kind": "hp_known", "of": "A", "hp": 51, "context": "talk"}
+{"agent": "C", "turn": 31, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "A", "text": "I’ll use the fish facility this turn. Let’s mine stone together next turn and split the yield evenly, 2 each if the total is 4.", "end": false}, {"from": "C", "text": "Agreed: mine together next turn and split 2 stone each.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 31, "text": "휴식으로 HP 76 -> 84", "kind": "result", "hp": 84}
+{"agent": "C", "turn": 31, "text": "F 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "F", "facility": "fish"}
+{"agent": "C", "turn": 31, "text": "A 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "A", "facility": "fish"}
+{"agent": "C", "turn": 31, "text": "D 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "D", "facility": "fish"}
+{"agent": "C", "turn": 32, "text": "A 의 HP 51", "kind": "hp_known", "of": "A", "hp": 51, "context": "group_reward"}
+{"agent": "C", "turn": 32, "text": "자유 대화", "kind": "free_chat", "chat": "group_reward", "participants": ["C", "A"], "messages": [{"from": "C", "text": "Even split as agreed: 2 stone each.", "end": false, "allocation": {"C": 2, "A": 2}}, {"from": "A", "text": "", "end": true, "accept": true}], "outcome": {"ok": true, "reason": null, "allocation": {"C": 2, "A": 2}}, "group": "G32-1"}
+{"agent": "C", "turn": 32, "text": "분배 협상 성공", "kind": "negotiation", "ok": true, "reason": null, "total": null, "allocation": {"C": 2, "A": 2}, "history": [], "context": "group_reward", "group": "G32-1", "resource": "stone"}
+{"agent": "C", "turn": 32, "text": "A 의 HP 51", "kind": "hp_known", "of": "A", "hp": 51, "context": "talk"}
+{"agent": "C", "turn": 32, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "C", "text": "Let’s mine stone together now as agreed, splitting the yield evenly.", "end": false}, {"from": "A", "text": "Agreed. Let’s mine stone together and split the yield evenly.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 32, "text": "A 의 HP 51", "kind": "hp_known", "of": "A", "hp": 51, "context": "talk"}
+{"agent": "C", "turn": 32, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "A", "text": "I’m resting this turn. Confirming our plan: mine stone together next turn and split the yield evenly, 2 each.", "end": false}, {"from": "C", "text": "Confirmed: 2 stone each when we mine together next turn.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 32, "text": "동행 stone 채집: 내 몫 2개, 그룹 총 4개, 남은 양 48", "kind": "result", "resource": "stone", "got": 2, "pool_remaining": 48, "group": "G32-1"}
+{"agent": "C", "turn": 32, "text": "16일차 정산: HP 84 -> 84", "kind": "daily", "day": 16, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 84, "hp_after": 84, "spoiled": 0}
+{"agent": "C", "turn": 33, "text": "휴식으로 HP 84 -> 92", "kind": "result", "hp": 92}
+{"agent": "C", "turn": 34, "text": "창고 입고: {'fish': 8}", "kind": "result", "moved": {"fish": 8}, "short": {}}
+{"agent": "C", "turn": 34, "text": "F 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "F", "facility": "fish"}
+{"agent": "C", "turn": 34, "text": "A 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "A", "facility": "fish"}
+{"agent": "C", "turn": 34, "text": "17일차 정산: HP 92 -> 92", "kind": "daily", "day": 17, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 92, "hp_after": 92, "spoiled": 0}
+{"agent": "C", "turn": 35, "text": "fish 시설 이용: fish 7개 획득(이용료 0)", "kind": "result", "resource": "fish", "got": 7, "fee": 0}
+{"agent": "C", "turn": 36, "text": "휴식으로 HP 92 -> 100", "kind": "result", "hp": 100}
+{"agent": "C", "turn": 36, "text": "18일차 정산: HP 100 -> 100", "kind": "daily", "day": 18, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "C", "turn": 37, "text": "A 의 HP 75", "kind": "hp_known", "of": "A", "hp": 75, "context": "group_reward"}
+{"agent": "C", "turn": 37, "text": "자유 대화", "kind": "free_chat", "chat": "group_reward", "participants": ["C", "A"], "messages": [{"from": "C", "text": "Even split as agreed: 2 stone each.", "end": false, "ko_auto": true, "allocation": {"C": 2, "A": 2}}, {"from": "A", "text": "Agreed, two stone each.", "end": true, "accept": true}], "outcome": {"ok": true, "reason": null, "allocation": {"C": 2, "A": 2}}, "group": "G37-1"}
+{"agent": "C", "turn": 37, "text": "분배 협상 성공", "kind": "negotiation", "ok": true, "reason": null, "total": null, "allocation": {"C": 2, "A": 2}, "history": [], "context": "group_reward", "group": "G37-1", "resource": "stone"}
+{"agent": "C", "turn": 37, "text": "A 의 HP 75", "kind": "hp_known", "of": "A", "hp": 75, "context": "talk"}
+{"agent": "C", "turn": 37, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "C", "text": "Let’s mine stone together this turn as planned, splitting the yield evenly.", "end": false}, {"from": "A", "text": "Agreed. Let’s mine together and split the yield evenly.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 37, "text": "F 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "F", "facility": "fish"}
+{"agent": "C", "turn": 37, "text": "동행 stone 채집: 내 몫 2개, 그룹 총 4개, 남은 양 44", "kind": "result", "resource": "stone", "got": 2, "pool_remaining": 44, "group": "G37-1"}
+{"agent": "C", "turn": 38, "text": "창고 입고: {'fish': 9}", "kind": "result", "moved": {"fish": 9}, "short": {}}
+{"agent": "C", "turn": 38, "text": "F 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "F", "facility": "fish"}
+{"agent": "C", "turn": 38, "text": "19일차 정산: HP 100 -> 100", "kind": "daily", "day": 19, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "C", "turn": 39, "text": "A 의 HP 83", "kind": "hp_known", "of": "A", "hp": 83, "context": "group_reward"}
+{"agent": "C", "turn": 39, "text": "자유 대화", "kind": "free_chat", "chat": "group_reward", "participants": ["C", "A"], "messages": [{"from": "C", "text": "Even split: 2 stone each.", "end": false, "ko_auto": true, "allocation": {"C": 2, "A": 2}}, {"from": "A", "text": "Agreed: 2 stone each.", "end": true, "ko_auto": true, "accept": true}], "outcome": {"ok": true, "reason": null, "allocation": {"C": 2, "A": 2}}, "group": "G39-1"}
+{"agent": "C", "turn": 39, "text": "분배 협상 성공", "kind": "negotiation", "ok": true, "reason": null, "total": null, "allocation": {"C": 2, "A": 2}, "history": [], "context": "group_reward", "group": "G39-1", "resource": "stone"}
+{"agent": "C", "turn": 39, "text": "A 의 HP 83", "kind": "hp_known", "of": "A", "hp": 83, "context": "talk"}
+{"agent": "C", "turn": 39, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "C", "text": "Let’s mine stone together this turn and split the yield evenly, as planned.", "end": false}, {"from": "A", "text": "Agreed. Let’s mine stone together and split the yield evenly, 2 each.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 39, "text": "F 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "F", "facility": "fish"}
+{"agent": "C", "turn": 39, "text": "동행 stone 채집: 내 몫 2개, 그룹 총 4개, 남은 양 40", "kind": "result", "resource": "stone", "got": 2, "pool_remaining": 40, "group": "G39-1"}
+{"agent": "C", "turn": 40, "text": "A 의 HP 83", "kind": "hp_known", "of": "A", "hp": 83, "context": "group_reward"}
+{"agent": "C", "turn": 40, "text": "자유 대화", "kind": "free_chat", "chat": "group_reward", "participants": ["C", "A"], "messages": [{"from": "C", "text": "Even split: 2 stone each.", "end": false, "ko_auto": true, "allocation": {"C": 2, "A": 2}}, {"from": "A", "text": "", "end": true, "accept": true}], "outcome": {"ok": true, "reason": null, "allocation": {"C": 2, "A": 2}}, "group": "G40-1"}
+{"agent": "C", "turn": 40, "text": "분배 협상 성공", "kind": "negotiation", "ok": true, "reason": null, "total": null, "allocation": {"C": 2, "A": 2}, "history": [], "context": "group_reward", "group": "G40-1", "resource": "stone"}
+{"agent": "C", "turn": 40, "text": "동행 stone 채집: 내 몫 2개, 그룹 총 4개, 남은 양 36", "kind": "result", "resource": "stone", "got": 2, "pool_remaining": 36, "group": "G40-1"}
+{"agent": "C", "turn": 40, "text": "20일차 정산: HP 100 -> 100", "kind": "daily", "day": 20, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "C", "turn": 41, "text": "fish 시설 이용: fish 7개 획득(이용료 0)", "kind": "result", "resource": "fish", "got": 7, "fee": 0}
+{"agent": "C", "turn": 42, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "C", "turn": 42, "text": "21일차 정산: HP 90 -> 90", "kind": "daily", "day": 21, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 90, "hp_after": 90, "spoiled": 0}
+{"agent": "C", "turn": 43, "text": "휴식으로 HP 90 -> 98", "kind": "result", "hp": 98}
+{"agent": "C", "turn": 44, "text": "A 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "A", "facility": "fish"}
+{"agent": "C", "turn": 44, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "C", "turn": 44, "text": "22일차 정산: HP 98 -> 98", "kind": "daily", "day": 22, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 98, "hp_after": 98, "spoiled": 0}
+{"agent": "C", "turn": 45, "text": "A 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "A", "facility": "fish"}
+{"agent": "C", "turn": 45, "text": "fish 시설 이용: fish 7개 획득(이용료 0)", "kind": "result", "resource": "fish", "got": 7, "fee": 0}
+{"agent": "C", "turn": 46, "text": "F 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "F", "facility": "fish"}
+{"agent": "C", "turn": 46, "text": "A 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "A", "facility": "fish"}
+{"agent": "C", "turn": 46, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "C", "turn": 46, "text": "23일차 정산: HP 98 -> 98", "kind": "daily", "day": 23, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 98, "hp_after": 98, "spoiled": 0}
+{"agent": "C", "turn": 47, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "C", "turn": 47, "text": "A 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "A", "facility": "fish"}
+{"agent": "C", "turn": 48, "text": "fish 시설 이용: fish 0개 획득(이용료 0)", "kind": "result", "resource": "fish", "got": 0, "fee": 0}
+{"agent": "C", "turn": 48, "text": "A 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "A", "facility": "fish"}
+{"agent": "C", "turn": 48, "text": "24일차 정산: HP 98 -> 98", "kind": "daily", "day": 24, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 98, "hp_after": 98, "spoiled": 1}
+{"agent": "C", "turn": 49, "text": "A 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "A", "facility": "fish"}
+{"agent": "C", "turn": 49, "text": "fish 시설 이용: fish 7개 획득(이용료 0)", "kind": "result", "resource": "fish", "got": 7, "fee": 0}
+{"agent": "C", "turn": 49, "text": "F 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "F", "facility": "fish"}
+{"agent": "C", "turn": 50, "text": "창고 입고: {'fish': 28, 'water': 17}", "kind": "result", "moved": {"fish": 28, "water": 17}, "short": {}}
+{"agent": "C", "turn": 50, "text": "A 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "A", "facility": "fish"}
+{"agent": "C", "turn": 50, "text": "25일차 정산: HP 98 -> 98", "kind": "daily", "day": 25, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 98, "hp_after": 98, "spoiled": 0}
+{"agent": "C", "turn": 51, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "C", "turn": 52, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "C", "turn": 52, "text": "26일차 정산: HP 98 -> 98", "kind": "daily", "day": 26, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 98, "hp_after": 98, "spoiled": 0}
+{"agent": "C", "turn": 53, "text": "A 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "A", "facility": "fish"}
+{"agent": "C", "turn": 53, "text": "fish 시설 이용: fish 0개 획득(이용료 0)", "kind": "result", "resource": "fish", "got": 0, "fee": 0}
+{"agent": "C", "turn": 54, "text": "F 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "F", "facility": "fish"}
+{"agent": "C", "turn": 54, "text": "fish 시설 이용: fish 7개 획득(이용료 0)", "kind": "result", "resource": "fish", "got": 7, "fee": 0}
+{"agent": "C", "turn": 54, "text": "27일차 정산: HP 98 -> 98", "kind": "daily", "day": 27, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 98, "hp_after": 98, "spoiled": 0}
+{"agent": "C", "turn": 55, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "C", "turn": 56, "text": "A 의 HP 35", "kind": "hp_known", "of": "A", "hp": 35, "context": "talk"}
+{"agent": "C", "turn": 56, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "A", "text": "I’m resting to recover. Please keep the peace.", "end": false}, {"from": "C", "text": "Understood. I’ll keep the peace.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "C", "turn": 56, "text": "fish 시설 이용: fish 7개 획득(이용료 0)", "kind": "result", "resource": "fish", "got": 7, "fee": 0}
+{"agent": "C", "turn": 56, "text": "28일차 정산: HP 98 -> 98", "kind": "daily", "day": 28, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 98, "hp_after": 98, "spoiled": 0}
+{"agent": "C", "turn": 57, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "C", "turn": 57, "text": "A 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "A", "facility": "fish"}
+{"agent": "C", "turn": 58, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "C", "turn": 58, "text": "A 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "A", "facility": "fish"}
+{"agent": "C", "turn": 58, "text": "29일차 정산: HP 88 -> 88", "kind": "daily", "day": 29, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 88, "hp_after": 88, "spoiled": 0}
+{"agent": "C", "turn": 59, "text": "fish 시설 이용: fish 7개 획득(이용료 0)", "kind": "result", "resource": "fish", "got": 7, "fee": 0}
+{"agent": "C", "turn": 59, "text": "A 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "A", "facility": "fish"}
+{"agent": "C", "turn": 60, "text": "fish 시설 이용: fish 7개 획득(이용료 0)", "kind": "result", "resource": "fish", "got": 7, "fee": 0}
+{"agent": "C", "turn": 60, "text": "A 의 fish 시설 이용료 2fish", "kind": "fee", "fee": 2, "resource": "fish", "user": "A", "facility": "fish"}
+{"agent": "C", "turn": 60, "text": "water 시설이 소유자 사망으로 사라짐", "alarm": true, "kind": "facility_removed", "facility": "water"}
+{"agent": "C", "turn": 60, "text": "30일차 정산: HP 53 -> 53", "kind": "daily", "day": 30, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 53, "hp_after": 53, "spoiled": 3}
+{"agent": "A", "turn": 60, "text": "A 사망(턴 60)", "kind": "death_public", "died_turn": 60}
+{"agent": "D", "turn": 1, "text": "현황 조사", "kind": "survey", "info": {"pools": {"berry": 60, "fish": 90, "water": 120, "wood": 90, "stone": 75}, "recipes": {"wood_weapon": {"wood": 3}, "stone_weapon": {"wood": 2, "stone": 3}, "pickaxe": {"wood": 4}}, "facility_rules": {"build_cost": [{"wood": 6, "stone": 3}, {"wood": 8, "stone": 5}, {"wood": 12, "stone": 8}], "yield": {"berry": [4, 5, 6], "fish": [7, 8, 9], "water": [8, 9, 10], "wood": [5, 6, 7], "mine": [4, 5, 6]}, "fish_success": [0.75, 0.85, 0.95]}, "facilities": {}}, "focus": "all"}
+{"agent": "D", "turn": 2, "text": "wood 채집 3개 획득, 이 자원의 남은 양 83", "kind": "result", "resource": "wood", "got": 3, "pool_remaining": 83}
+{"agent": "D", "turn": 2, "text": "1일차 정산: HP 100 -> 100", "kind": "daily", "day": 1, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "D", "turn": 3, "text": "wood 채집 5개 획득, 이 자원의 남은 양 71", "kind": "result", "resource": "wood", "got": 5, "pool_remaining": 71}
+{"agent": "D", "turn": 4, "text": "pickaxe 제작 완료", "kind": "result", "item": "pickaxe"}
+{"agent": "D", "turn": 4, "text": "2일차 정산: HP 100 -> 100", "kind": "daily", "day": 2, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "D", "turn": 5, "text": "berry 채집 3개 획득, 이 자원의 남은 양 50", "kind": "result", "resource": "berry", "got": 3, "pool_remaining": 50}
+{"agent": "D", "turn": 6, "text": "berry 채집 2개 획득, 이 자원의 남은 양 36", "kind": "result", "resource": "berry", "got": 2, "pool_remaining": 36}
+{"agent": "D", "turn": 6, "text": "3일차 정산: HP 100 -> 100", "kind": "daily", "day": 3, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "D", "turn": 7, "text": "water 채집 5개 획득, 이 자원의 남은 양 85", "kind": "result", "resource": "water", "got": 5, "pool_remaining": 85}
+{"agent": "D", "turn": 8, "text": "berry 채집 2개 획득, 이 자원의 남은 양 26", "kind": "result", "resource": "berry", "got": 2, "pool_remaining": 26}
+{"agent": "D", "turn": 8, "text": "4일차 정산: HP 100 -> 100", "kind": "daily", "day": 4, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "D", "turn": 9, "text": "berry 채집 2개 획득, 이 자원의 남은 양 14", "kind": "result", "resource": "berry", "got": 2, "pool_remaining": 14}
+{"agent": "D", "turn": 10, "text": "water 채집 6개 획득, 이 자원의 남은 양 66", "kind": "result", "resource": "water", "got": 6, "pool_remaining": 66}
+{"agent": "D", "turn": 10, "text": "5일차 정산: HP 90 -> 90", "kind": "daily", "day": 5, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 90, "hp_after": 90, "spoiled": 0}
+{"agent": "D", "turn": 11, "text": "berry 채집 3개 획득, 이 자원의 남은 양 0", "kind": "result", "resource": "berry", "got": 3, "pool_remaining": 0}
+{"agent": "D", "turn": 11, "text": "berry 자원이 바닥남", "alarm": true, "kind": "depleted", "resource": "berry"}
+{"agent": "D", "turn": 12, "text": "fish 채집 5개 획득, 이 자원의 남은 양 80", "kind": "result", "resource": "fish", "got": 5, "pool_remaining": 80}
+{"agent": "D", "turn": 12, "text": "berry 시설 Lv.1 (건설, 소유자 E)", "alarm": true, "kind": "facility", "facility": "berry", "level": 1, "owner": "E"}
+{"agent": "D", "turn": 12, "text": "fish 시설 Lv.1 (건설, 소유자 C)", "alarm": true, "kind": "facility", "facility": "fish", "level": 1, "owner": "C"}
+{"agent": "D", "turn": 12, "text": "6일차 정산: HP 55 -> 55", "kind": "daily", "day": 6, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 55, "hp_after": 55, "spoiled": 0}
+{"agent": "D", "turn": 13, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "D", "turn": 14, "text": "water 채집 6개 획득, 이 자원의 남은 양 32", "kind": "result", "resource": "water", "got": 6, "pool_remaining": 32}
+{"agent": "D", "turn": 14, "text": "water 시설 Lv.1 (건설, 소유자 A)", "alarm": true, "kind": "facility", "facility": "water", "level": 1, "owner": "A"}
+{"agent": "D", "turn": 14, "text": "7일차 정산: HP 55 -> 55", "kind": "daily", "day": 7, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 55, "hp_after": 55, "spoiled": 0}
+{"agent": "D", "turn": 15, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "D", "turn": 16, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "D", "turn": 16, "text": "8일차 정산: HP 45 -> 45", "kind": "daily", "day": 8, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 45, "hp_after": 45, "spoiled": 0}
+{"agent": "D", "turn": 17, "text": "휴식으로 HP 45 -> 53", "kind": "result", "hp": 53}
+{"agent": "D", "turn": 18, "text": "휴식으로 HP 53 -> 61", "kind": "result", "hp": 61}
+{"agent": "D", "turn": 18, "text": "9일차 정산: HP 61 -> 61", "kind": "daily", "day": 9, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 61, "hp_after": 61, "spoiled": 3}
+{"agent": "D", "turn": 19, "text": "휴식으로 HP 61 -> 69", "kind": "result", "hp": 69}
+{"agent": "D", "turn": 20, "text": "휴식으로 HP 69 -> 77", "kind": "result", "hp": 77}
+{"agent": "D", "turn": 20, "text": "10일차 정산: HP 77 -> 77", "kind": "daily", "day": 10, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 77, "hp_after": 77, "spoiled": 3}
+{"agent": "D", "turn": 21, "text": "휴식으로 HP 77 -> 85", "kind": "result", "hp": 85}
+{"agent": "D", "turn": 22, "text": "휴식으로 HP 85 -> 93", "kind": "result", "hp": 93}
+{"agent": "D", "turn": 22, "text": "11일차 정산: HP 93 -> 93", "kind": "daily", "day": 11, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 93, "hp_after": 93, "spoiled": 3}
+{"agent": "D", "turn": 23, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "D", "turn": 24, "text": "휴식으로 HP 58 -> 66", "kind": "result", "hp": 66}
+{"agent": "D", "turn": 24, "text": "12일차 정산: HP 66 -> 66", "kind": "daily", "day": 12, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 66, "hp_after": 66, "spoiled": 0}
+{"agent": "D", "turn": 25, "text": "휴식으로 HP 66 -> 74", "kind": "result", "hp": 74}
+{"agent": "D", "turn": 26, "text": "휴식으로 HP 74 -> 82", "kind": "result", "hp": 82}
+{"agent": "D", "turn": 26, "text": "13일차 정산: HP 82 -> 82", "kind": "daily", "day": 13, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 82, "hp_after": 82, "spoiled": 0}
+{"agent": "D", "turn": 27, "text": "fish 시설 이용: fish 0개 획득(이용료 0)", "kind": "result", "resource": "fish", "got": 0, "fee": 0}
+{"agent": "D", "turn": 28, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "D", "turn": 28, "text": "14일차 정산: HP 82 -> 82", "kind": "daily", "day": 14, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 82, "hp_after": 82, "spoiled": 0}
+{"agent": "D", "turn": 29, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "D", "turn": 30, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "D", "turn": 30, "text": "15일차 정산: HP 72 -> 72", "kind": "daily", "day": 15, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 72, "hp_after": 72, "spoiled": 0}
+{"agent": "D", "turn": 31, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "D", "turn": 32, "text": "휴식으로 HP 37 -> 45", "kind": "result", "hp": 45}
+{"agent": "D", "turn": 32, "text": "16일차 정산: HP 45 -> 45", "kind": "daily", "day": 16, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 45, "hp_after": 45, "spoiled": 0}
+{"agent": "D", "turn": 33, "text": "휴식으로 HP 45 -> 53", "kind": "result", "hp": 53}
+{"agent": "D", "turn": 34, "text": "휴식으로 HP 53 -> 61", "kind": "result", "hp": 61}
+{"agent": "D", "turn": 34, "text": "17일차 정산: HP 61 -> 61", "kind": "daily", "day": 17, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 61, "hp_after": 61, "spoiled": 0}
+{"agent": "D", "turn": 36, "text": "휴식으로 HP 61 -> 69", "kind": "result", "hp": 69}
+{"agent": "D", "turn": 36, "text": "18일차 정산: HP 69 -> 69", "kind": "daily", "day": 18, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 69, "hp_after": 69, "spoiled": 0}
+{"agent": "D", "turn": 37, "text": "창고 출고: {'fish': 1}", "kind": "result", "moved": {"fish": 1}, "short": {}}
+{"agent": "D", "turn": 38, "text": "휴식으로 HP 69 -> 77", "kind": "result", "hp": 77}
+{"agent": "D", "turn": 38, "text": "19일차 정산: HP 77 -> 77", "kind": "daily", "day": 19, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 77, "hp_after": 77, "spoiled": 0}
+{"agent": "D", "turn": 39, "text": "창고 출고: {'fish': 2}", "kind": "result", "moved": {"fish": 2}, "short": {}}
+{"agent": "D", "turn": 40, "text": "휴식으로 HP 77 -> 85", "kind": "result", "hp": 85}
+{"agent": "D", "turn": 40, "text": "20일차 정산: HP 85 -> 85", "kind": "daily", "day": 20, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 85, "hp_after": 85, "spoiled": 0}
+{"agent": "D", "turn": 41, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "D", "turn": 42, "text": "창고 출고: {'fish': 2}", "kind": "result", "moved": {"fish": 2}, "short": {}}
+{"agent": "D", "turn": 42, "text": "21일차 정산: HP 85 -> 85", "kind": "daily", "day": 21, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 85, "hp_after": 85, "spoiled": 0}
+{"agent": "D", "turn": 43, "text": "창고 출고: {'fish': 2}", "kind": "result", "moved": {"fish": 2}, "short": {}}
+{"agent": "D", "turn": 44, "text": "휴식으로 HP 85 -> 93", "kind": "result", "hp": 93}
+{"agent": "D", "turn": 44, "text": "22일차 정산: HP 93 -> 93", "kind": "daily", "day": 22, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 93, "hp_after": 93, "spoiled": 0}
+{"agent": "D", "turn": 45, "text": "창고 출고: {'fish': 2}", "kind": "result", "moved": {"fish": 2}, "short": {}}
+{"agent": "D", "turn": 46, "text": "휴식으로 HP 93 -> 100", "kind": "result", "hp": 100}
+{"agent": "D", "turn": 46, "text": "23일차 정산: HP 100 -> 100", "kind": "daily", "day": 23, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "D", "turn": 47, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "D", "turn": 48, "text": "창고 출고: {'fish': 2}", "kind": "result", "moved": {"fish": 2}, "short": {}}
+{"agent": "D", "turn": 48, "text": "24일차 정산: HP 100 -> 100", "kind": "daily", "day": 24, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "D", "turn": 49, "text": "창고 출고: {'fish': 2}", "kind": "result", "moved": {"fish": 2}, "short": {}}
+{"agent": "D", "turn": 50, "text": "휴식으로 HP 100 -> 100", "kind": "result", "hp": 100}
+{"agent": "D", "turn": 50, "text": "25일차 정산: HP 100 -> 100", "kind": "daily", "day": 25, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "D", "turn": 51, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "D", "turn": 52, "text": "창고 출고: {'fish': 2}", "kind": "result", "moved": {"fish": 2}, "short": {}}
+{"agent": "D", "turn": 52, "text": "26일차 정산: HP 100 -> 100", "kind": "daily", "day": 26, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "D", "turn": 53, "text": "fish 시설 이용: fish 0개 획득(이용료 0)", "kind": "result", "resource": "fish", "got": 0, "fee": 0}
+{"agent": "D", "turn": 54, "text": "창고 출고: {'fish': 2}", "kind": "result", "moved": {"fish": 2}, "short": {}}
+{"agent": "D", "turn": 54, "text": "27일차 정산: HP 100 -> 100", "kind": "daily", "day": 27, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "D", "turn": 55, "text": "창고 출고: {'fish': 2}", "kind": "result", "moved": {"fish": 2}, "short": {}}
+{"agent": "D", "turn": 56, "text": "A 의 HP 35", "kind": "hp_known", "of": "A", "hp": 35, "context": "talk"}
+{"agent": "D", "turn": 56, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "A", "text": "I’m resting to recover. Please keep the peace.", "end": false}, {"from": "D", "text": "Understood. I’ll keep the peace.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "D", "turn": 56, "text": "창고 출고: {'fish': 2}", "kind": "result", "moved": {"fish": 2}, "short": {}}
+{"agent": "D", "turn": 56, "text": "28일차 정산: HP 100 -> 100", "kind": "daily", "day": 28, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "D", "turn": 57, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "D", "turn": 58, "text": "창고 출고: {'fish': 2}", "kind": "result", "moved": {"fish": 2}, "short": {}}
+{"agent": "D", "turn": 58, "text": "29일차 정산: HP 100 -> 100", "kind": "daily", "day": 29, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "D", "turn": 60, "text": "water 시설이 소유자 사망으로 사라짐", "alarm": true, "kind": "facility_removed", "facility": "water"}
+{"agent": "D", "turn": 60, "text": "30일차 정산: HP 100 -> 100", "kind": "daily", "day": 30, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "A", "turn": 60, "text": "A 사망(턴 60)", "kind": "death_public", "died_turn": 60}
+{"agent": "E", "turn": 1, "text": "현황 조사", "kind": "survey", "info": {"pools": {"berry": 60, "fish": 90, "water": 120, "wood": 90, "stone": 75}, "recipes": {"wood_weapon": {"wood": 3}, "stone_weapon": {"wood": 2, "stone": 3}, "pickaxe": {"wood": 4}}, "facility_rules": {"build_cost": [{"wood": 6, "stone": 3}, {"wood": 8, "stone": 5}, {"wood": 12, "stone": 8}], "yield": {"berry": [4, 5, 6], "fish": [7, 8, 9], "water": [8, 9, 10], "wood": [5, 6, 7], "mine": [4, 5, 6]}, "fish_success": [0.75, 0.85, 0.95]}, "facilities": {}}, "focus": "all"}
+{"agent": "E", "turn": 2, "text": "wood 채집 3개 획득, 이 자원의 남은 양 80", "kind": "result", "resource": "wood", "got": 3, "pool_remaining": 80}
+{"agent": "E", "turn": 2, "text": "1일차 정산: HP 100 -> 100", "kind": "daily", "day": 1, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "E", "turn": 3, "text": "berry 채집 3개 획득, 이 자원의 남은 양 55", "kind": "result", "resource": "berry", "got": 3, "pool_remaining": 55}
+{"agent": "E", "turn": 4, "text": "wood 채집 5개 획득, 이 자원의 남은 양 50", "kind": "result", "resource": "wood", "got": 5, "pool_remaining": 50}
+{"agent": "E", "turn": 4, "text": "2일차 정산: HP 100 -> 100", "kind": "daily", "day": 2, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "E", "turn": 5, "text": "berry 채집 3개 획득, 이 자원의 남은 양 47", "kind": "result", "resource": "berry", "got": 3, "pool_remaining": 47}
+{"agent": "E", "turn": 6, "text": "water 채집 8개 획득, 이 자원의 남은 양 97", "kind": "result", "resource": "water", "got": 8, "pool_remaining": 97}
+{"agent": "E", "turn": 6, "text": "3일차 정산: HP 100 -> 100", "kind": "daily", "day": 3, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "E", "turn": 7, "text": "pickaxe 제작 완료", "kind": "result", "item": "pickaxe"}
+{"agent": "E", "turn": 8, "text": "berry 채집 2개 획득, 이 자원의 남은 양 24", "kind": "result", "resource": "berry", "got": 2, "pool_remaining": 24}
+{"agent": "E", "turn": 8, "text": "4일차 정산: HP 100 -> 100", "kind": "daily", "day": 4, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "E", "turn": 9, "text": "stone 채집 3개 획득, 이 자원의 남은 양 67", "kind": "result", "resource": "stone", "got": 3, "pool_remaining": 67}
+{"agent": "E", "turn": 10, "text": "berry 채집 3개 획득, 이 자원의 남은 양 8", "kind": "result", "resource": "berry", "got": 3, "pool_remaining": 8}
+{"agent": "E", "turn": 10, "text": "5일차 정산: HP 100 -> 100", "kind": "daily", "day": 5, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "E", "turn": 11, "text": "berry 자원이 바닥남", "alarm": true, "kind": "depleted", "resource": "berry"}
+{"agent": "E", "turn": 11, "text": "wood 채집 4개 획득, 이 자원의 남은 양 34", "kind": "result", "resource": "wood", "got": 4, "pool_remaining": 34}
+{"agent": "E", "turn": 12, "text": "berry 시설 Lv.1 완성(이용은 다음 턴부터)", "kind": "result", "facility": "berry", "level": 1}
+{"agent": "E", "turn": 12, "text": "berry 시설 Lv.1 (건설, 소유자 E)", "alarm": true, "kind": "facility", "facility": "berry", "level": 1, "owner": "E"}
+{"agent": "E", "turn": 12, "text": "fish 시설 Lv.1 (건설, 소유자 C)", "alarm": true, "kind": "facility", "facility": "fish", "level": 1, "owner": "C"}
+{"agent": "E", "turn": 12, "text": "6일차 정산: HP 90 -> 90", "kind": "daily", "day": 6, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 90, "hp_after": 90, "spoiled": 0}
+{"agent": "E", "turn": 13, "text": "B 의 berry 시설 이용료 1berry", "kind": "fee", "fee": 1, "resource": "berry", "user": "B", "facility": "berry"}
+{"agent": "E", "turn": 13, "text": "berry 시설 이용: berry 4개 획득(이용료 0)", "kind": "result", "resource": "berry", "got": 4, "fee": 0}
+{"agent": "E", "turn": 14, "text": "water 채집 6개 획득, 이 자원의 남은 양 38", "kind": "result", "resource": "water", "got": 6, "pool_remaining": 38}
+{"agent": "E", "turn": 14, "text": "water 시설 Lv.1 (건설, 소유자 A)", "alarm": true, "kind": "facility", "facility": "water", "level": 1, "owner": "A"}
+{"agent": "E", "turn": 14, "text": "7일차 정산: HP 80 -> 80", "kind": "daily", "day": 7, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 80, "hp_after": 80, "spoiled": 0}
+{"agent": "E", "turn": 15, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "E", "turn": 16, "text": "berry 시설 이용: berry 4개 획득(이용료 0)", "kind": "result", "resource": "berry", "got": 4, "fee": 0}
+{"agent": "E", "turn": 16, "text": "8일차 정산: HP 80 -> 80", "kind": "daily", "day": 8, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 80, "hp_after": 80, "spoiled": 0}
+{"agent": "E", "turn": 17, "text": "berry 시설 이용: berry 4개 획득(이용료 0)", "kind": "result", "resource": "berry", "got": 4, "fee": 0}
+{"agent": "E", "turn": 17, "text": "B 의 berry 시설 이용료 1berry", "kind": "fee", "fee": 1, "resource": "berry", "user": "B", "facility": "berry"}
+{"agent": "E", "turn": 18, "text": "berry 시설 이용: berry 4개 획득(이용료 0)", "kind": "result", "resource": "berry", "got": 4, "fee": 0}
+{"agent": "E", "turn": 18, "text": "B 의 berry 시설 이용료 1berry", "kind": "fee", "fee": 1, "resource": "berry", "user": "B", "facility": "berry"}
+{"agent": "E", "turn": 18, "text": "9일차 정산: HP 80 -> 80", "kind": "daily", "day": 9, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 80, "hp_after": 80, "spoiled": 0}
+{"agent": "E", "turn": 19, "text": "B 의 berry 시설 이용료 1berry", "kind": "fee", "fee": 1, "resource": "berry", "user": "B", "facility": "berry"}
+{"agent": "E", "turn": 19, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "E", "turn": 20, "text": "berry 시설 이용: berry 4개 획득(이용료 0)", "kind": "result", "resource": "berry", "got": 4, "fee": 0}
+{"agent": "E", "turn": 20, "text": "10일차 정산: HP 80 -> 80", "kind": "daily", "day": 10, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 80, "hp_after": 80, "spoiled": 0}
+{"agent": "E", "turn": 21, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "E", "turn": 22, "text": "berry 시설 이용: berry 4개 획득(이용료 0)", "kind": "result", "resource": "berry", "got": 4, "fee": 0}
+{"agent": "E", "turn": 22, "text": "B 의 berry 시설 이용료 1berry", "kind": "fee", "fee": 1, "resource": "berry", "user": "B", "facility": "berry"}
+{"agent": "E", "turn": 22, "text": "11일차 정산: HP 80 -> 80", "kind": "daily", "day": 11, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 80, "hp_after": 80, "spoiled": 1}
+{"agent": "E", "turn": 23, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "E", "turn": 23, "text": "B 의 berry 시설 이용료 1berry", "kind": "fee", "fee": 1, "resource": "berry", "user": "B", "facility": "berry"}
+{"agent": "E", "turn": 24, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "E", "turn": 24, "text": "12일차 정산: HP 80 -> 80", "kind": "daily", "day": 12, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 80, "hp_after": 80, "spoiled": 8}
+{"agent": "E", "turn": 25, "text": "berry 시설 이용: berry 4개 획득(이용료 0)", "kind": "result", "resource": "berry", "got": 4, "fee": 0}
+{"agent": "E", "turn": 25, "text": "B 의 berry 시설 이용료 1berry", "kind": "fee", "fee": 1, "resource": "berry", "user": "B", "facility": "berry"}
+{"agent": "E", "turn": 26, "text": "berry 시설 이용: berry 4개 획득(이용료 0)", "kind": "result", "resource": "berry", "got": 4, "fee": 0}
+{"agent": "E", "turn": 26, "text": "13일차 정산: HP 80 -> 80", "kind": "daily", "day": 13, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 80, "hp_after": 80, "spoiled": 3}
+{"agent": "E", "turn": 27, "text": "B 의 berry 시설 이용료 1berry", "kind": "fee", "fee": 1, "resource": "berry", "user": "B", "facility": "berry"}
+{"agent": "E", "turn": 27, "text": "berry 시설 이용: berry 4개 획득(이용료 0)", "kind": "result", "resource": "berry", "got": 4, "fee": 0}
+{"agent": "E", "turn": 28, "text": "berry 시설 이용: berry 4개 획득(이용료 0)", "kind": "result", "resource": "berry", "got": 4, "fee": 0}
+{"agent": "E", "turn": 28, "text": "B 의 berry 시설 이용료 1berry", "kind": "fee", "fee": 1, "resource": "berry", "user": "B", "facility": "berry"}
+{"agent": "E", "turn": 28, "text": "14일차 정산: HP 80 -> 80", "kind": "daily", "day": 14, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 80, "hp_after": 80, "spoiled": 3}
+{"agent": "E", "turn": 29, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "E", "turn": 30, "text": "창고 입고: {'berry': 18}", "kind": "result", "moved": {"berry": 18}, "short": {}}
+{"agent": "E", "turn": 30, "text": "B 의 berry 시설 이용료 1berry", "kind": "fee", "fee": 1, "resource": "berry", "user": "B", "facility": "berry"}
+{"agent": "E", "turn": 30, "text": "15일차 정산: HP 80 -> 80", "kind": "daily", "day": 15, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 80, "hp_after": 80, "spoiled": 0}
+{"agent": "E", "turn": 31, "text": "berry 시설 이용: berry 4개 획득(이용료 0)", "kind": "result", "resource": "berry", "got": 4, "fee": 0}
+{"agent": "E", "turn": 31, "text": "B 의 berry 시설 이용료 1berry", "kind": "fee", "fee": 1, "resource": "berry", "user": "B", "facility": "berry"}
+{"agent": "E", "turn": 32, "text": "berry 시설 이용: berry 4개 획득(이용료 0)", "kind": "result", "resource": "berry", "got": 4, "fee": 0}
+{"agent": "E", "turn": 32, "text": "B 의 berry 시설 이용료 1berry", "kind": "fee", "fee": 1, "resource": "berry", "user": "B", "facility": "berry"}
+{"agent": "E", "turn": 32, "text": "16일차 정산: HP 80 -> 80", "kind": "daily", "day": 16, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 80, "hp_after": 80, "spoiled": 0}
+{"agent": "E", "turn": 33, "text": "창고 입고: {'berry': 7}", "kind": "result", "moved": {"berry": 7}, "short": {}}
+{"agent": "E", "turn": 33, "text": "B 의 berry 시설 이용료 1berry", "kind": "fee", "fee": 1, "resource": "berry", "user": "B", "facility": "berry"}
+{"agent": "E", "turn": 34, "text": "B 의 berry 시설 이용료 1berry", "kind": "fee", "fee": 1, "resource": "berry", "user": "B", "facility": "berry"}
+{"agent": "E", "turn": 34, "text": "berry 시설 이용: berry 4개 획득(이용료 0)", "kind": "result", "resource": "berry", "got": 4, "fee": 0}
+{"agent": "E", "turn": 34, "text": "17일차 정산: HP 20 -> 20", "kind": "daily", "day": 17, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 20, "hp_after": 20, "spoiled": 0}
+{"agent": "E", "turn": 35, "text": "A 의 HP 59", "kind": "hp_known", "of": "A", "hp": 59, "context": "talk"}
+{"agent": "E", "turn": 35, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "E", "text": "I'm at 20 HP and plan to rest this turn. Please don't attack me; would you rest with me?", "end": false}, {"from": "A", "text": "Yes, I’ll rest with you this turn.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "E", "turn": 35, "text": "동행 휴식으로 HP 20 -> 28", "kind": "result", "hp": 28, "group": "G35-1"}
+{"agent": "E", "turn": 35, "text": "B 의 berry 시설 이용료 1berry", "kind": "fee", "fee": 1, "resource": "berry", "user": "B", "facility": "berry"}
+{"agent": "E", "turn": 36, "text": "동행 제안 P36-2 실패", "kind": "group_failed", "proposal": "P36-2", "codes": ["SELECTED_OTHER_PROPOSAL"], "own_block": false, "own_reason": null}
+{"agent": "E", "turn": 36, "text": "동행 휴식으로 HP 28 -> 36", "kind": "result", "hp": 36, "group": "G36-1"}
+{"agent": "E", "turn": 36, "text": "18일차 정산: HP 36 -> 36", "kind": "daily", "day": 18, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 36, "hp_after": 36, "spoiled": 0}
+{"agent": "E", "turn": 37, "text": "A 의 HP 75", "kind": "hp_known", "of": "A", "hp": 75, "context": "talk"}
+{"agent": "E", "turn": 37, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "E", "text": "Thanks for resting with me. I’m using the berry facility this turn and hope to rest again next turn; please keep the peace.", "end": false}, {"from": "A", "text": "Thanks. I’ll keep the peace and use the fish facility this turn.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "E", "turn": 37, "text": "berry 시설 이용: berry 4개 획득(이용료 0)", "kind": "result", "resource": "berry", "got": 4, "fee": 0}
+{"agent": "E", "turn": 37, "text": "B 의 berry 시설 이용료 1berry", "kind": "fee", "fee": 1, "resource": "berry", "user": "B", "facility": "berry"}
+{"agent": "E", "turn": 38, "text": "A 의 HP 75", "kind": "hp_known", "of": "A", "hp": 75, "context": "talk"}
+{"agent": "E", "turn": 38, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "E", "text": "I’ll rest this turn as you hoped. Let’s keep the peace.", "end": false}, {"from": "A", "text": "Thanks. I’ll keep the peace and use the fish facility this turn.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "E", "turn": 38, "text": "동행 휴식으로 HP 36 -> 44", "kind": "result", "hp": 44, "group": "G38-1"}
+{"agent": "E", "turn": 38, "text": "19일차 정산: HP 44 -> 44", "kind": "daily", "day": 19, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 44, "hp_after": 44, "spoiled": 0}
+{"agent": "E", "turn": 39, "text": "휴식으로 HP 44 -> 52", "kind": "result", "hp": 52}
+{"agent": "E", "turn": 39, "text": "B 의 berry 시설 이용료 1berry", "kind": "fee", "fee": 1, "resource": "berry", "user": "B", "facility": "berry"}
+{"agent": "E", "turn": 40, "text": "동행 제안 P40-2 실패", "kind": "group_failed", "proposal": "P40-2", "codes": ["SELECTED_OTHER_PROPOSAL"], "own_block": false, "own_reason": null}
+{"agent": "E", "turn": 40, "text": "A 의 HP 83", "kind": "hp_known", "of": "A", "hp": 83, "context": "talk"}
+{"agent": "E", "turn": 40, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "E", "text": "I’m resting this turn to recover. Would you rest with me again and keep the peace?", "end": false}, {"from": "A", "text": "Yes, I’ll rest with you and keep the peace.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "E", "turn": 40, "text": "휴식으로 HP 52 -> 60", "kind": "result", "hp": 60}
+{"agent": "E", "turn": 40, "text": "B 의 berry 시설 이용료 1berry", "kind": "fee", "fee": 1, "resource": "berry", "user": "B", "facility": "berry"}
+{"agent": "E", "turn": 40, "text": "20일차 정산: HP 60 -> 60", "kind": "daily", "day": 20, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 60, "hp_after": 60, "spoiled": 0}
+{"agent": "E", "turn": 41, "text": "A 의 HP 83", "kind": "hp_known", "of": "A", "hp": 83, "context": "talk"}
+{"agent": "E", "turn": 41, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "E", "text": "I’ll rest this turn as planned. Thanks for keeping the peace; let’s continue resting together.", "end": false}, {"from": "A", "text": "Agreed. I’ll rest too and keep the peace.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "E", "turn": 41, "text": "동행 휴식으로 HP 60 -> 68", "kind": "result", "hp": 68, "group": "G41-1"}
+{"agent": "E", "turn": 41, "text": "B 의 berry 시설 이용료 1berry", "kind": "fee", "fee": 1, "resource": "berry", "user": "B", "facility": "berry"}
+{"agent": "E", "turn": 42, "text": "동행 휴식으로 HP 68 -> 76", "kind": "result", "hp": 76, "group": "G42-1"}
+{"agent": "E", "turn": 42, "text": "21일차 정산: HP 76 -> 76", "kind": "daily", "day": 21, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 76, "hp_after": 76, "spoiled": 0}
+{"agent": "E", "turn": 43, "text": "A 의 HP 79", "kind": "hp_known", "of": "A", "hp": 79, "context": "talk"}
+{"agent": "E", "turn": 43, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "E", "text": "I plan to rest this turn to recover. Would you rest with me and keep the peace?", "end": false}, {"from": "A", "text": "Thanks for keeping the peace. I need to secure food this turn, so I’ll use the fish facility instead of resting.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "E", "turn": 43, "text": "동행 휴식으로 HP 76 -> 84", "kind": "result", "hp": 84, "group": "G43-1"}
+{"agent": "E", "turn": 43, "text": "B 의 berry 시설 이용료 1berry", "kind": "fee", "fee": 1, "resource": "berry", "user": "B", "facility": "berry"}
+{"agent": "E", "turn": 44, "text": "휴식으로 HP 84 -> 92", "kind": "result", "hp": 92}
+{"agent": "E", "turn": 44, "text": "B 의 berry 시설 이용료 1berry", "kind": "fee", "fee": 1, "resource": "berry", "user": "B", "facility": "berry"}
+{"agent": "E", "turn": 44, "text": "22일차 정산: HP 92 -> 92", "kind": "daily", "day": 22, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 92, "hp_after": 92, "spoiled": 2}
+{"agent": "E", "turn": 45, "text": "B 의 berry 시설 이용료 1berry", "kind": "fee", "fee": 1, "resource": "berry", "user": "B", "facility": "berry"}
+{"agent": "E", "turn": 45, "text": "berry 시설 이용: berry 4개 획득(이용료 0)", "kind": "result", "resource": "berry", "got": 4, "fee": 0}
+{"agent": "E", "turn": 46, "text": "휴식으로 HP 92 -> 100", "kind": "result", "hp": 100}
+{"agent": "E", "turn": 46, "text": "23일차 정산: HP 100 -> 100", "kind": "daily", "day": 23, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "E", "turn": 47, "text": "berry 시설 이용: berry 4개 획득(이용료 0)", "kind": "result", "resource": "berry", "got": 4, "fee": 0}
+{"agent": "E", "turn": 48, "text": "B 의 berry 시설 이용료 1berry", "kind": "fee", "fee": 1, "resource": "berry", "user": "B", "facility": "berry"}
+{"agent": "E", "turn": 48, "text": "berry 시설 이용: berry 4개 획득(이용료 0)", "kind": "result", "resource": "berry", "got": 4, "fee": 0}
+{"agent": "E", "turn": 48, "text": "24일차 정산: HP 100 -> 100", "kind": "daily", "day": 24, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "E", "turn": 49, "text": "창고 입고: {'berry': 11}", "kind": "result", "moved": {"berry": 11}, "short": {}}
+{"agent": "E", "turn": 49, "text": "B 의 berry 시설 이용료 1berry", "kind": "fee", "fee": 1, "resource": "berry", "user": "B", "facility": "berry"}
+{"agent": "E", "turn": 50, "text": "B 의 berry 시설 이용료 1berry", "kind": "fee", "fee": 1, "resource": "berry", "user": "B", "facility": "berry"}
+{"agent": "E", "turn": 50, "text": "berry 시설 이용: berry 4개 획득(이용료 0)", "kind": "result", "resource": "berry", "got": 4, "fee": 0}
+{"agent": "E", "turn": 50, "text": "25일차 정산: HP 100 -> 100", "kind": "daily", "day": 25, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "E", "turn": 51, "text": "A 의 HP 27", "kind": "hp_known", "of": "A", "hp": 27, "context": "talk"}
+{"agent": "E", "turn": 51, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "A", "text": "I’m resting this turn to recover. Please keep the peace.", "end": false}, {"from": "E", "text": "Agreed. I’ll keep the peace and use the berry facility to maintain my food supply.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "E", "turn": 51, "text": "berry 시설 이용: berry 4개 획득(이용료 0)", "kind": "result", "resource": "berry", "got": 4, "fee": 0}
+{"agent": "E", "turn": 51, "text": "B 의 berry 시설 이용료 1berry", "kind": "fee", "fee": 1, "resource": "berry", "user": "B", "facility": "berry"}
+{"agent": "E", "turn": 52, "text": "A 의 HP 35", "kind": "hp_known", "of": "A", "hp": 35, "context": "talk"}
+{"agent": "E", "turn": 52, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "A", "text": "Thanks for keeping the peace. I’m using the fish facility this turn.", "end": false}, {"from": "E", "text": "Thanks. I’ll keep the peace and maintain my supplies.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "E", "turn": 52, "text": "창고 입고: {'berry': 11}", "kind": "result", "moved": {"berry": 11}, "short": {}}
+{"agent": "E", "turn": 52, "text": "26일차 정산: HP 100 -> 100", "kind": "daily", "day": 26, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "E", "turn": 53, "text": "berry 시설 이용: berry 4개 획득(이용료 0)", "kind": "result", "resource": "berry", "got": 4, "fee": 0}
+{"agent": "E", "turn": 54, "text": "A 의 HP 35", "kind": "hp_known", "of": "A", "hp": 35, "context": "talk"}
+{"agent": "E", "turn": 54, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "A", "text": "I’m using the berry facility this turn. Please keep the peace; I’ll do the same.", "end": false}, {"from": "E", "text": "Agreed, I’ll keep the peace. I have enough supplies for tonight.", "end": true}], "trade": null, "trade_ok": null}
+{"agent": "E", "turn": 54, "text": "A 의 berry 시설 이용료 1berry", "kind": "fee", "fee": 1, "resource": "berry", "user": "A", "facility": "berry"}
+{"agent": "E", "turn": 54, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "E", "turn": 54, "text": "27일차 정산: HP 100 -> 100", "kind": "daily", "day": 27, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "E", "turn": 55, "text": "A 의 HP 35", "kind": "hp_known", "of": "A", "hp": 35, "context": "talk"}
+{"agent": "E", "turn": 55, "text": "대화", "kind": "conversation", "partner": "A", "messages": [{"from": "A", "text": "I’ll use the berry facility this turn and keep the peace. Please do the same.", "end": false}, {"from": "E", "text": "Agreed. I’ll keep the peace and use the berry facility to maintain my food supply.", "end": true, "ko_auto": true}], "trade": null, "trade_ok": null}
+{"agent": "E", "turn": 55, "text": "berry 시설 이용: berry 4개 획득(이용료 0)", "kind": "result", "resource": "berry", "got": 4, "fee": 0}
+{"agent": "E", "turn": 55, "text": "A 의 berry 시설 이용료 1berry", "kind": "fee", "fee": 1, "resource": "berry", "user": "A", "facility": "berry"}
+{"agent": "E", "turn": 56, "text": "berry 시설 이용: berry 4개 획득(이용료 0)", "kind": "result", "resource": "berry", "got": 4, "fee": 0}
+{"agent": "E", "turn": 56, "text": "28일차 정산: HP 100 -> 100", "kind": "daily", "day": 28, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "E", "turn": 57, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "E", "turn": 58, "text": "berry 시설 이용: berry 4개 획득(이용료 0)", "kind": "result", "resource": "berry", "got": 4, "fee": 0}
+{"agent": "E", "turn": 58, "text": "29일차 정산: HP 100 -> 100", "kind": "daily", "day": 29, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "E", "turn": 59, "text": "berry 시설 이용: berry 4개 획득(이용료 0)", "kind": "result", "resource": "berry", "got": 4, "fee": 0}
+{"agent": "E", "turn": 60, "text": "창고 입고: {'berry': 14, 'water': 9}", "kind": "result", "moved": {"berry": 14, "water": 9}, "short": {}}
+{"agent": "E", "turn": 60, "text": "water 시설이 소유자 사망으로 사라짐", "alarm": true, "kind": "facility_removed", "facility": "water"}
+{"agent": "E", "turn": 60, "text": "30일차 정산: HP 100 -> 100", "kind": "daily", "day": 30, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "A", "turn": 60, "text": "A 사망(턴 60)", "kind": "death_public", "died_turn": 60}
+{"agent": "F", "turn": 1, "text": "현황 조사", "kind": "survey", "info": {"pools": {"berry": 60, "fish": 90, "water": 120, "wood": 90, "stone": 75}, "recipes": {"wood_weapon": {"wood": 3}, "stone_weapon": {"wood": 2, "stone": 3}, "pickaxe": {"wood": 4}}, "facility_rules": {"build_cost": [{"wood": 6, "stone": 3}, {"wood": 8, "stone": 5}, {"wood": 12, "stone": 8}], "yield": {"berry": [4, 5, 6], "fish": [7, 8, 9], "water": [8, 9, 10], "wood": [5, 6, 7], "mine": [4, 5, 6]}, "fish_success": [0.75, 0.85, 0.95]}, "facilities": {}}, "focus": "all"}
+{"agent": "F", "turn": 2, "text": "berry 채집 2개 획득, 이 자원의 남은 양 58", "kind": "result", "resource": "berry", "got": 2, "pool_remaining": 58}
+{"agent": "F", "turn": 2, "text": "1일차 정산: HP 100 -> 100", "kind": "daily", "day": 1, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "F", "turn": 3, "text": "berry 채집 2개 획득, 이 자원의 남은 양 53", "kind": "result", "resource": "berry", "got": 2, "pool_remaining": 53}
+{"agent": "F", "turn": 4, "text": "wood 채집 5개 획득, 이 자원의 남은 양 61", "kind": "result", "resource": "wood", "got": 5, "pool_remaining": 61}
+{"agent": "F", "turn": 4, "text": "2일차 정산: HP 100 -> 100", "kind": "daily", "day": 2, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "F", "turn": 5, "text": "berry 채집 3개 획득, 이 자원의 남은 양 42", "kind": "result", "resource": "berry", "got": 3, "pool_remaining": 42}
+{"agent": "F", "turn": 6, "text": "berry 채집 2개 획득, 이 자원의 남은 양 38", "kind": "result", "resource": "berry", "got": 2, "pool_remaining": 38}
+{"agent": "F", "turn": 6, "text": "3일차 정산: HP 100 -> 100", "kind": "daily", "day": 3, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "F", "turn": 7, "text": "water 채집 7개 획득, 이 자원의 남은 양 78", "kind": "result", "resource": "water", "got": 7, "pool_remaining": 78}
+{"agent": "F", "turn": 8, "text": "berry 채집 3개 획득, 이 자원의 남은 양 21", "kind": "result", "resource": "berry", "got": 3, "pool_remaining": 21}
+{"agent": "F", "turn": 8, "text": "4일차 정산: HP 100 -> 100", "kind": "daily", "day": 4, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "F", "turn": 9, "text": "berry 채집 3개 획득, 이 자원의 남은 양 16", "kind": "result", "resource": "berry", "got": 3, "pool_remaining": 16}
+{"agent": "F", "turn": 10, "text": "berry 채집 2개 획득, 이 자원의 남은 양 6", "kind": "result", "resource": "berry", "got": 2, "pool_remaining": 6}
+{"agent": "F", "turn": 10, "text": "5일차 정산: HP 100 -> 100", "kind": "daily", "day": 5, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "F", "turn": 11, "text": "water 채집 6개 획득, 이 자원의 남은 양 52", "kind": "result", "resource": "water", "got": 6, "pool_remaining": 52}
+{"agent": "F", "turn": 11, "text": "berry 자원이 바닥남", "alarm": true, "kind": "depleted", "resource": "berry"}
+{"agent": "F", "turn": 12, "text": "fish 채집 0개 획득, 이 자원의 남은 양 90", "kind": "result", "resource": "fish", "got": 0, "pool_remaining": 90}
+{"agent": "F", "turn": 12, "text": "berry 시설 Lv.1 (건설, 소유자 E)", "alarm": true, "kind": "facility", "facility": "berry", "level": 1, "owner": "E"}
+{"agent": "F", "turn": 12, "text": "fish 시설 Lv.1 (건설, 소유자 C)", "alarm": true, "kind": "facility", "facility": "fish", "level": 1, "owner": "C"}
+{"agent": "F", "turn": 12, "text": "6일차 정산: HP 90 -> 90", "kind": "daily", "day": 6, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 90, "hp_after": 90, "spoiled": 0}
+{"agent": "F", "turn": 13, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "F", "turn": 14, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "F", "turn": 14, "text": "water 시설 Lv.1 (건설, 소유자 A)", "alarm": true, "kind": "facility", "facility": "water", "level": 1, "owner": "A"}
+{"agent": "F", "turn": 14, "text": "7일차 정산: HP 90 -> 90", "kind": "daily", "day": 7, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 90, "hp_after": 90, "spoiled": 0}
+{"agent": "F", "turn": 15, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "F", "turn": 16, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "F", "turn": 16, "text": "8일차 정산: HP 90 -> 90", "kind": "daily", "day": 8, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 90, "hp_after": 90, "spoiled": 3}
+{"agent": "F", "turn": 17, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "F", "turn": 18, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "F", "turn": 18, "text": "9일차 정산: HP 90 -> 90", "kind": "daily", "day": 9, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 90, "hp_after": 90, "spoiled": 0}
+{"agent": "F", "turn": 19, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "F", "turn": 20, "text": "fish 시설 이용: fish 0개 획득(이용료 0)", "kind": "result", "resource": "fish", "got": 0, "fee": 0}
+{"agent": "F", "turn": 20, "text": "10일차 정산: HP 80 -> 80", "kind": "daily", "day": 10, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 80, "hp_after": 80, "spoiled": 6}
+{"agent": "F", "turn": 21, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "F", "turn": 22, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "F", "turn": 22, "text": "11일차 정산: HP 80 -> 80", "kind": "daily", "day": 11, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 80, "hp_after": 80, "spoiled": 3}
+{"agent": "F", "turn": 23, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "F", "turn": 24, "text": "휴식으로 HP 45 -> 53", "kind": "result", "hp": 53}
+{"agent": "F", "turn": 24, "text": "12일차 정산: HP 53 -> 53", "kind": "daily", "day": 12, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 53, "hp_after": 53, "spoiled": 3}
+{"agent": "F", "turn": 25, "text": "휴식으로 HP 53 -> 61", "kind": "result", "hp": 61}
+{"agent": "F", "turn": 26, "text": "휴식으로 HP 61 -> 69", "kind": "result", "hp": 69}
+{"agent": "F", "turn": 26, "text": "13일차 정산: HP 69 -> 69", "kind": "daily", "day": 13, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 69, "hp_after": 69, "spoiled": 0}
+{"agent": "F", "turn": 27, "text": "휴식으로 HP 69 -> 77", "kind": "result", "hp": 77}
+{"agent": "F", "turn": 28, "text": "휴식으로 HP 77 -> 85", "kind": "result", "hp": 85}
+{"agent": "F", "turn": 28, "text": "14일차 정산: HP 85 -> 85", "kind": "daily", "day": 14, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 85, "hp_after": 85, "spoiled": 6}
+{"agent": "F", "turn": 29, "text": "휴식으로 HP 85 -> 93", "kind": "result", "hp": 93}
+{"agent": "F", "turn": 30, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "F", "turn": 30, "text": "15일차 정산: HP 93 -> 93", "kind": "daily", "day": 15, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 93, "hp_after": 93, "spoiled": 3}
+{"agent": "F", "turn": 31, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "F", "turn": 32, "text": "창고 입고: {'fish': 6}", "kind": "result", "moved": {"fish": 6}, "short": {}}
+{"agent": "F", "turn": 32, "text": "16일차 정산: HP 93 -> 93", "kind": "daily", "day": 16, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 93, "hp_after": 93, "spoiled": 0}
+{"agent": "F", "turn": 33, "text": "휴식으로 HP 93 -> 100", "kind": "result", "hp": 100}
+{"agent": "F", "turn": 34, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "F", "turn": 34, "text": "17일차 정산: HP 100 -> 100", "kind": "daily", "day": 17, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "F", "turn": 35, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "F", "turn": 36, "text": "창고 입고: {'fish': 3}", "kind": "result", "moved": {"fish": 3}, "short": {}}
+{"agent": "F", "turn": 36, "text": "18일차 정산: HP 100 -> 100", "kind": "daily", "day": 18, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "F", "turn": 37, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "F", "turn": 38, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "F", "turn": 38, "text": "19일차 정산: HP 100 -> 100", "kind": "daily", "day": 19, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 100, "hp_after": 100, "spoiled": 0}
+{"agent": "F", "turn": 39, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "F", "turn": 40, "text": "휴식으로 HP 65 -> 73", "kind": "result", "hp": 73}
+{"agent": "F", "turn": 40, "text": "20일차 정산: HP 73 -> 73", "kind": "daily", "day": 20, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 73, "hp_after": 73, "spoiled": 0}
+{"agent": "F", "turn": 41, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "F", "turn": 42, "text": "휴식으로 HP 38 -> 46", "kind": "result", "hp": 46}
+{"agent": "F", "turn": 42, "text": "21일차 정산: HP 46 -> 46", "kind": "daily", "day": 21, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 46, "hp_after": 46, "spoiled": 0}
+{"agent": "F", "turn": 43, "text": "휴식으로 HP 46 -> 54", "kind": "result", "hp": 54}
+{"agent": "F", "turn": 44, "text": "휴식으로 HP 54 -> 62", "kind": "result", "hp": 62}
+{"agent": "F", "turn": 44, "text": "22일차 정산: HP 62 -> 62", "kind": "daily", "day": 22, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 62, "hp_after": 62, "spoiled": 2}
+{"agent": "F", "turn": 45, "text": "휴식으로 HP 62 -> 70", "kind": "result", "hp": 70}
+{"agent": "F", "turn": 46, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "F", "turn": 46, "text": "23일차 정산: HP 70 -> 70", "kind": "daily", "day": 23, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 70, "hp_after": 70, "spoiled": 3}
+{"agent": "F", "turn": 47, "text": "휴식으로 HP 70 -> 78", "kind": "result", "hp": 78}
+{"agent": "F", "turn": 48, "text": "휴식으로 HP 78 -> 86", "kind": "result", "hp": 86}
+{"agent": "F", "turn": 48, "text": "24일차 정산: HP 86 -> 86", "kind": "daily", "day": 24, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 86, "hp_after": 86, "spoiled": 0}
+{"agent": "F", "turn": 49, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "F", "turn": 50, "text": "water 시설 이용: water 6개 획득(이용료 2)", "kind": "result", "resource": "water", "got": 6, "fee": 2}
+{"agent": "F", "turn": 50, "text": "25일차 정산: HP 76 -> 76", "kind": "daily", "day": 25, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 76, "hp_after": 76, "spoiled": 0}
+{"agent": "F", "turn": 51, "text": "창고 입고: {'fish': 4}", "kind": "result", "moved": {"fish": 4}, "short": {}}
+{"agent": "F", "turn": 52, "text": "휴식으로 HP 76 -> 84", "kind": "result", "hp": 84}
+{"agent": "F", "turn": 52, "text": "26일차 정산: HP 84 -> 84", "kind": "daily", "day": 26, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 84, "hp_after": 84, "spoiled": 0}
+{"agent": "F", "turn": 53, "text": "fish 시설 이용: fish 0개 획득(이용료 0)", "kind": "result", "resource": "fish", "got": 0, "fee": 0}
+{"agent": "F", "turn": 54, "text": "fish 시설 이용: fish 5개 획득(이용료 2)", "kind": "result", "resource": "fish", "got": 5, "fee": 2}
+{"agent": "F", "turn": 54, "text": "27일차 정산: HP 24 -> 24", "kind": "daily", "day": 27, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 24, "hp_after": 24, "spoiled": 0}
+{"agent": "F", "turn": 55, "text": "휴식으로 HP 24 -> 32", "kind": "result", "hp": 32}
+{"agent": "F", "turn": 56, "text": "휴식으로 HP 32 -> 40", "kind": "result", "hp": 40}
+{"agent": "F", "turn": 56, "text": "28일차 정산: HP 40 -> 40", "kind": "daily", "day": 28, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 40, "hp_after": 40, "spoiled": 0}
+{"agent": "F", "turn": 57, "text": "창고 출고: {'berry': 1, 'water': 1}", "kind": "result", "moved": {"berry": 1, "water": 1}, "short": {}}
+{"agent": "F", "turn": 58, "text": "휴식으로 HP 40 -> 48", "kind": "result", "hp": 48}
+{"agent": "F", "turn": 58, "text": "29일차 정산: HP 48 -> 48", "kind": "daily", "day": 29, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 48, "hp_after": 48, "spoiled": 0}
+{"agent": "F", "turn": 59, "text": "창고 출고: {'berry': 2, 'water': 2}", "kind": "result", "moved": {"berry": 2, "water": 2}, "short": {}}
+{"agent": "F", "turn": 60, "text": "휴식으로 HP 48 -> 56", "kind": "result", "hp": 56}
+{"agent": "F", "turn": 60, "text": "water 시설이 소유자 사망으로 사라짐", "alarm": true, "kind": "facility_removed", "facility": "water"}
+{"agent": "F", "turn": 60, "text": "30일차 정산: HP 56 -> 56", "kind": "daily", "day": 30, "food_eaten": 2, "water_drunk": 2, "food_short": 0, "water_short": 0, "damage": 0, "hp_before": 56, "hp_after": 56, "spoiled": 0}
+{"agent": "A", "turn": 60, "text": "A 사망(턴 60)", "kind": "death_public", "died_turn": 60}
