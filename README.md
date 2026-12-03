@@ -41,21 +41,21 @@ python scripts/simulate.py --team coop --seeds 3 --log-dir logs/sim --log-first 
 
 ### 선택: 실행 결과를 Google Sheets 한 행에 기록
 
-`google_sheets.export.example.json`을 `google_sheets.export.json`으로 복사한다. 현재 예시는 팀 운영 시트와 `team_v1` 양식을 가리킨다. 이 설정 파일과 서비스 계정 JSON은 `.gitignore` 대상이다. 서비스 계정 이메일에 해당 스프레드시트의 편집 권한도 공유해야 한다.
+`google_sheets.export.json` 로컬 설정 파일을 준비하고 `spreadsheet_id`를 실제 대상 시트 ID로 지정한다. 양식은 `team_v1`이다. 설정 파일은 Git에 포함하지 않으며 팀의 설정 절차는 `SHEETS_INBOX.md`를 따른다. 기본 인증은 데스크톱 OAuth이며 `oauth_client.json`을 준비하고 `python scripts\sheets_login.py --config .\google_sheets.export.json`으로 최초 로그인한다. 실제 설정과 인증 파일은 Git에서 제외된다. 서비스 계정 방식을 사용하는 경우 해당 계정에 스프레드시트 편집 권한이 필요하다.
 
 `team_v1`은 `01_실험·실행관리`을 **읽기 전용 실행 ID 등록부**로 사용한다. 등록되지 않은 실행에는 어떤 탭에도 새 행을 만들지 않으며, 등록 후 같은 CLI로 재전송한다. `02_결과요약`·`03_결과상세`의 같은 실행 ID 기존 행만 갱신하고, `04_에이전트소감`은 계산된 실행 ID와 에이전트 순번이 모두 맞는 행만 갱신한다. `01`, `06_결과분석`, `※오류정리`는 수정하지 않는다.
 
 `truth.jsonl`의 `encounter.defeated`를 사건 단위로 성공/실패(`성공 / 실패`)로 세고, 실제 성공한 `craft` 이벤트만 도구 생성으로 센다. 그룹 조우는 엔진이 사건당 한 `encounter` 행만 남기므로 참여자 수로 중복 계산하지 않는다. 팀 양식의 `02` 도구 총계 및 `03` 도구 종류별 상세는 모두 성공 이벤트 수 기준이며, 상세 표기는 `5(A, B, C, G, H)`처럼 괄호 앞 공백 없이 작성한다.
 
-```powershell
-# 기존 로그를 Google 인증 없이 점검
+```cmd
+REM 기존 로그를 Google 인증 없이 점검
 python scripts\export_sheets.py logs\llm_mixed_v1_s1_20261202_215126 --dry-run --config .\google_sheets.export.json
 
-# 명시적으로 한 번 전송/재전송
+REM 명시적으로 한 번 전송/재전송
 python scripts\export_sheets.py logs\llm_mixed_v1_s1_20261202_215126 --config .\google_sheets.export.json
 
-# 이후 실행에서 로그 저장이 끝날 때만 자동 전송 (PowerShell 현재 세션)
-$env:GOOGLE_SHEETS_EXPORT_CONFIG = (Resolve-Path .\google_sheets.export.json)
+REM 이후 실행에서 로그 저장이 끝날 때만 자동 전송 (enabled: true 필요)
+set "GOOGLE_SHEETS_EXPORT_CONFIG=%CD%\google_sheets.export.json"
 python scripts\run_llm.py --mock --turns 12
 ```
 
@@ -63,11 +63,13 @@ python scripts\run_llm.py --mock --turns 12
 
 | 시트 탭·열 | 원본 | 처리 |
 | --- | --- | --- |
-| `02_결과요약` E:AG | `meta.json`, `summary.json`, `truth.jsonl` | 수치·실행 시간·토큰·사건 합계를 숫자로 기록. A:D 및 특수 에이전트 수는 보존 |
-| `03_결과상세` D:AO | `meta.json`, `truth.jsonl` 마지막 `turn_state` | 생존일/사망원인, 종별 조우 성공·실패, 성공 도구 생성, 시설 사건, 자연 풀 최종량 |
+| `02_결과요약` E:AG | `meta.json`, `summary.json`, `truth.jsonl` | 특수 인원·수치·실행 시간·토큰·사건 합계를 기록. A:D 수식은 보존 |
+| `03_결과상세` D:AU | `meta.json`, `truth.jsonl` 마지막 `turn_state` | 생존일/사망원인, 종별 조우 성공·실패, 성공 도구 생성, 시설 사건, 자연 풀 최종량, A~F 시작 자원 |
 | `04_에이전트소감` D:G | `truth.jsonl`의 저장된 `reflection`, `meta.json` 모델 배정 | 실행 ID와 순번이 모두 맞는 행에만 실제 저장 소감·모델 기록 |
-| `05_특수에이전트` C:E | `meta.json` 또는 설정의 `special_agents` | 기존 `(실행 ID, 에이전트 ID)` 행에서 확인된 필드만 기록 |
+| `05_특수에이전트` C:E | `special_agents` 또는 설정의 `agent_instructions` | 기존 `(실행 ID, 에이전트 ID)` 행에서 확인된 필드만 기록. 예전 G와 새 SP01을 구분 |
 | `06_결과분석` | `truth.jsonl` | 쓰지 않음. dry-run에 객관적 이벤트 후보만 표시 |
+
+집계 기준: 시설 이용 시도는 `unit_start.action_type=facility_use`의 실행 시작 횟수다. 전체 협상은 모든 `negotiation_end`와 시설별 `facility_applicants`를 합산하며, 각 최종 결과만 세어 자유 대화와 중복하지 않는다. 시설 분모는 누적 건설 수가 아닌 최대 동시 존재 수다. 단일 모델 로그의 `model_name`도 인식하며, 소감은 요약 없이 저장 원문을 사용한다(한국어에 깨진 문자가 있으면 저장된 영어 사용). 타살이 발생했지만 별도 약탈 금액이 없으면 약탈 수입을 0으로 덮어쓰지 않고 보존한다. 상세 생존일 열은 현재 시트의 A~H 범위다.
 
 ## 관찰자 UI (실행 화면)
 ```
@@ -180,3 +182,13 @@ python -m uvicorn server24.app:app --host 127.0.0.1 --port 8024
 
 이전 CLI/환경변수 설정은 구형 API와 호환을 위해 남겨 두었지만, 새 웹 실행은 화면에서 명시한 선택이 우선한다.
 서버 재시작 및 `Ctrl+F5` 새로고침 후 사용한다.
+
+## 개인 기억·종료 소감 (`v24-p5` 통합본)
+
+- 일반 의사결정에는 최근 8일 요약과 별도로 자신의 공격·살해 결과, 피격, 완료된 거래·시설 추가 대금, 사망 조사를 장기 기록으로 제공한다. 중요 사건은 일일 요약 개수나 최근 메모 10개 제한으로 사라지지 않는다.
+- 종료 소감에는 이번 판 전체의 개인 기억을 날짜·개수·문자 수 제한 없이 제공한다. 마지막 행동 결과 및 사망 직전 피격처럼 다음 계획 호출이 없어 읽지 못했던 본인 통지도 포함한다.
+- 다른 주민의 비공개 통지와 연구자 전체 진실 로그는 전달하지 않는다. 타인의 발언은 SOCIAL, 본인 메모는 INFERENCE로 구분한다. 이전 판 기억과 이번 판 기록도 별도 표시한다.
+- 기존 회귀는 여전히 이전 판의 소감·사망 원인만 전달한다. 과거 실험 로그나 이미 생성된 소감을 소급 수정하지 않는다.
+- 프롬프트 버전이 바뀌었으므로 서버 재시작 후 새 실험에 적용한다. 이전 프롬프트 버전 체크포인트의 이어하기는 기존 호환성 검사에서 거절된다. 전체 개인 기록을 사용하는 종료 호출은 입력 토큰이 늘어날 수 있다.
+- 공격·피해량·행동 우선순위와 대응 행동 지침은 변경하지 않는다. 모든 주민에게 공통 적용한 기억 개선에 따라 이후 의사결정은 달라질 수 있다.
+- 통합본은 main의 맨손 석재 채집·한국어 출력 교정과 이 기억 개선을 함께 포함한다. 양쪽 브랜치가 서로 다른 변경에 `v24-p4`를 사용했으므로 통합본은 `v24-p5`로 식별한다.

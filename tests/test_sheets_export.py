@@ -37,10 +37,53 @@ def test_zero_events_is_valid_not_a_missing_log(tmp_path):
     assert result.tool_by_success_events == "0()"
 
 
+def test_single_model_web_logs_keep_reflections_and_legacy_special_role():
+    from aiworld24.sheets_export import _agent_model, _special_agents, _reflection_text
+    from aiworld24.special_agents import G_SOLE_SURVIVOR_PROMPT
+    meta = {"model_name": "gpt-6-luna", "agents": {"G": {}},
+            "config": {"agent_instructions": {"G": G_SOLE_SURVIVOR_PROMPT}}}
+    assert _agent_model(meta, "G") == "gpt-6-luna"
+    assert _agent_model({**meta, "agent_models": {"A": {"model": "other"}}}, "G") is None
+    special = _special_agents(meta)
+    assert len(special) == 1 and special[0]["agent_id"] == "G"
+    assert special[0]["prompt"] == G_SOLE_SURVIVOR_PROMPT
+    assert special[0]["name"] == "단독 생존 추구형"
+    text = _reflection_text({"environment": "Original environment", "environment_ko": "깨진\ufffd번역",
+                             "others": {"A": {"opinion": "Original opinion", "opinion_ko": "깨진\ufffd번역"}}})
+    assert text == ("Original environment", "A: Original opinion")
+
+
 def test_missing_log_is_distinct_from_zero(tmp_path):
     (tmp_path / "meta.json").write_text(json.dumps({"run_id": "run-1"}), encoding="utf-8")
     with pytest.raises(ExportError, match="Missing truth log"):
         aggregate_run(tmp_path)
+
+
+def test_team_counts_execution_attempts_all_negotiations_and_peak_facilities(tmp_path):
+    _write_run(tmp_path, [
+        {"type": "run_start", "initial_resources": {"A": {"water": 6, "berry": 6, "fish": 0, "wood": 0, "stone": 0}}},
+        {"type": "build", "facility": "water", "level": 1, "turn": 1, "agent": "A"},
+        {"type": "build", "facility": "berry", "level": 1, "turn": 2, "agent": "B"},
+        {"type": "facility_removed", "kind": "berry"},
+        {"type": "build", "facility": "fish", "level": 1, "turn": 3, "agent": "A"},
+        *[{"type": "unit_start", "action_type": "facility_use"} for _ in range(3)],
+        {"type": "facility_use", "success": True},
+        {"type": "facility_use", "success": False},
+        {"type": "action_failed", "action": "facility_use", "reason": "already used"},
+        {"type": "negotiation_end", "context": "scarcity", "ok": False},
+        {"type": "negotiation_end", "context": "group_reward", "ok": True},
+        {"type": "facility_applicants", "chosen": "A"},
+        {"type": "turn_state", "pools": dict.fromkeys(("water", "berry", "fish", "wood", "stone"), 0)},
+    ])
+    (tmp_path / "meta.json").write_text(json.dumps({"agents": {"A": {"alive": True}}}), encoding="utf-8")
+    (tmp_path / "summary.json").write_text(json.dumps({"turns": 3, "survivors": 1,
+        "facilities_alive": 2, "facilities_built": 3, "murders": 1}), encoding="utf-8")
+    result = aggregate_team_run(tmp_path)
+    assert result.summary["시설 이용 시도 횟수"] == 3
+    assert result.summary["전체 협상 시도 횟수"] == 3
+    assert result.summary["전체 협상 성공 횟수"] == 2
+    assert result.summary["최종 건설 시설 갯수\n(최종 건설 갯수 / 최대 건설 갯수)"] == "2/2"
+    assert "약탈 수입" not in result.summary  # absence of a loot event is not proof of zero
 
 
 def test_tool_value_is_not_selected_without_confirmed_basis(tmp_path):

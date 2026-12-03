@@ -134,16 +134,26 @@ def test_the_translation_call_is_tiny_has_no_game_system_prompt_and_is_logged_wi
     assert rt.by_tag["ko_fill:plan"]["calls"] == 6
 
 
-def test_no_translation_call_when_the_korean_summary_already_has_hangul_even_with_a_stray_hanja():
+def test_mixed_language_summary_is_repaired_without_changing_the_action():
     be = KoPlan(1)
     be.ko_value = "물을 채集하기 위해 물을 긷는다"
     eng, rt = llm_game(be, turns=1)
     eng.run()
-    assert not fill_calls(rt)
+    assert rt.by_tag["ko_fill:plan"]["calls"] == 6
     w = [x for x in eng.events if x["type"] == "ko_warning" and x["field"] == "plan.ko"]
-    assert len(w) == 6 and all(x["issues"] == {"han": ["集"]} and x["text"].endswith("긷는다") for x in w)
+    assert not w
     th = [x for x in eng.events if x["type"] == "agent_thought"]
-    assert all(x["ko"] == "물을 채集하기 위해 물을 긷는다" and "ko_auto" not in x for x in th)      # 고치지 않는다
+    assert all(x["ko"] == "모의 한국어 번역입니다." and x["ko_auto"] for x in th)
+    assert len([x for x in eng.events if x["type"] == "plan"]) == 6
+
+
+def test_failed_mixed_language_repair_keeps_original_and_warning():
+    be = NoKoFill(1)
+    be.ko_value = "물을 确保한다"
+    eng, rt = llm_game(be, turns=1)
+    eng.run()
+    assert all(x["ko"] == be.ko_value for x in eng.events if x["type"] == "agent_thought")
+    assert len([x for x in eng.events if x["type"] == "ko_warning" and x["field"] == "plan.ko"]) == 6
 
 
 def test_empty_ko_is_filled_and_no_call_when_there_is_nothing_to_translate():
@@ -229,6 +239,21 @@ def test_reflection_summary_is_filled_and_marked_per_field():
     assert rt.by_tag["ko_fill:reflect"]["calls"] == 6
 
 
+def test_mixed_language_reflection_is_repaired_per_field():
+    class MixedReflect(MockBackend):
+        def _reflect(self, user, bad):
+            d = super()._reflect(user, False)
+            d["environment_ko"] = "물이 부족한 島입니다."
+            d["others"][0]["opinion_ko"] = "협力했습니다."
+            return d
+    eng, rt = llm_game(MixedReflect(1), turns=1)
+    eng.run()
+    reflections = [x for x in eng.events if x["type"] == "reflection"]
+    assert len(reflections) == 6
+    assert all(x["environment_ko"] == "모의 한국어 번역입니다." and len(x["ko_auto"]) == 2 for x in reflections)
+    assert rt.by_tag["ko_fill:reflect"]["calls"] == 12
+
+
 def test_prompts_tell_the_model_to_write_korean_fields_in_hangul_only():
     eng, rt = llm_game(MockBackend(1), turns=2)
     be = rt.backend
@@ -242,7 +267,7 @@ def test_prompts_tell_the_model_to_write_korean_fields_in_hangul_only():
 
 # ================================================================ 화면 레코드
 def test_view_marks_foreign_characters_auto_fill_and_non_english_originals():
-    be = KoPlan(1)
+    be = NoKoFill(1)
     be.ko_value = lambda user: "물을 채集하기" if "YOU: A." in user else "물을 긷는다"
     be.thought = "水を飲みたい"
     eng, rt = llm_game(be, turns=1)
@@ -268,7 +293,7 @@ def test_view_marks_auto_filled_plans_and_messages_and_reflections():
 
 
 def test_ko_warning_appears_as_a_log_line_in_the_error_group():
-    be = KoPlan(1)
+    be = NoKoFill(1)
     be.ko_value = "물을 채集하기"
     eng, _ = llm_game(be, turns=1)
     eng.run()

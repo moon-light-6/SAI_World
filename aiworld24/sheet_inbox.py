@@ -173,4 +173,3 @@ class InboxWatcher:
                 time.sleep(self.poll_seconds)
         except KeyboardInterrupt:
             self.emit("[STOP] Sheet inbox watcher stopped")
-

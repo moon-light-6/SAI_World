@@ -257,10 +257,10 @@ def test_structural_limits_still_apply_to_the_hidden_list():
     assert set(kinds) == {"berry", "mine"} and kinds["berry"]["to_level"] == 2
 
 
-def test_stone_gather_is_still_listed_only_with_a_pickaxe_known_rule():
+def test_stone_gather_is_listed_without_a_pickaxe():
     e = bare_engine()
     a = e.world.agents["A1"]
-    assert "stone" not in available_actions(e, a, hide_costs=True)["gather"]["resource"]
+    assert "stone" in available_actions(e, a, hide_costs=True)["gather"]["resource"]
     a.inv.equipment["pickaxe"] = 1
     assert "stone" in available_actions(e, a, hide_costs=True)["gather"]["resource"]
 
