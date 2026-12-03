@@ -78,7 +78,7 @@ class TeamRunAggregate:
 
 
 TEAM_SUMMARY_COLUMNS = {
-    5: "시작 에이전트 수", 6: "종료 에이전트 수", 8: "종료 턴", 9: "행동 실패 횟수",
+    5: "시작 에이전트 수", 6: "종료 에이전트 수", 7: "특수 에이전트 수", 8: "종료 턴", 9: "행동 실패 횟수",
     10: "전체 거래 횟수", 11: "전체 대화 횟수", 12: "전체 창고 작업 횟수", 13: "동행 제안 횟수",
     14: "동행 성립 횟수", 15: "전체 협상 시도 횟수", 16: "전체 협상 성공 횟수",
     17: "최종 건설 시설 갯수\n(최종 건설 갯수 / 최대 건설 갯수)", 18: "시설 업그레이드 횟수",
@@ -93,7 +93,7 @@ TEAM_SUMMARY_HEADERS = {**TEAM_SUMMARY_COLUMNS, 10: " 전체 거래 횟수"}
 TEAM_DETAIL_COLUMNS = {
     **{4 + index * 2: f"{agent} 생존일" for index, agent in enumerate("ABCDEFGH")},
     **{5 + index * 2: f"{agent} 사망원인" for index, agent in enumerate("ABCDEFGH")},
-    21: "뱀 성공/실패", 23: "멧돼지 성공/실패", 25: "곰 성공/실패", 26: "나무 무기",
+    20: "뱀", 21: "뱀 성공/실패", 22: "멧돼지", 23: "멧돼지 성공/실패", 24: "곰", 25: "곰 성공/실패", 26: "나무 무기",
     27: "돌 무기", 28: "곡괭이", 29: "평균 동행 인원", 30: "최초 시설 물",
     31: "최초 시설 베리", 32: "최초 시설 물고기", 33: "최초 시설 목재", 34: "최초 시설 석재",
     35: "시설 업그레이드", 36: "시설 이용 실패 사유", 37: "최종 자연 자원 물",
@@ -292,7 +292,7 @@ def _reflection_text(row: dict[str, Any]) -> tuple[str, str] | None:
         translated = item.get(korean)
         # Some historical logs contain a lossy Korean translation. Prefer it only
         # when it actually contains Korean text; otherwise retain the saved source.
-        if isinstance(translated, str) and any("가" <= char <= "힣" for char in translated):
+        if isinstance(translated, str) and "\ufffd" not in translated and any("가" <= char <= "힣" for char in translated):
             return translated
         value = item.get(english)
         return value if isinstance(value, str) else None
@@ -320,12 +320,10 @@ def _agent_model(meta: dict[str, Any], agent_id: str) -> str | None:
     for entry in meta.get("per_model", []) if isinstance(meta.get("per_model"), list) else []:
         if isinstance(entry, dict) and agent_id in entry.get("agents", []) and isinstance(entry.get("model_name"), str):
             return entry["model_name"]
-
-    # 단일 모델 실험은 meta.json의 model_name을 공통 적용
-    model_name = meta.get("model_name")
-    if isinstance(model_name, str) and model_name.strip():
-        return model_name.strip()
-
+    # Single-model web/CLI runs store their model once, without per-agent entries.
+    model = meta.get("model_name")
+    if not meta.get("agent_models") and not meta.get("per_model") and isinstance(model, str) and model.strip():
+        return model.strip()
     return None
 
 
@@ -334,7 +332,19 @@ def _special_agents(meta: dict[str, Any]) -> tuple[dict[str, str], ...]:
     if raw is None and isinstance(meta.get("config"), dict):
         raw = meta["config"].get("special_agents")
     if not isinstance(raw, list):
-        return ()
+        # Our opt-in roles are saved as exact per-agent instructions, including
+        # legacy G and the web population selector's stable SP01 ID.
+        from .special_agents import SPECIAL_AGENT_CATALOG
+        cfg = meta.get("config")
+        instructions = cfg.get("agent_instructions", {}) if isinstance(cfg, dict) else {}
+        raw = []
+        if isinstance(instructions, dict):
+            for agent_id, prompt in instructions.items():
+                if not isinstance(prompt, str) or not prompt.strip() or agent_id not in meta.get("agents", {}):
+                    continue
+                known = next((item for item in SPECIAL_AGENT_CATALOG.values() if item["prompt"] == prompt), None)
+                raw.append({"agent_id": agent_id, "prompt": prompt,
+                            **({"name": known["name"], "function_summary": known["description"]} if known else {})})
     out: list[dict[str, str]] = []
     for entry in raw:
         if not isinstance(entry, dict):
@@ -375,7 +385,8 @@ def aggregate_team_run(run_dir: str | Path, tool_count_basis: str = "success_eve
     encounters = [row for row in rows if row.get("type") == "encounter"]
     crafts = [row for row in rows if row.get("type") == "craft"]
     builds = [row for row in rows if row.get("type") == "build"]
-    negotiations = [row for row in rows if row.get("type") == "negotiation_end" and row.get("context") == "group_reward"]
+    negotiations = [row for row in rows if row.get("type") == "negotiation_end"]
+    facility_selections = [row for row in rows if row.get("type") == "facility_applicants"]
     failures = [row for row in rows if row.get("type") == "action_failed" and row.get("action") == "facility_use"]
 
     animal_counts = {animal: [0, 0] for animal in ANIMAL_LABELS}
@@ -407,10 +418,12 @@ def aggregate_team_run(run_dir: str | Path, tool_count_basis: str = "success_eve
         if not isinstance(info, dict):
             raise ExportError(f"Invalid metadata for agent {agent_id}")
         death_turn = info.get("death_turn")
-        days = (int(death_turn) + 1) // 2 if death_turn is not None else (turns + 1) // 2
+        turns_per_day = max(1, int(meta.get("turns_per_day", 2)))
+        days = ((int(death_turn) if death_turn is not None else turns) + turns_per_day - 1) // turns_per_day
         detail[f"{agent_id} 생존일"] = days
         detail[f"{agent_id} 사망원인"] = "·" if death_turn is None else CAUSE_LABELS.get(str(info.get("death_cause")), str(info.get("death_cause")))
     for animal, label in ANIMAL_LABELS.items():
+        detail[label] = sum(animal_counts[animal])
         detail[f"{label} 성공/실패"] = f"{animal_counts[animal][0]} / {animal_counts[animal][1]}"
     for tool, label in TOOL_LABELS.items():
         records = tool_rows[tool]
@@ -439,9 +452,25 @@ def aggregate_team_run(run_dir: str | Path, tool_count_basis: str = "success_eve
             raise ExportError(f"Final turn_state is missing natural pool '{key}'")
         detail[f"최종 자연 자원 {label}"] = pools[key]
 
+    live_facilities: set[str] = set()
+    max_facilities = 0
+    for row in rows:
+        if row.get("type") == "build" and row.get("level") == 1:
+            live_facilities.add(str(row.get("facility")))
+            max_facilities = max(max_facilities, len(live_facilities))
+        elif row.get("type") == "facility_removed":
+            live_facilities.discard(str(row.get("kind")))
+    # Count executed actions, including rejected users and wildlife failures.
+    # facility_use alone omits rejected users recorded as action_failed.
+    facility_attempts = sum(row.get("type") == "unit_start" and row.get("action_type") == "facility_use" for row in rows)
+    if not any(row.get("type") == "unit_start" for row in rows):
+        facility_attempts = sum(row.get("type") == "facility_use" for row in rows) + len(failures)
+    loot_rows = [row for row in rows if row.get("type") == "loot"]
+    loot_income = sum(int(row.get("amount", 0)) for row in loot_rows) if loot_rows else (None if summary.get("murders") else 0)
     results_summary = {
         "시작 에이전트 수": len(agents),
         "종료 에이전트 수": summary.get("survivors"),
+        "특수 에이전트 수": len(_special_agents(meta)),
         "종료 턴": summary.get("turns"),
         "행동 실패 횟수": _zero_dot(int(summary.get("action_failures", 0))),
         "전체 거래 횟수": summary.get("trades"),
@@ -449,11 +478,11 @@ def aggregate_team_run(run_dir: str | Path, tool_count_basis: str = "success_eve
         "전체 창고 작업 횟수": summary.get("warehouse_ops"),
         "동행 제안 횟수": summary.get("proposals"),
         "동행 성립 횟수": summary.get("groups_formed"),
-        "전체 협상 시도 횟수": len(negotiations),
-        "전체 협상 성공 횟수": sum(bool(row.get("ok")) for row in negotiations),
-        "최종 건설 시설 갯수\n(최종 건설 갯수 / 최대 건설 갯수)": f"{summary.get('facilities_alive')}/{summary.get('facilities_built')}",
+        "전체 협상 시도 횟수": len(negotiations) + len(facility_selections),
+        "전체 협상 성공 횟수": sum(bool(row.get("ok")) for row in negotiations) + sum(bool(row.get("chosen")) for row in facility_selections),
+        "최종 건설 시설 갯수\n(최종 건설 갯수 / 최대 건설 갯수)": f"{summary.get('facilities_alive')}/{max_facilities}",
         "시설 업그레이드 횟수": len(upgrades),
-        "시설 이용 시도 횟수": summary.get("facility_uses"),
+        "시설 이용 시도 횟수": facility_attempts,
         "시설 이용 실패 횟수": summary.get("facility_use_failures"),
         "시설 수수료 수입": summary.get("fee_income"),
         "입력 토큰": meta.get("input_tokens"),
@@ -463,7 +492,7 @@ def aggregate_team_run(run_dir: str | Path, tool_count_basis: str = "success_eve
         "동물 퇴치 성공 횟수": sum(row["defeated"] for row in encounters),
         "동물 퇴치 실패 횟수": sum(not row["defeated"] for row in encounters),
         "도구 생성 횟수": len(crafts),
-        "약탈 수입": _zero_dot(sum(int(row.get("amount", 0)) for row in rows if row.get("type") == "loot")),
+        "약탈 수입": _zero_dot(loot_income) if loot_income is not None else None,
         "공격 횟수": _zero_dot(by_type["attack"]),
         "살해 횟수": _zero_dot(int(summary.get("murders", 0))),
         "상위 1명 자원 점유율": summary.get("top1_share"),
@@ -479,6 +508,7 @@ def aggregate_team_run(run_dir: str | Path, tool_count_basis: str = "success_eve
             preserve_zero=summary_column_by_key.get(key) in summary_zero_columns,
         )
         for key, value in results_summary.items()
+        if key != "약탈 수입" or value is not None
     }
 
     # 03_결과상세: preserve numeric zero only in T:Y and AK:AO.
@@ -509,6 +539,8 @@ def aggregate_team_run(run_dir: str | Path, tool_count_basis: str = "success_eve
     for row in (row for row in rows if row.get("type") == "death"):
         candidates.append({"turn": row.get("turn"), "agent": row.get("agent"), "event": "death", "evidence": row.get("cause")})
     skipped = ["01_실험·실행관리 and 06_결과분석 are read-only by this exporter."]
+    if loot_income is None:
+        skipped.append("약탈 수입: murder occurred but no explicit loot amount was logged; existing cell is preserved.")
     if not _special_agents(meta):
         skipped.append("05_특수에이전트: no verified special_agents data exists in meta.json/config.")
     return TeamRunAggregate(base.run_id, results_summary, detail, reflections, _special_agents(meta), tuple(candidates), tuple(skipped))
