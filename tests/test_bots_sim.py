@@ -52,7 +52,8 @@ def check_invariants(e: Engine, turn_events: list[dict]) -> None:
         assert len(solo) == len(set(solo))
     for x in turn_events:
         if x["type"] == "group_gather":
-            assert sum(x["allocation"].values()) == x["actual"]         # 분배 합계 = 실제 지급량
+            # 분배 합계 = 실제로 나눠 준 양. 동행분배협상이 실패하면 나머지를 버리므로(사용자 결정) given <= actual
+            assert sum(x["allocation"].values()) == x["given"] <= x["actual"]
 
 
 def run_checked(e: Engine) -> None:

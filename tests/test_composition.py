@@ -371,7 +371,10 @@ def set_env(monkeypatch, **kw):
     for s in "ABCDEF":
         for k in (f"agent_{s}", f"AGENT_{s}", f"{s}_count", f"{s}_COUNT"):
             monkeypatch.delenv(k, raising=False)
-    for k, v in {**KEYS, "agent_A": "claude-haiku-5-5", "agent_B": "gemini-2.5-flash", "A_count": "3", "B_count": "3", **kw}.items():
+    # CLI 의 load_env 는 비어 있는 값만 .env 에서 채우므로, 지운 C~F 개수가 로컬 .env 값으로 되살아나지 않게 0 으로 고정한다
+    unused = {f"{s}_count": "0" for s in "CDEF"}
+    for k, v in {**KEYS, "agent_A": "claude-haiku-5-5", "agent_B": "gemini-2.5-flash", "A_count": "3", "B_count": "3",
+                 **unused, **kw}.items():
         monkeypatch.setenv(k, v)
 
 
