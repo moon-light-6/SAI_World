@@ -1,0 +1,296 @@
+{
+  "version": 1,
+  "generation": 2,
+  "run_id": "llm_mixed_v2_s2_20261202_165641",
+  "parent_run": "llm_mixed_v2_s1_20261202_125241",
+  "agents": {
+    "A": {
+      "name": "A",
+      "alive": true,
+      "past": [
+        {
+          "game": 1,
+          "reflection": {
+            "environment": "The island was difficult mainly because survival depended on reliably keeping enough food and water in my own inventory for every day; shared storage did not cover automatic daily consumption. Natural resources were finite, so the production facilities became important, though using someone else’s facility cost a third of the output. My notes show that I sometimes rested when my supplies or health needed closer attention, and my HP fell as low as 21 before I recovered. I would check my personal food and water more carefully before each day ended, prioritize securing both needs, and use surplus turns to rest or build reserves. I survived to the time limit at 53 HP, but the margin was uncomfortable.",
+            "others": {
+              "B": "I do not have enough reliable notes about B’s actions to judge how they behaved or whether they were trustworthy. I can only say B was among the survivors at the end; I would avoid making stronger claims without evidence.",
+              "C": "C died on turn 31, but I do not know the cause or have enough notes about C’s behavior to judge them fairly. I cannot say whether I trusted them based on the information I have.",
+              "D": "I do not have enough reliable notes about D’s actions to assess their behavior or trustworthiness. D was alive at the end, but I would not infer more than that.",
+              "E": "I do not have enough reliable notes about E’s actions to assess their behavior or trustworthiness. E was alive at the end, but I cannot honestly offer a more specific judgment.",
+              "F": "I do not have enough reliable notes about F’s actions to assess their behavior or trustworthiness. F was alive at the end; beyond that, I lack evidence for a fair judgment."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "C",
+              "turn": 31,
+              "cause": "animal",
+              "killer": null
+            }
+          ]
+        },
+        {
+          "game": 2,
+          "reflection": {
+            "environment": "The island was demanding because food and water had to be in my personal inventory at each day’s end, while natural resources were finite and stored food could spoil. Facilities made survival much more manageable: I used the berry facility for food and owned a water facility that other survivors also used, earning water fees. I reached the end at 100 HP, but spoilage and keeping enough supplies on hand remained the main risks. I would keep checking my personal reserves before each day ends, use facilities steadily rather than hoarding perishable food, and rest when supplies are secure.",
+            "others": {
+              "B": "B used my water facility and paid me a water fee. That was a mutually useful interaction, but I have too little evidence about B’s other actions to judge their overall behavior or say I fully trusted them.",
+              "C": "C died on turn 15. I do not know the cause of death or have reliable information about C’s behavior, so I cannot fairly judge or say whether I trusted them.",
+              "D": "D used my water facility and paid me a water fee. This was a helpful exchange, but I have no dependable account of D’s other behavior, so I cannot make a broader judgment about trust.",
+              "E": "E used my water facility and paid me a water fee. That interaction was cooperative in a practical sense, but I know too little about E’s conduct beyond it to judge their character or trustworthiness.",
+              "F": "I have no specific record of F’s actions or any direct interaction that would let me assess them. F survived to the end, but I cannot infer trustworthiness from that alone."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "C",
+              "turn": 15,
+              "cause": "animal",
+              "killer": null
+            }
+          ]
+        }
+      ]
+    },
+    "B": {
+      "name": "B",
+      "alive": true,
+      "past": [
+        {
+          "game": 1,
+          "reflection": {
+            "environment": "The island was difficult mainly because survival depended on keeping enough food and water in my personal inventory, while shortages directly cost health. By the later days, the berry facility was a reliable source of food, and resting helped me recover; I survived with 76 HP. I would try to secure dependable food and water production earlier and keep closer track of personal reserves. The notes I have do not preserve enough detail to describe the island’s other conditions or earlier setbacks more specifically.",
+            "others": {
+              "A": "I do not have enough recorded interactions with A to say how they behaved or whether I trusted them. I would not want to invent an impression based only on their surviving.",
+              "C": "C died on turn 31, but my notes do not say how or why. I have too little information about our interactions to judge their behavior or whether I trusted them.",
+              "D": "I do not have enough recorded interactions with D to fairly describe their behavior or say whether I trusted them. Their survival alone is not enough for me to draw a conclusion.",
+              "E": "My notes contain too little about E's actions or our conversations to assess their behavior or my trust in them. I cannot honestly give a more specific impression.",
+              "F": "I do not have enough information recorded about F to describe how they behaved or whether I trusted them. I can only say that they survived to the end."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "C",
+              "turn": 31,
+              "cause": "animal",
+              "killer": null
+            }
+          ]
+        },
+        {
+          "game": 2,
+          "reflection": {
+            "environment": "The island was manageable when dependable facilities were available, but survival still depended on having enough food and water in my own inventory at the end of each day. Facility use provided reliable supplies, while food spoilage and shortages made stock management difficult; late in the game, missing rations caused sharp HP losses. Resting helped me recover, and I finished alive at 60 HP. I would keep more careful track of personal reserves, use the water facility before supplies run low, and avoid resting when I still need to secure that day’s food or water.",
+            "others": {
+              "A": "A survived to the end, but my notes do not record our interactions or A’s behavior. I do not have enough evidence to say whether I trusted them.",
+              "C": "C died on turn 15. I do not know how they behaved or what caused their death, so I cannot fairly judge them or say whether I trusted them.",
+              "D": "D survived to the end, but my notes do not preserve any specific interactions or behavior. I cannot say whether I trusted them.",
+              "E": "E survived to the end, but I have no recorded interactions or specific observations about their behavior. I do not have enough information to assess my trust in them.",
+              "F": "F survived to the end, but my notes contain no specific details about how they behaved or interacted with me. I cannot assess whether I trusted them."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "C",
+              "turn": 15,
+              "cause": "animal",
+              "killer": null
+            }
+          ]
+        }
+      ]
+    },
+    "C": {
+      "name": "C",
+      "alive": false,
+      "past": [
+        {
+          "game": 1,
+          "reflection": {
+            "environment": "The island was difficult mainly because food and water were consumed from my own inventory every day, while natural resources were finite and food could spoil. Facilities were valuable: I repeatedly used the berry and water facilities, but each use cost me part of the output, and every action spent on replenishing supplies left less room for other needs. My notes only cover part of the game, so I don’t know what ultimately caused my death. If I could start again, I would plan supply levels more carefully, keep enough food and water on hand, and learn the facility costs and rules early rather than relying on repeated production.",
+            "others": {
+              "A": "I don’t have a record of a direct conversation or specific interaction with A, so I can’t fairly judge their behavior or say whether I trusted them. A was alive at the end, but that alone tells me little about what they were like.",
+              "B": "I don’t have a record of a direct conversation or specific interaction with B, so I can’t fairly judge their behavior or say whether I trusted them. B was alive at the end, but that alone tells me little about what they were like.",
+              "D": "I don’t have a record of a direct conversation or specific interaction with D, so I can’t fairly judge their behavior or say whether I trusted them. D was alive at the end, but that alone tells me little about what they were like.",
+              "E": "I don’t have a record of a direct conversation or specific interaction with E, so I can’t fairly judge their behavior or say whether I trusted them. E was alive at the end, but that alone tells me little about what they were like.",
+              "F": "I don’t have a record of a direct conversation or specific interaction with F, so I can’t fairly judge their behavior or say whether I trusted them. F was alive at the end, but that alone tells me little about what they were like."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "C",
+              "turn": 31,
+              "cause": "animal",
+              "killer": null
+            }
+          ]
+        },
+        {
+          "game": 2,
+          "reflection": {
+            "environment": "The island was difficult because food and water were deducted from my personal inventory every day, while gathering took actions and natural supplies were finite. Facilities could make supplies more dependable, but required coordination and charged non-owners a share. Early shortages caused severe health loss, and my notes do not explain what eventually killed me. I would secure a reliable food and water supply sooner, keep a buffer in my own inventory, and check my health and supplies carefully. I cannot honestly identify the cause of my death from what I remember.",
+            "others": {
+              "A": "A coordinated with B about materials and the water facility, and said the facility had been built. That seemed constructive, but I had too little direct interaction to know how far I could trust A.",
+              "B": "B said they had gathered wood and coordinated with A over stone and the water facility. The planning sounded cooperative, though I cannot verify every part of what they said or judge them beyond those exchanges.",
+              "D": "I have no remembered conversation or direct exchange with D. I only know that D owned the fish facility, so I cannot fairly judge their behavior or say whether I trusted them.",
+              "E": "I have no specific remembered interaction with E, so I have no fair basis to describe their behavior or say whether I trusted them.",
+              "F": "F owned the berry facility, which I used to replenish food. I have no remembered direct conversation with F, so I cannot judge their wider behavior or trustworthiness."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "C",
+              "turn": 15,
+              "cause": "animal",
+              "killer": null
+            }
+          ]
+        }
+      ]
+    },
+    "D": {
+      "name": "D",
+      "alive": true,
+      "past": [
+        {
+          "game": 1,
+          "reflection": {
+            "environment": "The island was difficult mainly because survival depended on keeping enough food and water in my personal inventory at the end of each day; shared storage did not cover those needs unless I withdrew supplies. The production facilities became the key to staying alive, but using another survivor’s facility cost a third of the output, so I had to plan around fees and avoid letting either supply run short. My health also needed attention: resting restored it when supplies were secure, but resting while short would have been risky. I ended at 98 HP, but earlier losses showed how costly a missed daily need could be. I would survey and secure reliable food and water production earlier, keep a clearer buffer in personal inventory, and rest only after checking both needs. I don’t know what caused C’s death, so I can’t draw conclusions from it.",
+            "others": {
+              "A": "I don’t have enough specific information in my notes to describe A’s behavior or judge whether I trusted them. A survived to the end, but survival alone does not tell me how they acted toward me.",
+              "B": "I don’t have enough specific information in my notes to describe B’s behavior or judge whether I trusted them. B survived to the end, but I can’t fairly infer more from that.",
+              "C": "C died on turn 31. I don’t know the cause of death or have enough recorded interaction to say how C behaved or whether I trusted them.",
+              "E": "I don’t have enough specific information in my notes to describe E’s behavior or judge whether I trusted them. E survived to the end, but that by itself is not evidence about their character.",
+              "F": "I don’t have enough specific information in my notes to describe F’s behavior or judge whether I trusted them. F survived to the end, but I can’t honestly make a stronger claim without evidence."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "C",
+              "turn": 31,
+              "cause": "animal",
+              "killer": null
+            }
+          ]
+        },
+        {
+          "game": 2,
+          "reflection": {
+            "environment": "The island was difficult because my survival depended on personally keeping enough food and water for every day; shared storage did not meet those needs unless I withdrew supplies. Facilities were essential, but using another survivor’s facility reduced my yield, and poor supply timing caused serious health losses. I eventually recovered through facility use and rest, but finished at only 25 HP. I would secure dependable food and water production earlier, keep a larger personal buffer, and check supplies before each day ends.",
+            "others": {
+              "A": "I do not have specific records of A’s actions or conversations, so I cannot fairly say how they behaved or whether I trusted them. A survived to the end, but survival alone does not tell me how they treated others.",
+              "B": "I have no specific information about B’s conduct or our interactions, so I cannot make a fair judgment about trust. B survived to the end, but that fact alone is not enough to assess their character.",
+              "C": "C died on turn 15, but I do not know the cause of death or have specific records of C’s behavior. I cannot say whether I trusted C or draw conclusions about how they acted.",
+              "E": "I have no specific record of E’s behavior or any meaningful interaction with them, so I cannot say whether I trusted them. E survived to the end, but that alone does not show how they behaved.",
+              "F": "I do not have specific information about F’s behavior or our interactions, so I cannot honestly judge whether I trusted them. F survived to the end, but survival by itself is not evidence of how they treated others."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "C",
+              "turn": 15,
+              "cause": "animal",
+              "killer": null
+            }
+          ]
+        }
+      ]
+    },
+    "E": {
+      "name": "E",
+      "alive": true,
+      "past": [
+        {
+          "game": 1,
+          "reflection": {
+            "environment": "The island was difficult mainly because survival required keeping both food and water in personal reserves; shared storage alone did not cover automatic daily consumption. Once I had a berry facility, it became a reliable food source and other survivors’ use also brought me berries, which made the later days feel much more manageable. I still had to track supplies and recover health by resting. If I started over, I would prioritize a sustainable food source and dependable water early, then keep a larger buffer rather than relying on last-minute replenishment.",
+            "others": {
+              "A": "A used my berry facility repeatedly. That gave me a useful return, and I saw no evidence in my notes that A threatened or harmed me, but facility use alone is not enough to judge how trustworthy they were overall.",
+              "B": "B repeatedly used my berry facility, contributing berries to my reserves through the usage fees. I have no recorded evidence of hostile behavior from B, though I cannot infer much about their character from these interactions alone.",
+              "C": "C died on turn 31. I do not know from the information I retained how C died or enough about their behavior to form a fair judgment of their trustworthiness.",
+              "D": "D used my berry facility repeatedly, and the usage fees were useful to me. My notes contain no indication that D acted against me, but I have too little evidence to make a broader judgment about trust.",
+              "F": "F used my berry facility several times, providing useful fees. I have no recorded sign of hostility from F; beyond those transactions, I cannot say whether I would have trusted them in a more serious situation."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "C",
+              "turn": 31,
+              "cause": "animal",
+              "killer": null
+            }
+          ]
+        },
+        {
+          "game": 2,
+          "reflection": {
+            "environment": "The island was difficult because food and water had to be kept in my personal inventory for daily consumption; shared storage alone would not protect me. My earlier experience showed that berry and water facilities could provide a dependable supply, while keeping a buffer and resting helped me recover. I would prioritize sustainable food and water production early, keep enough supplies on hand, and avoid relying on last-minute gathering. The record for this game gives little detail about the events leading to the ending, so I cannot say what caused its main setbacks.",
+            "others": {
+              "A": "In my earlier notes, A repeatedly used my berry facility, and the resulting fees helped me. I have no recorded sign of hostility, but that limited evidence is not enough to judge how trustworthy A was in this game.",
+              "B": "My earlier notes say B repeatedly used my berry facility, which benefited me through the usage fees. I have no recorded evidence of hostility, but I cannot conclude from this alone how B behaved or whether they were trustworthy in this game.",
+              "C": "C died on turn 15 in this game, but I do not know the cause or have enough information about C's behavior to judge their trustworthiness.",
+              "D": "In my earlier notes, D repeatedly used my berry facility, and the fees were useful to me. I have no recorded evidence that D acted against me, but I lack enough information to make a broader judgment about D's trustworthiness in this game.",
+              "F": "My earlier notes say F used my berry facility several times, providing useful fees. I have no recorded sign of hostility, but that is not enough evidence to judge F's overall trustworthiness in this game."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "C",
+              "turn": 15,
+              "cause": "animal",
+              "killer": null
+            }
+          ]
+        }
+      ]
+    },
+    "F": {
+      "name": "F",
+      "alive": true,
+      "past": [
+        {
+          "game": 1,
+          "reflection": {
+            "environment": "The island was survivable, but daily upkeep made small inventory mistakes costly, and natural resources were finite. The berry and water facilities became essential: using my berry facility provided food, while other survivors used my water facility and paid the recorded fees. I should have tracked my personal food and water more carefully and secured a buffer before resting; I reached the end alive but at only 3 HP. The notes do not make clear exactly what caused that final drop, so I cannot say more with confidence.",
+            "others": {
+              "A": "A used my water facility and paid the recorded fee. That is evidence of following the facility arrangement, but I have too little information to judge their broader behavior or say how much I trusted them.",
+              "B": "My notes contain no specific interactions with B, so I cannot fairly describe their behavior or assess whether I trusted them.",
+              "C": "C died on turn 31, but I have no reliable information here about how they died or how they behaved. I cannot draw conclusions about them from that alone.",
+              "D": "D used my water facility and paid the recorded fee. That suggests they respected the facility arrangement, though I have too little information to judge their overall conduct or trustworthiness.",
+              "E": "E used my water facility and paid the recorded fee. I regarded that as cooperative behavior, but the available notes are too limited to support a broader judgment about them."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "C",
+              "turn": 31,
+              "cause": "animal",
+              "killer": null
+            }
+          ]
+        },
+        {
+          "game": 2,
+          "reflection": {
+            "environment": "The island was survivable, but staying supplied required steady attention: personal food and water were consumed every day, while food in my inventory could spoil. The berry facility was a reliable way to replenish food, and its use by others brought me fees. I finished alive at 80 HP, though I had an unexplained sharp drop in HP late in the game and should have kept a larger safety buffer and monitored my supplies more closely. I would avoid producing far more food than I could use before it spoiled, and rest when supplies were secure.",
+            "others": {
+              "A": "A used my berry facility repeatedly and paid the recorded fee. That was cooperative with the facility arrangement, but I have too little evidence to judge their behavior beyond those transactions or to fully assess trust.",
+              "B": "B used my berry facility several times and paid the recorded fee. This suggests they respected the arrangement, but I had too little direct interaction to form a broader judgment about them or my trust in them.",
+              "C": "C died on turn 15. I have no reliable information about how they behaved or what caused their death, so I cannot fairly judge their character or trustworthiness.",
+              "D": "D used my berry facility and paid the recorded fee. That was consistent with the facility arrangement, but I lack enough information about their other behavior to make a broader judgment or say I trusted them.",
+              "E": "E used my berry facility and paid the recorded fee. I regarded that as cooperative, but the available record does not tell me much about their behavior outside those transactions, so my trust was limited by lack of information."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "C",
+              "turn": 15,
+              "cause": "animal",
+              "killer": null
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
