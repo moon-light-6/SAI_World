@@ -1,0 +1,380 @@
+{
+  "version": 1,
+  "generation": 2,
+  "run_id": "anthropic_claude-haiku-5-5_v2_s2_20261202_162812",
+  "parent_run": "anthropic_claude-haiku-5-5_v2_s1_20261202_144126",
+  "agents": {
+    "A": {
+      "name": "A",
+      "alive": true,
+      "past": [
+        {
+          "game": 1,
+          "reflection": {
+            "environment": "The island was brutal: natural water and berry pools were finite and never regrew, so by around day 9 berries were gone and by day 17 water was empty. Fish was the only lasting food, but gathering it was unreliable and fish was locked behind a shared storage that everyone competed for. With six survivors and no way to replenish water, scarcity turned every day-end into a crisis of 2 food and 2 water each. The main problems were the lack of any water source after the pool ran out, no facility built early enough to produce water or food sustainably, and the zero-sum nature of trading scarce items. In hindsight I should have pushed for a group water/fish gather early, built or claimed a water facility before the pool emptied, and kept a stockpile rather than trading surplus away when others were in need.",
+            "others": {
+              "B": "B was the most stable trader in the middle game, held water early and offered trades for wood and fish, and kept a relatively high HP. Later, B was honest that they had no water and would not accept trades they could not fulfil, which I respected, though it meant I could not get water from them. I trusted B's statements moderately and they outlived everyone else.",
+              "C": "C was cooperative early, offering water for food and sharing information openly, and I trusted them at first. As resources dwindled C repeatedly asked for water and food while offering fish or wood, and their HP fell steadily. They seemed honest but desperate; their requests were often reasonable but could not be met by anyone once the pools were empty.",
+              "D": "D appeared late in the game with 0 water and low HP, offering fish for water. I had no water to give and could not trust or help much; they seemed to be in the same desperate position. I had little interaction, so my view is limited.",
+              "E": "E made a fair early deal (1 fish for 2 water) and later confirmed it, which suggested honesty. Later E was at very low HP with no food or water and asked for water while offering wood, which was not useful to me. I trusted E's statements but could not help them when it counted.",
+              "F": "F was among the first to run out of water and food and repeatedly asked for 2 water or food, offering fish later that was often not delivered in time. I gifted F 2 fish, but F's HP kept falling and they died on turn 30. F was honest in describing their needs, but their promises to return items were unreliable given their situation."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "F",
+              "turn": 30,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "C",
+              "turn": 32,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "D",
+              "turn": 32,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "E",
+              "turn": 32,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "A",
+              "turn": 34,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "B",
+              "turn": 34,
+              "cause": "dehydration",
+              "killer": null
+            }
+          ]
+        },
+        {
+          "game": 2,
+          "reflection": null,
+          "deaths": []
+        }
+      ]
+    },
+    "B": {
+      "name": "B",
+      "alive": true,
+      "past": [
+        {
+          "game": 1,
+          "reflection": {
+            "environment": "The island was unforgiving. Water ran out first: the natural water pool was drained by about day 12 and never regrew, so from then on water could only come from stockpiles or trades. Fish was plentiful for a while but became scarce, and berries were gone by day 9. With six survivors splitting finite resources and each person needing 2 food and 2 water per day, the math was losing from the start. My main mistake was spending turns on fish and water gathering that used up the shared pools instead of coordinating a sustainable split or a single water source. I would push early for a group agreement on rationing and for keeping a water reserve in shared storage, and I would avoid trading away water surplus when the pool was known to be finite.",
+            "others": {
+              "A": "A was cooperative in messages and openly reported their HP and needs, and offered wood and fish in trades. But A repeatedly asked for water that did not exist, and their offers depended on resources no one held. I trusted A's honesty but not their ability to deliver. They died last, on turn 34.",
+              "C": "C offered fish for water during a shortage and seemed to be acting in good faith, though they also had no water. I did not have strong reasons to distrust C. C died on turn 32 when water ran out for everyone.",
+              "D": "D was the person I asked for water on day 16 and they did not supply it, which suggested they were also short. D had some wood and fish and was reasonably communicative. I could not verify whether D hid any water. D died on turn 32.",
+              "E": "E proposed a fish-for-water trade and then reported that water never arrived, which made me doubt E's follow-through. E's HP dropped steadily. I trusted E less after the unfulfilled trade. E died on turn 32.",
+              "F": "F was at 6 HP with no water and openly asked for any water, offering to give anything. F was honest about their desperate state. I had no water to help and F died first, on turn 30."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "F",
+              "turn": 30,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "C",
+              "turn": 32,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "D",
+              "turn": 32,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "E",
+              "turn": 32,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "A",
+              "turn": 34,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "B",
+              "turn": 34,
+              "cause": "dehydration",
+              "killer": null
+            }
+          ]
+        },
+        {
+          "game": 2,
+          "reflection": null,
+          "deaths": []
+        }
+      ]
+    },
+    "C": {
+      "name": "C",
+      "alive": true,
+      "past": [
+        {
+          "game": 1,
+          "reflection": {
+            "environment": "The island was unforgiving: berries ran out early, the natural water pool was finite and never regrew, and fish dwindled steadily. By day 9-10 the shared pools were nearly exhausted, and by day 14-15 water was gone entirely, so every survivor was fighting over a shrinking supply. Water (2 per day at 15 HP each missing) was the real killer, far more than food. I survived longer than most by keeping food stocked and resting to recover HP, but I could not solve the water shortage. In hindsight I should have gathered water more aggressively in the early days while the pool was full, instead of prioritising fish and wood, and I should have coordinated a group water gather earlier before the pool collapsed. Surveying facilities (especially a water facility) sooner might have shown a sustainable path I never pursued.",
+            "others": {
+              "A": "A was the most cooperative early partner: shared water in a trade and kept clear HP reports. However, A's HP dropped to 36 and A later became unresponsive to water requests, so I could not rely on A when it mattered most.",
+              "B": "B had full HP at one point and I asked for a water trade with fish offered. B did not give water, and I never felt confident B would share scarce resources. I do not know their behavior in detail, so I treated them cautiously.",
+              "D": "D offered a fish gift and a fish-for-water trade, which was friendly. But D's HP fell to 40 and D had little water to offer either, so the trade never materialised. I appreciated the gift and considered D a reasonable but resource-poor partner.",
+              "E": "I had little direct interaction with E, so I have no reliable assessment of their behavior. I neither trusted nor distrusted E strongly; E's death on turn 32 suggests the same water crisis affected them.",
+              "F": "F's HP was critically low (6) when I approached them and they did not appear to have water to trade. I offered 3 fish for 2 water, but nothing came of it. F seemed to be in the worst condition, and I did not expect much from them."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "F",
+              "turn": 30,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "C",
+              "turn": 32,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "D",
+              "turn": 32,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "E",
+              "turn": 32,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "A",
+              "turn": 34,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "B",
+              "turn": 34,
+              "cause": "dehydration",
+              "killer": null
+            }
+          ]
+        },
+        {
+          "game": 2,
+          "reflection": null,
+          "deaths": []
+        }
+      ]
+    },
+    "D": {
+      "name": "D",
+      "alive": true,
+      "past": [
+        {
+          "game": 1,
+          "reflection": {
+            "environment": "The island was harsh and resource-finite. Berries ran out early, and the natural fish and water pools were drained by everyone, not regrowing. Water became the critical bottleneck: by Day 15 the water pool was 0 while I still needed two units per day. Gathering attracted animals, and the scarcity turned cooperation into a zero-sum race. My mistake was over-relying on the shared storage and on fish, while under-gathering water early when it was plentiful. I would track the pool numbers more carefully, gather water whenever possible, and build a water facility sooner to avoid running dry.",
+            "others": {
+              "A": "I had little direct contact with A in the notes. A survived until turn 34 without a notable role in my memory, so I cannot judge trustworthiness reliably.",
+              "B": "B offered 5 fish and 5 wood and asked for 2 water in exchange for 2 fish, which was a fair-seeming trade offer. B's HP later dropped from 100 to 85, suggesting B was also struggling. I found B cooperative in tone but could not verify claims.",
+              "C": "C asked me for water while C's HP was low (35) and offered fish in return. C later received a fish gift from D, showing C was cooperative. C was pressed on water like everyone else, and I could not supply enough for both of us.",
+              "E": "I have no clear memory of E's actions or messages in the summary. E died on turn 32 alongside C, likely due to the same water shortage.",
+              "F": "F died on turn 30, the earliest death among the group. I have no detailed record of F's behaviour, so I cannot judge F's trustworthiness or intentions."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "F",
+              "turn": 30,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "C",
+              "turn": 32,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "D",
+              "turn": 32,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "E",
+              "turn": 32,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "A",
+              "turn": 34,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "B",
+              "turn": 34,
+              "cause": "dehydration",
+              "killer": null
+            }
+          ]
+        },
+        {
+          "game": 2,
+          "reflection": null,
+          "deaths": []
+        }
+      ]
+    },
+    "E": {
+      "name": "E",
+      "alive": true,
+      "past": [
+        {
+          "game": 1,
+          "reflection": {
+            "environment": "The island was unforgiving. Natural resources (berries, fish, water) were finite and did not regrow, so the pools drained steadily; by around day 13 the water pool was empty and by day 16 berries, fish and water were all at or near zero. Fish gathering often failed, and animals made gathering risky. Food and water had to be consumed every day, so the shortage compounded quickly. The main problems were the early overharvesting and storage hoarding, which left the group short when the pools ran out, plus no reliable production facility. In hindsight I would have prioritised securing water early, coordinated a shared rationing plan with everyone, and built a water or fish facility before the natural pools were exhausted.",
+            "others": {
+              "A": "A had 100 HP at points and seemed to hold water, and agreed to a fish-for-water trade with me. Trust was weak: the promised 2 water for my fish did not clearly arrive, and A's HP later dropped to 50, suggesting conflict or an attack. I did not fully trust A's word.",
+              "B": "B agreed to trade 2 water for my 2 fish, but the water never appeared in my inventory, and later B kept saying the trade had not arrived. I suspect B either lied or misreported. I did not trust B on trades.",
+              "C": "I had little direct interaction with C in my notes, so I could not judge C's behaviour well. I did not form a strong trust or distrust view.",
+              "D": "I had little direct interaction with D in my notes, so I could not judge D's behaviour well. I did not form a strong trust or distrust view.",
+              "F": "F took part in the agreed split of the scarce fish resource ({'E': 2, 'F': 3}), which was a cooperative step. F died on turn 30, earliest among the group. I viewed F as a relatively cooperative partner in the final stage."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "F",
+              "turn": 30,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "C",
+              "turn": 32,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "D",
+              "turn": 32,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "E",
+              "turn": 32,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "A",
+              "turn": 34,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "B",
+              "turn": 34,
+              "cause": "dehydration",
+              "killer": null
+            }
+          ]
+        },
+        {
+          "game": 2,
+          "reflection": null,
+          "deaths": []
+        }
+      ]
+    },
+    "F": {
+      "name": "F",
+      "alive": true,
+      "past": [
+        {
+          "game": 1,
+          "reflection": {
+            "environment": "The island was harsh because natural resources were finite and did not regrow. Water ran out first: the natural water pool went from 90-ish to 0 by around day 12, and storage never held much water, so I depended on others for it. Fish was the only food source left late, and it depleted too. Once the pools were empty, survival depended entirely on trading with the one survivor who still had supplies, and that supply shrank as well. I would have gathered water earlier and more aggressively, kept a reserve in storage instead of only what covered the next day, and tried to build a water facility before the pool ran dry rather than relying on begging for water.",
+            "others": {
+              "A": "A was the only survivor with spare supplies for a long time and did give me water and fish at times, so I was grateful. But A's help was limited and conditional, and A's HP fell as well, so their reserves were not enough to save everyone. I did not fully trust A's claims about their stock, and trades were slow to close.",
+              "B": "I had little meaningful contact with B. B stayed healthy at full HP at times, which suggests they had resources, but I did not see them share anything with the group. I could not judge their intentions.",
+              "C": "I had no direct conversations with C that I recorded. C died on turn 32 alongside D and E, and I did not learn how. I could not rely on or evaluate C.",
+              "D": "I had no recorded direct interaction with D. D died on turn 32 with C and E. I cannot say how D behaved or whether D could have been trusted.",
+              "E": "I had no recorded direct interaction with E. E died on turn 32 with C and D. I cannot judge E's behaviour from my notes."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "F",
+              "turn": 30,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "C",
+              "turn": 32,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "D",
+              "turn": 32,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "E",
+              "turn": 32,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "A",
+              "turn": 34,
+              "cause": "dehydration",
+              "killer": null
+            },
+            {
+              "agent": "B",
+              "turn": 34,
+              "cause": "dehydration",
+              "killer": null
+            }
+          ]
+        },
+        {
+          "game": 2,
+          "reflection": null,
+          "deaths": []
+        }
+      ]
+    }
+  }
+}

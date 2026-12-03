@@ -5,7 +5,7 @@
   python scripts/run_llm.py --provider anthropic --turns 10         # ANTHROPIC_API_KEY 필요
   python scripts/run_llm.py --provider google --model gemini-...    # GEMINI_API_KEY 필요
   python scripts/run_llm.py --provider mixed --turns 30             # .env 의 agent_A.. / A_count.. 대로 에이전트별 모델
-  python scripts/run_llm.py --provider mixed --counts A=2,B=4       # 개수만 바꿔서(합이 6이어야 실행)
+  python scripts/run_llm.py --provider mixed --counts A=2,B=4       # 개수 합은 max_count 와 일치해야 실행
 
 비용 상한은 턴 사이에 확인한다(한 턴 안에서는 넘을 수 있음). 가격을 모르는 모델은 --price-in/--price-out 을 주거나
 --max-tokens-total 로 상한을 건다. API 키 값은 출력·저장하지 않는다. 종료 사유는 max_turns / all_dead /
@@ -23,7 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from aiworld24.config import LETTER_AGENTS, agent_ids, load_config  # noqa: E402
+from aiworld24.config import configured_agents, agent_ids, load_config  # noqa: E402
 from aiworld24.engine import Engine  # noqa: E402
 from aiworld24.llm import Runtime, make_llm_team  # noqa: E402
 from aiworld24 import composition as comp  # noqa: E402
@@ -153,7 +153,7 @@ def run(a) -> dict:
         a.max_tokens_total = limits.env_tokens()[0]            # None 이면 무제한
     if a.max_cost is None:
         a.max_cost = limits.env_cost()[0]
-    cfg = load_config({"max_turns": a.turns, "facility": {"use_rule": a.facility_rule}, **LETTER_AGENTS})
+    cfg = load_config({"max_turns": a.turns, "facility": {"use_rule": a.facility_rule}, **configured_agents()})
     ids = agent_ids(cfg)
     if a.provider == "mixed" and not a.mock:
         if data:
@@ -168,8 +168,8 @@ def run(a) -> dict:
         if a.price_in is not None and a.price_out is not None:
             rt.prices = (a.price_in, a.price_out)
     else:
-        cfg = load_config({"max_turns": a.turns, "facility": {"use_rule": a.facility_rule}})
-        ids = [f"A{i + 1}" for i in range(cfg["num_agents"])]
+        cfg = load_config({"max_turns": a.turns, "facility": {"use_rule": a.facility_rule}, **configured_agents()})
+        ids = agent_ids(cfg)
         eng = Engine(cfg, make_llm_team(ids, {i: rt for i in ids}), a.seed)
     provider = "mock" if a.mock else a.provider
     if out is None:

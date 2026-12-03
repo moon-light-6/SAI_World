@@ -1,14 +1,14 @@
-"""에이전트별 모델 구성(.env). 6명이 서로 다른 모델을 쓰게 한다.
+"""에이전트별 모델 구성(.env 또는 화면 입력).
 
 .env 예:
     agent_A = claude-haiku-5-5     # 모델 슬롯 A 에 쓸 모델 (claude* / gpt* / gemini* / grok*, 또는 `공급자:모델`)
     agent_B = gemini-2.5-flash
     A_count = 3                    # 슬롯 A 모델을 쓰는 에이전트 수(기본 0)
     B_count = 3
-    # 슬롯은 A~F 6개. 개수의 합은 에이전트 수(6)와 정확히 같아야 하고, 아니면 실행하지 않는다.
+    # 슬롯은 A~Z. 개수의 합은 max_count 와 정확히 같아야 한다.
 
-이 값은 서버를 처음 켤 때의 초기값이며, 화면에서 개수를 바꿔 시작할 수 있다(모델 이름은 .env 에서만 정한다).
-에이전트는 슬롯 순서대로 배정한다: A 슬롯 개수만큼 A1.. 부터, 그다음 B 슬롯 …
+이 값은 화면의 초기값이며, 모델 이름과 개수 모두 화면에서 수정할 수 있다.
+에이전트는 슬롯 순서대로 배정한다: A 슬롯 개수만큼 A.. 부터, 그다음 B 슬롯 …
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 from .llm_backends import PROVIDERS, env_first, parse_model_spec
 
-SLOTS = "ABCDEF"
+SLOTS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
 @dataclass
@@ -58,7 +58,7 @@ def _get(env, name: str) -> str | None:
 
 
 def read_composition(env=None) -> list[Slot]:
-    """.env(환경변수)에서 슬롯 A~F 의 모델과 초기 개수를 읽는다. 잘못된 값은 slot.error 에 담는다."""
+    """.env(환경변수)에서 모델 슬롯 A~Z 의 모델과 초기 개수를 읽는다."""
     out = []
     for s in SLOTS:
         raw_model, raw_count = _get(env, f"agent_{s}"), _get(env, f"{s}_count")
@@ -88,7 +88,7 @@ def check(slots: list[Slot], counts: dict[str, int], num_agents: int, env=None) 
             return s.error
     for k in counts:
         if k not in SLOTS:
-            return f"알 수 없는 슬롯 '{k}' (A~F 만 있습니다)"
+            return f"알 수 없는 슬롯 '{k}' (A~Z 만 있습니다)"
     total = 0
     for s in slots:
         n = counts.get(s.slot, 0)

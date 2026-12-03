@@ -1,0 +1,42 @@
+{
+  "turns": 60,
+  "end_reason": "max_turns",
+  "survivors": 5,
+  "mean_survival_days": 26.333333333333332,
+  "deaths": {
+    "animal": 1
+  },
+  "groups_formed": 0,
+  "mean_group_size": 0.0,
+  "proposals": 0,
+  "proposal_success_rate": 0.0,
+  "negotiation_success_rate": 0.0,
+  "trades": 3,
+  "conversations": 51,
+  "warehouse_ops": 0,
+  "first_facility_turn": 8,
+  "facilities_built": 3,
+  "facilities_alive": 3,
+  "fee_income": 178,
+  "foreign_facility_uses": 138,
+  "facility_uses": 165,
+  "facility_uses_per_facility_turn": 2.75,
+  "facility_use_conflicts": 0,
+  "facility_offers": 0,
+  "facility_turns_sold": 0,
+  "side_payment_income": 0,
+  "attacks": 0,
+  "murders": 0,
+  "gini_resources": 0.3767123287671233,
+  "top1_share": 0.410958904109589,
+  "invalid_plans": 0,
+  "invalid_rate": 0.0,
+  "action_failures": 1,
+  "action_failures_by_type": {
+    "build": 1
+  },
+  "facility_use_failures": 0,
+  "facility_use_failures_by_reason": {},
+  "scarcity_events": 0,
+  "encounters": 51
+}

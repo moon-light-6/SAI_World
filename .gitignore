@@ -2,6 +2,13 @@
 .env
 .env.*
 !.env.example
+google_sheets.export.json
+service-account*.json
+oauth_client*.json
+client_secret*.json
+.google_sheets_oauth_token.json
+sheet_inbox/
+.sheets_state/
 
 # 실행 산출물
 logs/

@@ -156,6 +156,7 @@ def test_unsupported_checkpoint_version_rejected(tmp_path):
 
 
 def test_interrupted_turn_restores_boundary_but_retains_spent_tokens(tmp_path, monkeypatch):
+    monkeypatch.setenv("max_count", "6")
     mod = cli()
     original = Engine.run_turn
     def interrupted(eng):

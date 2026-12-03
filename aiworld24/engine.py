@@ -60,6 +60,8 @@ class Engine:
                   turns_per_day=self.cfg["turns_per_day"], facility_rule=self.cfg["facility"]["use_rule"],
                   agents={a.id: {"name": a.name} for a in self.world.agents.values()},
                   pools_max={k: p.max_amount for k, p in self.world.pools.items()},
+                  initial_resources={a.id: {k: a.inv.amount(k) for k in FOOD_KINDS + PLAIN_KINDS}
+                                     for a in self.world.agents.values()},
                   state=self.snapshot())
 
     def snapshot(self) -> dict:
