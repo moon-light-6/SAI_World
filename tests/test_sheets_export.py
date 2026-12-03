@@ -5,7 +5,47 @@ from pathlib import Path
 import pytest
 
 from aiworld24.sheet_inbox import InboxWatcher
-from aiworld24.sheets_export import AwaitingRegistration, ExportError, aggregate_run, aggregate_team_run, preview, team_preview
+from aiworld24.sheets_export import AwaitingRegistration, ExportError, aggregate_run, aggregate_team_run, load_config, preview, team_preview
+
+
+def test_load_config_team_v1_does_not_require_sheet_name(tmp_path):
+    config_path = tmp_path / "team.json"
+    config_path.write_text(json.dumps({"schema": "team_v1", "spreadsheet_id": "sheet-id"}), encoding="utf-8")
+
+    config, resolved_path = load_config(config_path)
+
+    assert config["schema"] == "team_v1"
+    assert "sheet_name" not in config
+    assert resolved_path == config_path.resolve()
+
+
+def test_load_config_requires_spreadsheet_id_for_team_v1(tmp_path):
+    config_path = tmp_path / "team.json"
+    config_path.write_text(json.dumps({"schema": "team_v1"}), encoding="utf-8")
+
+    with pytest.raises(ExportError, match="spreadsheet_id"):
+        load_config(config_path)
+
+
+def test_load_config_legacy_requires_sheet_name(tmp_path):
+    config_path = tmp_path / "legacy.json"
+    config_path.write_text(json.dumps({
+        "spreadsheet_id": "sheet-id",
+        "headers": {"run_id": "Run", "animal_encounters": "Encounters", "tool_creation": "Tools"},
+    }), encoding="utf-8")
+
+    with pytest.raises(ExportError, match="sheet_name"):
+        load_config(config_path)
+
+
+def test_load_config_team_v1_rejects_invalid_tool_count_basis(tmp_path):
+    config_path = tmp_path / "team.json"
+    config_path.write_text(json.dumps({
+        "schema": "team_v1", "spreadsheet_id": "sheet-id", "tool_count_basis": "invalid",
+    }), encoding="utf-8")
+
+    with pytest.raises(ExportError, match="tool_count_basis"):
+        load_config(config_path)
 
 
 def _write_run(tmp_path, rows, run_id="run-1"):

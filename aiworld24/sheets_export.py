@@ -591,12 +591,12 @@ def load_config(path: str | Path) -> tuple[dict[str, Any], Path]:
     if not isinstance(config, dict):
         raise ExportError("Google Sheets export config must be a JSON object")
     _require_string(config, "spreadsheet_id")
-    _require_string(config, "sheet_name")
     if config.get("schema") == "team_v1":
         basis = config.get("tool_count_basis", "success_events")
         if basis not in ("success_events", "unique_creators"):
             raise ExportError("team tool_count_basis must be 'success_events' or 'unique_creators'")
         return config, config_path
+    _require_string(config, "sheet_name")
     headers = config.get("headers")
     if not isinstance(headers, dict):
         raise ExportError("Google Sheets config requires a 'headers' object")
