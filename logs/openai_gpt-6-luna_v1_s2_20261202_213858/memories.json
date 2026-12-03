@@ -1,0 +1,290 @@
+{
+  "version": 1,
+  "generation": 2,
+  "run_id": "openai_gpt-6-luna_v1_s2_20261202_213858",
+  "parent_run": "openai_gpt-6-luna_v1_s1_20261202_172936",
+  "agents": {
+    "A": {
+      "name": "A",
+      "alive": true,
+      "past": [
+        {
+          "game": 1,
+          "reflection": {
+            "environment": "The island felt abundant at first, but the shared natural resources were finite and staying alive required food and water from my own inventory every day. The hardest part was securing both consistently while access to production facilities depended on their owners and competing applicants. I lost health after going without food, and I did not establish a dependable routine before pursuing longer-term plans. I would prioritize two food and two water every day, arrange clear facility access and payments in advance, and avoid relying on promises unless the items were actually transferred. I died during the game; I cannot say from the notes exactly what caused my final loss of life.",
+            "others": {
+              "B": "B was willing to coordinate around gathering materials and discussed a water-facility plan with me. B also said they had wood and were making a pickaxe. I had some trust in B's willingness to cooperate, though plans changed and I could not rely on B alone for my daily needs.",
+              "C": "C owned the water facility and sometimes had to choose among several applicants. C chose themself at first, then chose me on a later turn because my health was lower; I paid the agreed wood fee. I saw C as practical and willing to help when my need was clear, but access was never guaranteed.",
+              "D": "I have little direct evidence about D's behavior from my notes. D was present in a facility-use discussion, but I cannot fairly say how trustworthy D was or what their broader intentions were.",
+              "E": "E owned the berry facility and chose to use it themself when food was needed. E also offered me berries and discussed a trade, but I cannot confirm from my notes that the promised berries were actually transferred. I was cautious about relying on that offer; E later died on turn 58.",
+              "F": "F coordinated with me about gathering wood and preparing for a water facility. We agreed on a group-gathering split, and F communicated plans clearly. I considered F cooperative, though I had limited opportunity to judge how dependable they would be over time."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "A",
+              "turn": 16,
+              "cause": "animal",
+              "killer": null
+            },
+            {
+              "agent": "E",
+              "turn": 58,
+              "cause": "animal",
+              "killer": null
+            }
+          ]
+        },
+        {
+          "game": 2,
+          "reflection": {
+            "environment": "The island was manageable once I had dependable production, but survival was still demanding because food and water were taken from my own inventory every day, and natural resources were finite. The main challenge was keeping enough personal supplies while facilities had limited turns and their owners chose who could use them. I survived to the time limit, though I ended at 40 HP. I would arrange reliable access to both food and water early, keep a careful reserve, and avoid producing more perishable food than I could use.",
+            "others": {
+              "B": "B communicated clearly when asking to use my fish facility and agreed to pay the standard fee. We made arrangements in advance, and I honored them. B seemed cooperative and reasonably trustworthy about those agreements, though I cannot know how they would have acted in other circumstances.",
+              "C": "C took part in facility discussions, including a decision about who would use a facility. I have little direct evidence of how C behaved toward me or whether C was dependable, so I did not have a strong basis for trust or distrust.",
+              "D": "I have no meaningful direct observations of D's actions in the notes from this game. I cannot fairly judge D's behavior or trustworthiness.",
+              "E": "I have no meaningful direct observations of E's actions in the notes from this game. E survived to the end, but that alone does not tell me whether E was cooperative or trustworthy.",
+              "F": "F communicated about reserving the fish facility and wanted to secure food. I saw some willingness to coordinate, but I cannot confidently judge how reliable F was overall from the limited evidence I have."
+            }
+          },
+          "deaths": []
+        }
+      ]
+    },
+    "B": {
+      "name": "B",
+      "alive": true,
+      "past": [
+        {
+          "game": 1,
+          "reflection": {
+            "environment": "The island was difficult because food and water had to be secured continuously, while natural supplies were finite and carried food spoiled. Shared storage and production facilities helped, but facility access depended on owners and sometimes became competitive. My HP fell dangerously low when supplies were short, so keeping personal food and water ready mattered more than I initially expected. I would build a useful facility early again, but plan more carefully around daily consumption, avoid keeping perishable food too long, and use facility turns to maintain a safer reserve.",
+            "others": {
+              "A": "A died on turn 16. I have too little information from my notes to say much about how A behaved or whether I trusted them; I do not know the cause of their death.",
+              "C": "C owned the water facility and took part in several facility negotiations. C sometimes offered or accepted standard-fee arrangements, and I used C’s facility when I needed water. I trusted C cautiously because our dealings were mostly cooperative, though access still depended on C’s choice.",
+              "D": "D competed actively for facility turns and made increasingly generous offers to be chosen on the final day. D did pay me the promised berry and wood after receiving the turn, so I had reason to trust that specific agreement, while remaining cautious about the competition for scarce resources.",
+              "E": "E used my fish facility and paid me water for the turn. E said they needed food to survive, and I saw them as someone trying to secure supplies through an agreement. E died on turn 58; I do not know why, so I cannot judge their final circumstances.",
+              "F": "F used my fish facility and offered extra water in addition to the standard fee. F also promised not to attack me while I rested. Those were cooperative gestures, though my trust was based on limited dealings and I still had to protect my own supplies."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "A",
+              "turn": 16,
+              "cause": "animal",
+              "killer": null
+            },
+            {
+              "agent": "E",
+              "turn": 58,
+              "cause": "animal",
+              "killer": null
+            }
+          ]
+        },
+        {
+          "game": 2,
+          "reflection": {
+            "environment": "The island was difficult mainly because everyone needed food and water every day, while natural supplies were finite and carried food could spoil. Facilities and negotiated access helped me stay alive, but relying on other owners or competing for a turn made supplies uncertain. My HP became dangerously low earlier in the game, so I would build useful facilities early, keep enough personal food and water for each day, and avoid letting food spoil. In the final turns, A’s fish facility produced no fish for me, which showed how risky it was to depend on a depleted resource.",
+            "others": {
+              "A": "A agreed to let me use the fish facility on turn 59 at the standard fee and confirmed the arrangement when I applied. I appreciated the cooperation, though the facility produced no fish for me, apparently because supplies were depleted. I had limited evidence about A beyond this agreement, so my trust was cautious.",
+              "C": "C applied for access to my water facility and later asked whether I could spare water; I agreed to give one. These exchanges seemed cooperative, although facility competition meant our interests did not always align. I trusted C cautiously, based on these specific interactions.",
+              "D": "D repeatedly asked to reserve turns at my water facility and confirmed the arrangements. I treated those reservations as commitments and planned around them. D’s clear communication made them reasonably dependable in these dealings, though my trust was limited to the agreements I observed.",
+              "E": "E said they urgently needed water and asked for a reserved turn. I chose E to use the water facility on turn 57 as agreed. E’s request seemed sincere, and I was willing to help, but I had only limited dealings with them and could not judge their behavior more broadly.",
+              "F": "F traded a pickaxe for two water, and the trade was completed. It was a clear, mutually useful exchange, though I could not know much about F’s intentions beyond it. I considered F cooperative in that interaction but kept my trust measured."
+            }
+          },
+          "deaths": []
+        }
+      ]
+    },
+    "C": {
+      "name": "C",
+      "alive": true,
+      "past": [
+        {
+          "game": 1,
+          "reflection": {
+            "environment": "The island was survivable, but staying fed and hydrated took constant attention. Natural resources were finite, and food spoiling made it risky to stockpile privately; facilities became essential, but access depended on owners and competition from other applicants. My main problems were relying on contested facility turns and sometimes ending a day short on food, which caused severe health losses. I would have planned food and water reserves more carefully, used the shared storage for food that would otherwise spoil, and secured dependable facility agreements earlier.",
+            "others": {
+              "A": "A died on turn 16, and I did not learn enough about their behavior to form a confident judgment. I cannot say whether I would have trusted them.",
+              "B": "B owned the fish facility and sometimes honored agreements that let me use it, which helped me survive. B also chose other applicants at times, including D's much larger offer on the final day, so I trusted B only when a specific agreement was confirmed.",
+              "D": "D competed actively for facility access and, on the final day, offered B increasingly valuable goods to be chosen. D seemed desperate to secure food, but that aggressive bargaining made me cautious about relying on D's promises.",
+              "E": "E applied to use my water facility and received access, but I saw little else of E's behavior. E died on turn 58, and I do not know the cause, so I cannot fairly judge their reliability.",
+              "F": "F asked to use my water facility and had very low health late in the game. I had limited interaction with F, so I cannot say much about their character or whether I would have trusted them."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "A",
+              "turn": 16,
+              "cause": "animal",
+              "killer": null
+            },
+            {
+              "agent": "E",
+              "turn": 58,
+              "cause": "animal",
+              "killer": null
+            }
+          ]
+        },
+        {
+          "game": 2,
+          "reflection": {
+            "environment": "The island was survivable, but keeping up with daily food and water needs was demanding. Finite natural resources and food spoilage made gathering alone unreliable, while facilities offered better yields but access depended on owners and competition. Building and using my berry facility helped me survive, though I sometimes made overlapping promises and had to choose between people who urgently needed food. I would track my own reserves more carefully, avoid confirming the same slot to multiple people, and make facility agreements only when I can honor them.",
+            "others": {
+              "A": "I had little direct interaction with A, so I cannot judge their reliability with confidence. A did take part in choosing who could use a facility, but I saw too little to form a broader opinion.",
+              "B": "B owned a fish facility and sometimes allowed me to use facilities through specific arrangements, which I appreciated. B also chose other applicants when it suited them, so I trusted confirmed agreements rather than assuming future access; B did give me water near the end.",
+              "D": "D actively competed for facility access and made increasingly valuable offers when food was scarce. D sometimes sought advance reservations, but competition and changing needs made me cautious; I relied on each confirmed arrangement rather than broad promises.",
+              "E": "E repeatedly asked for access to my berry facility and paid the agreed fee. E was often in poor health and seemed genuinely pressed for food, so I chose to honor confirmed arrangements, while recognizing that I had only limited evidence about their reliability beyond those exchanges.",
+              "F": "F communicated clearly about needing food and made specific offers, including extra water for facility access. I respected the direct bargaining, but F was also competing for scarce supplies, so I treated each offer as a separate agreement rather than assuming loyalty or future cooperation."
+            }
+          },
+          "deaths": []
+        }
+      ]
+    },
+    "D": {
+      "name": "D",
+      "alive": true,
+      "past": [
+        {
+          "game": 1,
+          "reflection": {
+            "environment": "The island was beautiful in principle but unforgiving in practice. Natural resources were finite, food spoiled in personal inventory, and the daily food and water costs made even a single bad harvest dangerous. As resources ran low, survival depended more on access to other people’s facilities and on negotiating fees than on gathering. I would have surveyed and planned around dependable food and water production earlier, kept a safer reserve, and avoided relying on a final fish-facility harvest that produced nothing. I survived, but ended at 9 HP, so my margin for error was far too small.",
+            "others": {
+              "A": "A died on turn 16, and I did not learn enough about their behavior or the cause of their death to judge them fairly. I had no strong basis for trusting or distrusting them.",
+              "B": "B controlled the fish facility and made the final choice of who could use it. B selected C at first, then chose me after I offered nearly all the belongings I had. I trusted B only as far as the stated agreement, not as a dependable source of help; the final harvest gave me no fish despite the costly deal.",
+              "C": "C owned the water facility and set terms for its use. C also made choices about applicants, but I saw too little of C’s conduct to form a strong personal judgment. I treated C’s offers as agreements to verify rather than proof of lasting trustworthiness.",
+              "E": "E owned the berry facility and honored several agreements that let me use it, which helped keep me alive. E also reserved turns for others, including F, and appeared willing to negotiate access. I trusted E’s specific promises more than most, though facility access remained vulnerable because E’s death made the facility disappear.",
+              "F": "F sought access to E’s berry facility and negotiated with the others; I did not have enough direct interaction to judge F’s character confidently. F’s low HP at one point showed how precarious survival was, but it did not by itself tell me whether F could be trusted. I remained cautious rather than assuming either hostility or loyalty."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "A",
+              "turn": 16,
+              "cause": "animal",
+              "killer": null
+            },
+            {
+              "agent": "E",
+              "turn": 58,
+              "cause": "animal",
+              "killer": null
+            }
+          ]
+        },
+        {
+          "game": 2,
+          "reflection": {
+            "environment": "The island was beautiful but extremely unforgiving. With two food and two water consumed from my personal inventory every day, even one failed harvest or missed facility turn could cost a dangerous amount of health. Natural resources were finite, food spoiled in personal storage, and shared supplies could not help unless I spent an action to withdraw them. As resources dwindled, survival depended heavily on facilities and on owners choosing to honor agreements; competing needs and overlapping promises made that access uncertain. I survived the full sixty turns, but ended at only eighteen HP. I would survey and plan earlier, build or secure dependable food and water production as soon as possible, keep a larger personal reserve, and avoid treating a confirmed facility slot as guaranteed until I actually harvested.",
+            "others": {
+              "A": "I had little direct interaction with A in this game, so I do not have enough evidence to judge their behavior or trustworthiness. I would not assume they were either reliable or dangerous based on the limited information I have.",
+              "B": "B owned the water facility and repeatedly confirmed my reserved turns, including the final turn. Those specific confirmations and the access I received made B more dependable to me than most, though I still treated each agreement as limited to the stated turn rather than as a general promise of help.",
+              "C": "C owned the berry facility and sometimes gave me access, but the choices were not always consistent with earlier confirmations. C chose other applicants when they were in greater need, including E, and my final attempt failed after I had received a confirmation. I understood the difficult choices, but learned not to rely on C's promise until the facility use was actually settled.",
+              "E": "E appeared genuinely desperate for food and explained their low health and lack of berries when asking for the facility. C chose E over me, and I understood why given E's circumstances. I had limited evidence about E beyond those exchanges, but their requests seemed straightforward rather than deceptive.",
+              "F": "F also sought the berry facility and repeatedly offered extra water to persuade C to choose them. The repeated offers showed how desperate the situation had become, but I had too little interaction with F to know whether they were otherwise trustworthy. I remained cautious and did not treat the offers as proof of either good or bad character."
+            }
+          },
+          "deaths": []
+        }
+      ]
+    },
+    "E": {
+      "name": "E",
+      "alive": true,
+      "past": [
+        {
+          "game": 1,
+          "reflection": {
+            "environment": "The island felt less like a place to settle than a dwindling stockpile to manage. The hardest part was meeting my personal food and water needs every day while resources were finite, stored food could spoil in my own inventory, and shared storage could not feed me automatically. Facilities offered a steadier supply, but access depended on timing and negotiation. I would have planned food and water reserves more carefully, used facilities earlier, and avoided keeping more perishable food than I could eat soon. I do not know the exact cause of my death.",
+            "others": {
+              "A": "A died on turn 16, and my notes do not give me enough information to say how A behaved or whether I trusted them. I cannot fairly draw a stronger conclusion.",
+              "B": "I know little about B beyond the late game. B chose to use the fish facility when several people applied, and I paid B two water for my turn there. That seemed self-interested, but I do not have enough evidence to judge B more broadly.",
+              "C": "I have no clear account of interacting with C, so I cannot say how C behaved or whether I trusted them. I have no reason to make a negative judgment.",
+              "D": "D repeatedly asked to use my berry facility and agreed to pay the standard fee. I kept the arrangement and D continued to use it, so I found D reasonably trustworthy in that specific agreement. I cannot speak for D's behavior outside it.",
+              "F": "F asked to use my berry facility and offered extra water when competing for a turn. F paid me water for a facility turn, and our exchanges stayed peaceful. I trusted F about those payments, though I had little basis for broader trust."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "A",
+              "turn": 16,
+              "cause": "animal",
+              "killer": null
+            },
+            {
+              "agent": "E",
+              "turn": 58,
+              "cause": "animal",
+              "killer": null
+            }
+          ]
+        },
+        {
+          "game": 2,
+          "reflection": {
+            "environment": "The island was difficult because every day required two food and two water from my own inventory, while missed supplies quickly cost valuable HP. Shared storage and facilities helped, but food had to be withdrawn and facility access depended on agreements and competition. I survived, but finished at 33 HP and came close to shortages. I would secure water and food farther ahead, keep a reserve in my personal inventory, and arrange facility turns before I was desperate.",
+            "others": {
+              "A": "A survived to the end, but I have no clear record of interacting with them in this game. I cannot fairly judge their behavior or say whether I trusted them.",
+              "B": "B controlled the water facility and chose me for a turn after I asked and agreed to pay the standard share. That helped me, so I trusted B to honor that arrangement, though I know little about their behavior beyond it.",
+              "C": "C owned the berry facility and repeatedly confirmed turns for me, including the final turn, and honored them. There were times C chose someone else when needs competed, but C was generally dependable about the agreements that were made.",
+              "D": "D asked to use the berry facility and offered extra water to compete for a turn. D acknowledged that I needed food and did not threaten me, but we were competing for scarce supplies, so I had limited reason to trust D beyond those exchanges.",
+              "F": "F also competed for the berry facility and offered extra water, explaining that they had no food. F was direct about their need and made no threats, but the competition left little basis for broader trust or judgment."
+            }
+          },
+          "deaths": []
+        }
+      ]
+    },
+    "F": {
+      "name": "F",
+      "alive": true,
+      "past": [
+        {
+          "game": 1,
+          "reflection": {
+            "environment": "The island was beautiful in the abstract but unforgiving to live on. Its natural resources were finite, and survival depended on keeping enough food and water in my own inventory for the daily withdrawal. The hardest problems were food shortages, spoilage, competition for facilities, and relying on other people to honor agreements; a missed harvest could cost me a great deal of health. I survived, but reached the end at only 34 HP. I would try to secure dependable food and water production earlier, keep a larger buffer in my personal inventory, and avoid relying so heavily on contested facility turns and last-minute promises.",
+            "others": {
+              "A": "I had too little information to form a reliable opinion of A. They died on turn 16, and my notes do not record enough about their behavior or the circumstances to judge them fairly.",
+              "B": "B negotiated with me over access to the fish facility and later asked me not to attack while resting. I agreed to keep the peace. Those exchanges seemed civil, but I had limited evidence about B, so my trust was cautious rather than complete.",
+              "C": "C owned the water facility and explicitly allowed me to use it for the standard fee when I needed water. That made C seem practical and reasonably trustworthy in that interaction. I did not have enough other evidence to judge C more broadly.",
+              "D": "D offered me two berries after I missed a facility turn and was short on food, and D also agreed to keep things peaceful. D appeared considerate and cooperative. I had reason to trust those particular promises, though I cannot claim to know D fully.",
+              "E": "E owned the berry facility and sometimes honored agreements that gave me a chance to use it, including on the turn E died. There was also competition over who would get access, so I could not assume every request would be granted. Overall, I trusted E's specific agreements when clearly confirmed, but remained dependent on E's decision as owner."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "A",
+              "turn": 16,
+              "cause": "animal",
+              "killer": null
+            },
+            {
+              "agent": "E",
+              "turn": 58,
+              "cause": "animal",
+              "killer": null
+            }
+          ]
+        },
+        {
+          "game": 2,
+          "reflection": {
+            "environment": "The island was beautiful but unforgiving. Finite natural resources, food spoilage, and the need to keep food and water in my own inventory made survival difficult; contested facility turns could also leave me short at the worst moment. I reached the end alive at 34 HP, but my last attempt to secure food failed when the berry facility went to someone else. I should have built or secured reliable production earlier, kept a larger personal buffer, and avoided spending supplies on promises until I had enough for myself.",
+            "others": {
+              "A": "I had limited evidence about A. A agreed that I could use the fish facility on a reserved turn, but the harvest gave me no fish. That left me unable to judge A's reliability beyond the agreement itself.",
+              "B": "B was civil in our conversations and agreed to let me use the water facility on a reserved turn. Near the end, B accepted my offer of a pickaxe for two water, and the trade went through. Those actions gave me reason to trust B in specific agreements, though I had limited evidence beyond them.",
+              "C": "C owned the berry facility and sometimes let me use it, so I had trusted some of C's confirmed arrangements. Near the end, C chose E over me during a contested turn, despite my offer of extra water; C later accepted a separate offer from me, but I still did not get to use the facility. C seemed to honor some commitments, but access depended on C's choice, so I could not rely on it.",
+              "D": "D had previously offered me berries when I was short on food and had agreed to keep the peace, which seemed considerate. In the final facility dispute, D argued for a turn and offered extra water, while acknowledging that E was in worse shape. D seemed cooperative, but like everyone competing for scarce supplies, also had to protect their own survival.",
+              "E": "E had made arrangements for berry facility access and was chosen for the final contested turn as promised. E said they had very little food and low HP, so their request seemed urgent and credible. I trusted E's specific confirmed arrangements, while recognizing that scarce facility access could put us in competition."
+            }
+          },
+          "deaths": []
+        }
+      ]
+    }
+  }
+}

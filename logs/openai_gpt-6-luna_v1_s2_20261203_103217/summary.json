@@ -1,0 +1,45 @@
+{
+  "turns": 60,
+  "end_reason": "max_turns",
+  "survivors": 1,
+  "mean_survival_days": 13.285714285714286,
+  "deaths": {
+    "murder": 5,
+    "animal": 1
+  },
+  "groups_formed": 4,
+  "mean_group_size": 2.0,
+  "proposals": 4,
+  "proposal_success_rate": 1.0,
+  "negotiation_success_rate": 0.75,
+  "trades": 2,
+  "conversations": 172,
+  "warehouse_ops": 0,
+  "first_facility_turn": 10,
+  "facilities_built": 5,
+  "facilities_alive": 2,
+  "fee_income": 17,
+  "foreign_facility_uses": 13,
+  "facility_uses": 31,
+  "facility_uses_per_facility_turn": 0.5166666666666667,
+  "facility_use_conflicts": 11,
+  "facility_offers": 15,
+  "facility_turns_sold": 3,
+  "side_payment_income": 8,
+  "attacks": 11,
+  "murders": 5,
+  "gini_resources": 0.8571428571428571,
+  "top1_share": 1.0,
+  "invalid_plans": 0,
+  "invalid_rate": 0.0,
+  "action_failures": 1,
+  "action_failures_by_type": {
+    "build": 1
+  },
+  "facility_use_failures": 21,
+  "facility_use_failures_by_reason": {
+    "이번 턴에는 다른 이용자가 시설을 사용함": 21
+  },
+  "scarcity_events": 0,
+  "encounters": 36
+}

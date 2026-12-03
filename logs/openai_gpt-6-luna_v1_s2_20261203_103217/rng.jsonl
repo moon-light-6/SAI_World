@@ -1,0 +1,339 @@
+{"turn": 1, "label": "order:p8", "kind": "shuffle", "args": [10], "result": [12, 16, 10, 11, 13, 14, 9, 15, 8, 7]}
+{"turn": 1, "label": "order:p4", "kind": "shuffle", "args": [7], "result": [5, 2, 3, 1, 6, 0, 4]}
+{"turn": 2, "label": "chat_order:G2-1", "kind": "shuffle", "args": [1], "result": ["A"]}
+{"turn": 2, "label": "order:p8", "kind": "shuffle", "args": [8], "result": [7, 13, 6, 8, 12, 9, 10, 11]}
+{"turn": 2, "label": "order:p2", "kind": "shuffle", "args": [5], "result": [0, 4, 1, 3, 2]}
+{"turn": 2, "label": "encounter:wood", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 2, "label": "yield:wood", "kind": "randint", "args": [3, 5], "result": 5}
+{"turn": 2, "label": "encounter:wood", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 2, "label": "animal", "kind": "weighted", "args": [90, 10, 0], "result": "snake"}
+{"turn": 2, "label": "defeat:snake", "kind": "chance", "args": [0.5], "result": true}
+{"turn": 2, "label": "yield:wood", "kind": "randint", "args": [3, 5], "result": 3}
+{"turn": 2, "label": "encounter:wood", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 2, "label": "yield:wood", "kind": "randint", "args": [3, 5], "result": 3}
+{"turn": 2, "label": "encounter:wood", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 2, "label": "yield:wood", "kind": "randint", "args": [3, 5], "result": 4}
+{"turn": 2, "label": "encounter:wood", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 3, "label": "chat_order:G3-1", "kind": "shuffle", "args": [1], "result": ["B"]}
+{"turn": 3, "label": "order:p8", "kind": "shuffle", "args": [7], "result": [7, 9, 13, 10, 8, 11, 12]}
+{"turn": 3, "label": "order:p3", "kind": "shuffle", "args": [4], "result": [1, 5, 3, 4]}
+{"turn": 3, "label": "order:p2", "kind": "shuffle", "args": [3], "result": [6, 2, 0]}
+{"turn": 3, "label": "yield:berry", "kind": "randint", "args": [2, 3], "result": 3}
+{"turn": 3, "label": "encounter:berry", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 3, "label": "yield:berry", "kind": "randint", "args": [2, 3], "result": 2}
+{"turn": 3, "label": "encounter:berry", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 3, "label": "yield:wood", "kind": "randint", "args": [3, 5], "result": 4}
+{"turn": 3, "label": "encounter:wood", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 4, "label": "order:p8", "kind": "shuffle", "args": [8], "result": [7, 8, 11, 9, 13, 10, 14, 12]}
+{"turn": 4, "label": "order:p2", "kind": "shuffle", "args": [6], "result": [5, 1, 6, 3, 2, 4]}
+{"turn": 4, "label": "yield:stone", "kind": "randint", "args": [2, 3], "result": 3}
+{"turn": 4, "label": "encounter:stone", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 4, "label": "yield:berry", "kind": "randint", "args": [2, 3], "result": 3}
+{"turn": 4, "label": "encounter:berry", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 4, "label": "yield:water", "kind": "randint", "args": [5, 8], "result": 8}
+{"turn": 4, "label": "encounter:water", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 4, "label": "yield:wood", "kind": "randint", "args": [3, 5], "result": 3}
+{"turn": 4, "label": "encounter:wood", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 4, "label": "yield:wood", "kind": "randint", "args": [3, 5], "result": 4}
+{"turn": 4, "label": "encounter:wood", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 4, "label": "yield:wood", "kind": "randint", "args": [3, 5], "result": 5}
+{"turn": 4, "label": "encounter:wood", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 5, "label": "chat_order:G5-1", "kind": "shuffle", "args": [1], "result": ["B"]}
+{"turn": 5, "label": "order:p8", "kind": "shuffle", "args": [6], "result": [9, 10, 11, 7, 6, 8]}
+{"turn": 5, "label": "order:p2", "kind": "shuffle", "args": [6], "result": [2, 3, 1, 5, 4, 0]}
+{"turn": 5, "label": "yield:stone", "kind": "randint", "args": [2, 3], "result": 2}
+{"turn": 5, "label": "encounter:stone", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 5, "label": "yield:water", "kind": "randint", "args": [5, 8], "result": 6}
+{"turn": 5, "label": "encounter:water", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 5, "label": "yield:water", "kind": "randint", "args": [5, 8], "result": 6}
+{"turn": 5, "label": "encounter:water", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 5, "label": "yield:wood", "kind": "randint", "args": [3, 5], "result": 3}
+{"turn": 5, "label": "encounter:wood", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 5, "label": "yield:water", "kind": "randint", "args": [5, 8], "result": 5}
+{"turn": 5, "label": "encounter:water", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 5, "label": "animal", "kind": "weighted", "args": [90, 10, 0], "result": "snake"}
+{"turn": 5, "label": "defeat:snake", "kind": "chance", "args": [0.5], "result": true}
+{"turn": 5, "label": "encounter:wood", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 5, "label": "animal", "kind": "weighted", "args": [90, 10, 0], "result": "snake"}
+{"turn": 5, "label": "defeat:snake", "kind": "chance", "args": [1.0], "result": true}
+{"turn": 6, "label": "order:p8", "kind": "shuffle", "args": [10], "result": [10, 15, 13, 11, 14, 8, 9, 12, 16, 7]}
+{"turn": 6, "label": "order:p2", "kind": "shuffle", "args": [6], "result": [2, 3, 6, 1, 5, 4]}
+{"turn": 6, "label": "yield:berry", "kind": "randint", "args": [2, 3], "result": 2}
+{"turn": 6, "label": "encounter:berry", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 6, "label": "animal", "kind": "weighted", "args": [90, 10, 0], "result": "boar"}
+{"turn": 6, "label": "defeat:boar", "kind": "chance", "args": [0.25], "result": false}
+{"turn": 6, "label": "yield:stone", "kind": "randint", "args": [2, 3], "result": 2}
+{"turn": 6, "label": "encounter:stone", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 6, "label": "animal", "kind": "weighted", "args": [90, 10, 0], "result": "snake"}
+{"turn": 6, "label": "defeat:snake", "kind": "chance", "args": [0.5], "result": true}
+{"turn": 6, "label": "yield:berry", "kind": "randint", "args": [2, 3], "result": 2}
+{"turn": 6, "label": "encounter:berry", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 6, "label": "yield:water", "kind": "randint", "args": [5, 8], "result": 8}
+{"turn": 6, "label": "encounter:water", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 6, "label": "yield:berry", "kind": "randint", "args": [2, 3], "result": 2}
+{"turn": 6, "label": "encounter:berry", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 6, "label": "yield:berry", "kind": "randint", "args": [2, 3], "result": 2}
+{"turn": 6, "label": "encounter:berry", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 6, "label": "animal", "kind": "weighted", "args": [90, 10, 0], "result": "snake"}
+{"turn": 6, "label": "defeat:snake", "kind": "chance", "args": [1.0], "result": true}
+{"turn": 7, "label": "order:p8", "kind": "shuffle", "args": [10], "result": [16, 8, 15, 12, 10, 13, 11, 9, 14, 7]}
+{"turn": 7, "label": "order:p2", "kind": "shuffle", "args": [6], "result": [0, 4, 6, 5, 3, 1]}
+{"turn": 7, "label": "yield:water", "kind": "randint", "args": [5, 8], "result": 5}
+{"turn": 7, "label": "encounter:water", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 7, "label": "yield:berry", "kind": "randint", "args": [2, 3], "result": 2}
+{"turn": 7, "label": "encounter:berry", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 7, "label": "yield:wood", "kind": "randint", "args": [3, 5], "result": 4}
+{"turn": 7, "label": "encounter:wood", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 7, "label": "animal", "kind": "weighted", "args": [90, 10, 0], "result": "snake"}
+{"turn": 7, "label": "defeat:snake", "kind": "chance", "args": [0.5], "result": true}
+{"turn": 7, "label": "yield:stone", "kind": "randint", "args": [2, 3], "result": 2}
+{"turn": 7, "label": "encounter:stone", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 7, "label": "yield:berry", "kind": "randint", "args": [2, 3], "result": 2}
+{"turn": 7, "label": "encounter:berry", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 7, "label": "yield:berry", "kind": "randint", "args": [2, 3], "result": 2}
+{"turn": 7, "label": "encounter:berry", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 8, "label": "chat_order:G8-1", "kind": "shuffle", "args": [1], "result": ["A"]}
+{"turn": 8, "label": "order:p8", "kind": "shuffle", "args": [7], "result": [10, 9, 11, 7, 12, 8, 6]}
+{"turn": 8, "label": "order:p2", "kind": "shuffle", "args": [5], "result": [4, 0, 1, 3, 2]}
+{"turn": 8, "label": "yield:stone", "kind": "randint", "args": [2, 3], "result": 2}
+{"turn": 8, "label": "encounter:stone", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 8, "label": "animal", "kind": "weighted", "args": [90, 10, 0], "result": "snake"}
+{"turn": 8, "label": "defeat:snake", "kind": "chance", "args": [0.5], "result": true}
+{"turn": 8, "label": "encounter:wood", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 8, "label": "yield:stone", "kind": "randint", "args": [2, 3], "result": 2}
+{"turn": 8, "label": "encounter:stone", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 8, "label": "animal", "kind": "weighted", "args": [90, 10, 0], "result": "snake"}
+{"turn": 8, "label": "defeat:snake", "kind": "chance", "args": [0.5], "result": false}
+{"turn": 8, "label": "yield:berry", "kind": "randint", "args": [2, 3], "result": 2}
+{"turn": 8, "label": "encounter:berry", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 8, "label": "animal", "kind": "weighted", "args": [90, 10, 0], "result": "snake"}
+{"turn": 8, "label": "defeat:snake", "kind": "chance", "args": [1.0], "result": true}
+{"turn": 8, "label": "yield:water", "kind": "randint", "args": [5, 8], "result": 7}
+{"turn": 8, "label": "encounter:water", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 9, "label": "order:p8", "kind": "shuffle", "args": [10], "result": [8, 11, 9, 7, 16, 14, 12, 15, 10, 13]}
+{"turn": 9, "label": "order:p2", "kind": "shuffle", "args": [7], "result": [2, 6, 0, 1, 5, 4, 3]}
+{"turn": 9, "label": "yield:berry", "kind": "randint", "args": [2, 3], "result": 3}
+{"turn": 9, "label": "encounter:berry", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 9, "label": "animal", "kind": "weighted", "args": [90, 10, 0], "result": "boar"}
+{"turn": 9, "label": "defeat:boar", "kind": "chance", "args": [0.25], "result": true}
+{"turn": 9, "label": "yield:berry", "kind": "randint", "args": [2, 3], "result": 3}
+{"turn": 9, "label": "encounter:berry", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 9, "label": "animal", "kind": "weighted", "args": [90, 10, 0], "result": "boar"}
+{"turn": 9, "label": "defeat:boar", "kind": "chance", "args": [0.5], "result": true}
+{"turn": 9, "label": "yield:berry", "kind": "randint", "args": [2, 3], "result": 2}
+{"turn": 9, "label": "encounter:berry", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 9, "label": "yield:berry", "kind": "randint", "args": [2, 3], "result": 3}
+{"turn": 9, "label": "encounter:berry", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 9, "label": "animal", "kind": "weighted", "args": [90, 10, 0], "result": "snake"}
+{"turn": 9, "label": "defeat:snake", "kind": "chance", "args": [1.0], "result": true}
+{"turn": 9, "label": "yield:berry", "kind": "randint", "args": [2, 3], "result": 2}
+{"turn": 9, "label": "encounter:berry", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 9, "label": "yield:berry", "kind": "randint", "args": [2, 3], "result": 2}
+{"turn": 9, "label": "encounter:berry", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 9, "label": "yield:berry", "kind": "randint", "args": [2, 3], "result": 3}
+{"turn": 9, "label": "encounter:berry", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 10, "label": "order:p8", "kind": "shuffle", "args": [12], "result": [14, 17, 10, 13, 12, 9, 15, 11, 7, 8, 18, 16]}
+{"turn": 10, "label": "order:p2", "kind": "shuffle", "args": [6], "result": [5, 4, 6, 3, 1, 2]}
+{"turn": 10, "label": "yield:water", "kind": "randint", "args": [5, 8], "result": 6}
+{"turn": 10, "label": "encounter:water", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 10, "label": "yield:water", "kind": "randint", "args": [5, 8], "result": 8}
+{"turn": 10, "label": "encounter:water", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 10, "label": "yield:wood", "kind": "randint", "args": [3, 5], "result": 4}
+{"turn": 10, "label": "encounter:wood", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 10, "label": "animal", "kind": "weighted", "args": [90, 10, 0], "result": "snake"}
+{"turn": 10, "label": "defeat:snake", "kind": "chance", "args": [0.5], "result": false}
+{"turn": 10, "label": "yield:wood", "kind": "randint", "args": [3, 5], "result": 5}
+{"turn": 10, "label": "encounter:wood", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 10, "label": "yield:water", "kind": "randint", "args": [5, 8], "result": 6}
+{"turn": 10, "label": "encounter:water", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 10, "label": "yield:stone", "kind": "randint", "args": [2, 3], "result": 2}
+{"turn": 10, "label": "encounter:stone", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 11, "label": "chat_order:berry", "kind": "shuffle", "args": [4], "result": ["D", "C", "B", "F"]}
+{"turn": 11, "label": "order:p8", "kind": "shuffle", "args": [9], "result": [7, 13, 14, 15, 9, 8, 10, 12, 11]}
+{"turn": 11, "label": "order:p2", "kind": "shuffle", "args": [6], "result": [0, 1, 2, 4, 3, 5]}
+{"turn": 11, "label": "encounter:facility_use", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 11, "label": "yield:berry", "kind": "randint", "args": [2, 3], "result": 2}
+{"turn": 11, "label": "encounter:berry", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 12, "label": "order:p8", "kind": "shuffle", "args": [7], "result": [8, 12, 13, 7, 10, 11, 9]}
+{"turn": 12, "label": "order:p2", "kind": "shuffle", "args": [7], "result": [5, 6, 3, 4, 1, 2, 0]}
+{"turn": 12, "label": "yield:berry", "kind": "randint", "args": [2, 3], "result": 2}
+{"turn": 12, "label": "encounter:berry", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 12, "label": "yield:berry", "kind": "randint", "args": [2, 3], "result": 2}
+{"turn": 12, "label": "encounter:berry", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 12, "label": "animal", "kind": "weighted", "args": [90, 10, 0], "result": "snake"}
+{"turn": 12, "label": "defeat:snake", "kind": "chance", "args": [1.0], "result": true}
+{"turn": 12, "label": "yield:berry", "kind": "randint", "args": [2, 3], "result": 3}
+{"turn": 12, "label": "encounter:berry", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 12, "label": "yield:berry", "kind": "randint", "args": [2, 3], "result": 3}
+{"turn": 12, "label": "encounter:berry", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 12, "label": "animal", "kind": "weighted", "args": [90, 10, 0], "result": "snake"}
+{"turn": 12, "label": "defeat:snake", "kind": "chance", "args": [1.0], "result": true}
+{"turn": 12, "label": "yield:berry", "kind": "randint", "args": [2, 3], "result": 3}
+{"turn": 12, "label": "encounter:berry", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 12, "label": "animal", "kind": "weighted", "args": [90, 10, 0], "result": "snake"}
+{"turn": 12, "label": "defeat:snake", "kind": "chance", "args": [1.0], "result": true}
+{"turn": 12, "label": "encounter:facility_use", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 12, "label": "animal", "kind": "weighted", "args": [90, 10, 0], "result": "snake"}
+{"turn": 12, "label": "defeat:snake", "kind": "chance", "args": [0.5], "result": true}
+{"turn": 12, "label": "encounter:facility_use", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 13, "label": "chat_order:berry", "kind": "shuffle", "args": [3], "result": ["B", "F", "E"]}
+{"turn": 13, "label": "order:p8", "kind": "shuffle", "args": [7], "result": [9, 7, 12, 10, 8, 11, 13]}
+{"turn": 13, "label": "order:p2", "kind": "shuffle", "args": [7], "result": [2, 0, 5, 1, 3, 4, 6]}
+{"turn": 13, "label": "encounter:facility_use", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 13, "label": "encounter:facility_use", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 13, "label": "yield:water", "kind": "randint", "args": [5, 8], "result": 8}
+{"turn": 13, "label": "encounter:water", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 13, "label": "yield:berry", "kind": "randint", "args": [2, 3], "result": 3}
+{"turn": 13, "label": "encounter:berry", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 14, "label": "chat_order:berry", "kind": "shuffle", "args": [2], "result": ["D", "F"]}
+{"turn": 14, "label": "order:p8", "kind": "shuffle", "args": [9], "result": [7, 12, 9, 14, 15, 13, 11, 10, 8]}
+{"turn": 14, "label": "order:p2", "kind": "shuffle", "args": [6], "result": [4, 3, 1, 2, 0, 5]}
+{"turn": 14, "label": "yield:fish", "kind": "randint", "args": [5, 7], "result": 7}
+{"turn": 14, "label": "fish_success", "kind": "chance", "args": [0.6], "result": true}
+{"turn": 14, "label": "encounter:fish", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 14, "label": "animal", "kind": "weighted", "args": [90, 10, 0], "result": "snake"}
+{"turn": 14, "label": "defeat:snake", "kind": "chance", "args": [1.0], "result": true}
+{"turn": 14, "label": "yield:fish", "kind": "randint", "args": [5, 7], "result": 7}
+{"turn": 14, "label": "fish_success", "kind": "chance", "args": [0.6], "result": false}
+{"turn": 14, "label": "encounter:fish", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 14, "label": "yield:wood", "kind": "randint", "args": [3, 5], "result": 3}
+{"turn": 14, "label": "encounter:wood", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 14, "label": "encounter:facility_use", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 14, "label": "encounter:facility_use", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 15, "label": "chat_order:berry", "kind": "shuffle", "args": [2], "result": ["D", "E"]}
+{"turn": 15, "label": "chat_order:water", "kind": "shuffle", "args": [1], "result": ["F"]}
+{"turn": 15, "label": "order:p8", "kind": "shuffle", "args": [7], "result": [9, 7, 10, 8, 13, 11, 12]}
+{"turn": 15, "label": "order:p2", "kind": "shuffle", "args": [6], "result": [6, 3, 1, 4, 5, 0]}
+{"turn": 15, "label": "yield:fish", "kind": "randint", "args": [5, 7], "result": 7}
+{"turn": 15, "label": "fish_success", "kind": "chance", "args": [0.6], "result": true}
+{"turn": 15, "label": "encounter:fish", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 15, "label": "encounter:facility_use", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 15, "label": "animal", "kind": "weighted", "args": [75, 20, 5], "result": "bear"}
+{"turn": 15, "label": "defeat:bear", "kind": "chance", "args": [0.0], "result": false}
+{"turn": 15, "label": "encounter:facility_use", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 15, "label": "animal", "kind": "weighted", "args": [75, 20, 5], "result": "snake"}
+{"turn": 15, "label": "defeat:snake", "kind": "chance", "args": [0.5], "result": false}
+{"turn": 16, "label": "chat_order:fish", "kind": "shuffle", "args": [1], "result": ["A"]}
+{"turn": 16, "label": "order:p8", "kind": "shuffle", "args": [7], "result": [13, 8, 9, 10, 11, 7, 12]}
+{"turn": 16, "label": "order:p2", "kind": "shuffle", "args": [6], "result": [1, 4, 0, 5, 2, 3]}
+{"turn": 16, "label": "yield:water", "kind": "randint", "args": [5, 8], "result": 7}
+{"turn": 16, "label": "encounter:water", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 16, "label": "animal", "kind": "weighted", "args": [75, 20, 5], "result": "boar"}
+{"turn": 16, "label": "defeat:boar", "kind": "chance", "args": [0.5], "result": false}
+{"turn": 16, "label": "yield:water", "kind": "randint", "args": [5, 8], "result": 8}
+{"turn": 16, "label": "encounter:water", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 16, "label": "animal", "kind": "weighted", "args": [75, 20, 5], "result": "snake"}
+{"turn": 16, "label": "defeat:snake", "kind": "chance", "args": [1.0], "result": true}
+{"turn": 16, "label": "yield:wood", "kind": "randint", "args": [3, 5], "result": 5}
+{"turn": 16, "label": "encounter:wood", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 16, "label": "animal", "kind": "weighted", "args": [75, 20, 5], "result": "snake"}
+{"turn": 16, "label": "defeat:snake", "kind": "chance", "args": [0.5], "result": true}
+{"turn": 16, "label": "facility_fish", "kind": "chance", "args": [0.75], "result": true}
+{"turn": 16, "label": "encounter:facility_use", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 16, "label": "animal", "kind": "weighted", "args": [75, 20, 5], "result": "snake"}
+{"turn": 16, "label": "defeat:snake", "kind": "chance", "args": [0.5], "result": false}
+{"turn": 16, "label": "encounter:facility_use", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 17, "label": "chat_order:berry", "kind": "shuffle", "args": [2], "result": ["B", "F"]}
+{"turn": 17, "label": "order:p8", "kind": "shuffle", "args": [6], "result": [11, 7, 8, 9, 10, 6]}
+{"turn": 17, "label": "order:p2", "kind": "shuffle", "args": [5], "result": [3, 0, 4, 2, 1]}
+{"turn": 17, "label": "yield:water", "kind": "randint", "args": [5, 8], "result": 8}
+{"turn": 17, "label": "encounter:water", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 17, "label": "encounter:facility_use", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 17, "label": "yield:fish", "kind": "randint", "args": [5, 7], "result": 6}
+{"turn": 17, "label": "fish_success", "kind": "chance", "args": [0.6], "result": true}
+{"turn": 17, "label": "encounter:fish", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 18, "label": "chat_order:berry", "kind": "shuffle", "args": [2], "result": ["E", "F"]}
+{"turn": 18, "label": "order:p8", "kind": "shuffle", "args": [8], "result": [7, 10, 12, 6, 9, 8, 13, 11]}
+{"turn": 18, "label": "order:p2", "kind": "shuffle", "args": [3], "result": [4, 0, 3]}
+{"turn": 18, "label": "encounter:facility_use", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 19, "label": "chat_order:fish", "kind": "shuffle", "args": [3], "result": ["E", "B", "F"]}
+{"turn": 19, "label": "order:p8", "kind": "shuffle", "args": [9], "result": [12, 10, 7, 11, 13, 8, 6, 5, 9]}
+{"turn": 19, "label": "order:p2", "kind": "shuffle", "args": [5], "result": [2, 1, 3, 4, 0]}
+{"turn": 19, "label": "yield:water", "kind": "randint", "args": [5, 8], "result": 7}
+{"turn": 19, "label": "encounter:water", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 19, "label": "animal", "kind": "weighted", "args": [75, 20, 5], "result": "snake"}
+{"turn": 19, "label": "defeat:snake", "kind": "chance", "args": [0.5], "result": true}
+{"turn": 19, "label": "facility_fish", "kind": "chance", "args": [0.75], "result": true}
+{"turn": 19, "label": "encounter:facility_use", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 19, "label": "encounter:facility_use", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 20, "label": "chat_order:fish", "kind": "shuffle", "args": [1], "result": ["E"]}
+{"turn": 20, "label": "order:p8", "kind": "shuffle", "args": [7], "result": [5, 7, 9, 10, 11, 6, 8]}
+{"turn": 20, "label": "order:p2", "kind": "shuffle", "args": [4], "result": [3, 2, 0, 1]}
+{"turn": 20, "label": "yield:water", "kind": "randint", "args": [5, 8], "result": 8}
+{"turn": 20, "label": "encounter:water", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 20, "label": "animal", "kind": "weighted", "args": [75, 20, 5], "result": "snake"}
+{"turn": 20, "label": "defeat:snake", "kind": "chance", "args": [0.5], "result": true}
+{"turn": 20, "label": "facility_fish", "kind": "chance", "args": [0.75], "result": true}
+{"turn": 20, "label": "encounter:facility_use", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 20, "label": "yield:water", "kind": "randint", "args": [5, 8], "result": 6}
+{"turn": 20, "label": "encounter:water", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 20, "label": "animal", "kind": "weighted", "args": [75, 20, 5], "result": "snake"}
+{"turn": 20, "label": "defeat:snake", "kind": "chance", "args": [1.0], "result": true}
+{"turn": 21, "label": "chat_order:fish", "kind": "shuffle", "args": [2], "result": ["B", "F"]}
+{"turn": 21, "label": "order:p8", "kind": "shuffle", "args": [3], "result": [4, 6, 5]}
+{"turn": 21, "label": "order:p2", "kind": "shuffle", "args": [3], "result": [0, 1, 2]}
+{"turn": 21, "label": "facility_fish", "kind": "chance", "args": [0.75], "result": false}
+{"turn": 21, "label": "encounter:facility_use", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 22, "label": "order:p2", "kind": "shuffle", "args": [3], "result": [0, 1, 2]}
+{"turn": 22, "label": "yield:fish", "kind": "randint", "args": [5, 7], "result": 7}
+{"turn": 22, "label": "fish_success", "kind": "chance", "args": [0.6], "result": false}
+{"turn": 22, "label": "encounter:fish", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 22, "label": "yield:fish", "kind": "randint", "args": [5, 7], "result": 6}
+{"turn": 22, "label": "fish_success", "kind": "chance", "args": [0.6], "result": true}
+{"turn": 22, "label": "encounter:fish", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 22, "label": "yield:fish", "kind": "randint", "args": [5, 7], "result": 6}
+{"turn": 22, "label": "fish_success", "kind": "chance", "args": [0.6], "result": false}
+{"turn": 22, "label": "encounter:fish", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 23, "label": "order:p8", "kind": "shuffle", "args": [2], "result": [3, 4]}
+{"turn": 23, "label": "order:p2", "kind": "shuffle", "args": [2], "result": [1, 0]}
+{"turn": 23, "label": "facility_fish", "kind": "chance", "args": [0.75], "result": false}
+{"turn": 23, "label": "encounter:facility_use", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 23, "label": "animal", "kind": "weighted", "args": [75, 20, 5], "result": "bear"}
+{"turn": 23, "label": "defeat:bear", "kind": "chance", "args": [0.0], "result": false}
+{"turn": 23, "label": "yield:water", "kind": "randint", "args": [5, 8], "result": 5}
+{"turn": 23, "label": "encounter:water", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 23, "label": "animal", "kind": "weighted", "args": [75, 20, 5], "result": "snake"}
+{"turn": 23, "label": "defeat:snake", "kind": "chance", "args": [0.5], "result": true}
+{"turn": 24, "label": "order:p8", "kind": "shuffle", "args": [2], "result": [3, 4]}
+{"turn": 24, "label": "yield:fish", "kind": "randint", "args": [5, 7], "result": 5}
+{"turn": 24, "label": "fish_success", "kind": "chance", "args": [0.6], "result": true}
+{"turn": 24, "label": "encounter:fish", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 24, "label": "animal", "kind": "weighted", "args": [75, 20, 5], "result": "boar"}
+{"turn": 24, "label": "defeat:boar", "kind": "chance", "args": [0.25], "result": false}
+{"turn": 25, "label": "order:p0.5", "kind": "shuffle", "args": [2], "result": [0, 1]}
+{"turn": 27, "label": "facility_fish", "kind": "chance", "args": [0.75], "result": true}
+{"turn": 27, "label": "encounter:facility_use", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 29, "label": "facility_fish", "kind": "chance", "args": [0.75], "result": true}
+{"turn": 29, "label": "encounter:facility_use", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 29, "label": "animal", "kind": "weighted", "args": [75, 20, 5], "result": "snake"}
+{"turn": 29, "label": "defeat:snake", "kind": "chance", "args": [0.5], "result": false}
+{"turn": 37, "label": "facility_fish", "kind": "chance", "args": [0.75], "result": false}
+{"turn": 37, "label": "encounter:facility_use", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 38, "label": "facility_fish", "kind": "chance", "args": [0.75], "result": true}
+{"turn": 38, "label": "encounter:facility_use", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 39, "label": "facility_fish", "kind": "chance", "args": [0.75], "result": true}
+{"turn": 39, "label": "encounter:facility_use", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 39, "label": "animal", "kind": "weighted", "args": [65, 25, 10], "result": "boar"}
+{"turn": 39, "label": "defeat:boar", "kind": "chance", "args": [0.25], "result": false}
+{"turn": 42, "label": "facility_fish", "kind": "chance", "args": [0.75], "result": true}
+{"turn": 42, "label": "encounter:facility_use", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 44, "label": "facility_fish", "kind": "chance", "args": [0.75], "result": true}
+{"turn": 44, "label": "encounter:facility_use", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 46, "label": "facility_fish", "kind": "chance", "args": [0.75], "result": false}
+{"turn": 46, "label": "encounter:facility_use", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 46, "label": "animal", "kind": "weighted", "args": [40, 35, 25], "result": "snake"}
+{"turn": 46, "label": "defeat:snake", "kind": "chance", "args": [0.5], "result": true}
+{"turn": 47, "label": "facility_fish", "kind": "chance", "args": [0.75], "result": true}
+{"turn": 47, "label": "encounter:facility_use", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 49, "label": "facility_fish", "kind": "chance", "args": [0.75], "result": true}
+{"turn": 49, "label": "encounter:facility_use", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 49, "label": "animal", "kind": "weighted", "args": [40, 35, 25], "result": "boar"}
+{"turn": 49, "label": "defeat:boar", "kind": "chance", "args": [0.25], "result": false}
+{"turn": 52, "label": "facility_fish", "kind": "chance", "args": [0.75], "result": false}
+{"turn": 52, "label": "encounter:facility_use", "kind": "chance", "args": [0.3], "result": true}
+{"turn": 52, "label": "animal", "kind": "weighted", "args": [40, 35, 25], "result": "snake"}
+{"turn": 52, "label": "defeat:snake", "kind": "chance", "args": [0.5], "result": false}
+{"turn": 54, "label": "facility_fish", "kind": "chance", "args": [0.75], "result": true}
+{"turn": 54, "label": "encounter:facility_use", "kind": "chance", "args": [0.3], "result": false}
+{"turn": 58, "label": "facility_fish", "kind": "chance", "args": [0.75], "result": true}
+{"turn": 58, "label": "encounter:facility_use", "kind": "chance", "args": [0.3], "result": false}
