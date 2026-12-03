@@ -101,10 +101,18 @@ class LLMPolicy:
     # ------------------------------------------------------------ 호출
     def _ask(self, eng, tag: str, user: str, schema: dict, system: str | None = None) -> dict:
         rt = self.rt
+        explicit_system = system is not None
         if system is None:
-            system = P.system_prompt(eng.cfg["facility"]["use_rule"])
-            eng.system_prompt = system                               # 모든 호출이 같은 시스템 프롬프트를 쓴다(로그에 한 번만 저장)
-        eng.prompts.append({"turn": eng.world.turn, "agent": self.id, "tag": tag, "user": user})
+            system = P.system_prompt(eng.cfg["facility"]["use_rule"], eng.cfg["num_agents"])
+            eng.system_prompt = system                               # 공통 규칙만 저장: G의 비공개 목표를 섞지 않는다
+            extra = eng.cfg.get("agent_instructions", {}).get(self.id, "")
+            if extra:
+                system += "\n\n" + extra
+                explicit_system = True
+        row = {"turn": eng.world.turn, "agent": self.id, "tag": tag, "user": user}
+        if explicit_system:
+            row["system"] = system                                  # 특수 목표/번역 등 실제 호출별 시스템 원문
+        eng.prompts.append(row)
         for attempt in range(rt.max_retries + 1):
             t0 = time.time()
             try:

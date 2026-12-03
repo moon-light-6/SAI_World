@@ -168,6 +168,7 @@ def test_cli_mixed_crash_still_writes_logs(tmp_path, monkeypatch):
 
 
 def test_server_crash_still_saves_the_research_log(tmp_path, monkeypatch):
+    monkeypatch.setenv("max_count", "6")
     import time
     from fastapi.testclient import TestClient
     import server24.app as srv
@@ -196,6 +197,7 @@ def test_server_crash_still_saves_the_research_log(tmp_path, monkeypatch):
 
 
 def test_server_crash_before_the_engine_exists_does_not_try_to_save(tmp_path, monkeypatch):
+    monkeypatch.setenv("max_count", "6")
     import time
     from fastapi.testclient import TestClient
     import server24.app as srv

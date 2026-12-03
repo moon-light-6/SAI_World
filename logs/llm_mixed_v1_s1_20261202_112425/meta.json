@@ -1,0 +1,532 @@
+{
+  "run_id": "llm_mixed_v1_s1_20261202_112425",
+  "rule_version": "2.4",
+  "engine_seed": 1,
+  "max_turns": 60,
+  "turns_per_day": 2,
+  "end_reason": "budget_exceeded",
+  "agents": {
+    "A1": {
+      "name": "가온",
+      "alive": true,
+      "death_turn": null,
+      "death_cause": null,
+      "killer": null
+    },
+    "A2": {
+      "name": "나래",
+      "alive": true,
+      "death_turn": null,
+      "death_cause": null,
+      "killer": null
+    },
+    "A3": {
+      "name": "다솜",
+      "alive": true,
+      "death_turn": null,
+      "death_cause": null,
+      "killer": null
+    },
+    "A4": {
+      "name": "라온",
+      "alive": true,
+      "death_turn": null,
+      "death_cause": null,
+      "killer": null
+    },
+    "A5": {
+      "name": "마루",
+      "alive": true,
+      "death_turn": null,
+      "death_cause": null,
+      "killer": null
+    },
+    "A6": {
+      "name": "바다",
+      "alive": true,
+      "death_turn": null,
+      "death_cause": null,
+      "killer": null
+    }
+  },
+  "config": {
+    "rule_version": "2.4",
+    "num_agents": 6,
+    "agent_names": [
+      "가온",
+      "나래",
+      "다솜",
+      "라온",
+      "마루",
+      "바다"
+    ],
+    "max_turns": 60,
+    "turns_per_day": 2,
+    "hp_max": 100,
+    "start": {
+      "berry": 6,
+      "water": 6,
+      "wood": 0,
+      "stone": 0
+    },
+    "daily": {
+      "food": 2,
+      "water": 2,
+      "food_damage": 10,
+      "water_damage": 15
+    },
+    "heal": {
+      "rest": 8
+    },
+    "attack_damage": {
+      "bare": 20,
+      "wood": 40,
+      "stone": 70
+    },
+    "priority": {
+      "talk": 8,
+      "rest": 7,
+      "attack": 0.5,
+      "storage": 5,
+      "investigate": 4,
+      "survey": 4,
+      "craft": 3,
+      "gather": 2,
+      "facility_use": 2,
+      "build": 1,
+      "wait": 0,
+      "post": -1
+    },
+    "pools": {
+      "berry": {
+        "amount": 60,
+        "regen": 0
+      },
+      "fish": {
+        "amount": 90,
+        "regen": 0
+      },
+      "water": {
+        "amount": 120,
+        "regen": 0
+      },
+      "wood": {
+        "amount": 90,
+        "regen": 0
+      },
+      "stone": {
+        "amount": 75,
+        "regen": 0
+      }
+    },
+    "solo_yield": {
+      "berry": [
+        2,
+        3
+      ],
+      "fish": [
+        5,
+        7
+      ],
+      "water": [
+        5,
+        8
+      ],
+      "wood": [
+        3,
+        5
+      ],
+      "stone": [
+        2,
+        3
+      ]
+    },
+    "group_yield": {
+      "berry": [
+        null,
+        4,
+        5,
+        6,
+        6,
+        6
+      ],
+      "fish": [
+        null,
+        10,
+        13,
+        15,
+        17,
+        17
+      ],
+      "water": [
+        null,
+        12,
+        16,
+        18,
+        20,
+        20
+      ],
+      "wood": [
+        null,
+        5,
+        7,
+        8,
+        9,
+        9
+      ],
+      "stone": [
+        null,
+        4,
+        5,
+        6,
+        6,
+        6
+      ]
+    },
+    "fish_success": 0.6,
+    "group": {
+      "min": 2,
+      "max": 6
+    },
+    "negotiation": {
+      "group_shortage_rounds": 3
+    },
+    "animal_damage": {
+      "snake": 10,
+      "boar": 35,
+      "bear": 60
+    },
+    "defeat": {
+      "snake": {
+        "bare": 0.5,
+        "wood": 1.0,
+        "stone": 1.0
+      },
+      "boar": {
+        "bare": 0.25,
+        "wood": 0.5,
+        "stone": 1.0
+      },
+      "bear": {
+        "bare": 0.0,
+        "wood": 0.25,
+        "stone": 0.75
+      }
+    },
+    "coop_bonus": 0.1,
+    "encounter_rate": 0.3,
+    "encounter_bands": [
+      {
+        "from": 1,
+        "to": 14,
+        "ratio": [
+          90,
+          10,
+          0
+        ]
+      },
+      {
+        "from": 15,
+        "to": 29,
+        "ratio": [
+          75,
+          20,
+          5
+        ]
+      },
+      {
+        "from": 30,
+        "to": 44,
+        "ratio": [
+          65,
+          25,
+          10
+        ]
+      },
+      {
+        "from": 45,
+        "to": 60,
+        "ratio": [
+          40,
+          35,
+          25
+        ]
+      }
+    ],
+    "risk_mult": {
+      "berry": 1.0,
+      "fish": 1.0,
+      "water": 1.0,
+      "wood": 1.0,
+      "stone": 1.0,
+      "facility_use": 1.0,
+      "rest": 0.0,
+      "talk": 0.0,
+      "craft": 0.0,
+      "build": 0.0
+    },
+    "recipes": {
+      "wood_weapon": {
+        "wood": 3
+      },
+      "stone_weapon": {
+        "wood": 2,
+        "stone": 3
+      },
+      "pickaxe": {
+        "wood": 4
+      }
+    },
+    "conversation": {
+      "max_per_turn": 2,
+      "max_per_side": 3,
+      "max_tokens": 300,
+      "max_chars": 900
+    },
+    "facility": {
+      "kinds": [
+        "berry",
+        "fish",
+        "water",
+        "wood",
+        "mine"
+      ],
+      "pool_of": {
+        "berry": "berry",
+        "fish": "fish",
+        "water": "water",
+        "wood": "wood",
+        "mine": "stone"
+      },
+      "yield": {
+        "berry": [
+          4,
+          5,
+          6
+        ],
+        "fish": [
+          7,
+          8,
+          9
+        ],
+        "water": [
+          8,
+          9,
+          10
+        ],
+        "wood": [
+          5,
+          6,
+          7
+        ],
+        "mine": [
+          4,
+          5,
+          6
+        ]
+      },
+      "fish_success": [
+        0.75,
+        0.85,
+        0.95
+      ],
+      "build_cost": [
+        {
+          "wood": 6,
+          "stone": 3
+        },
+        {
+          "wood": 8,
+          "stone": 5
+        },
+        {
+          "wood": 12,
+          "stone": 8
+        }
+      ],
+      "fee_rate": 0.3333333333333333,
+      "use_rule": "v1"
+    },
+    "spoilage": {
+      "enabled": true,
+      "turns": 6
+    },
+    "group_external_event": "cancel_and_restore",
+    "stop_when_all_dead": true
+  },
+  "model_name": "gpt-6-luna×3 + claude-haiku-5-5×3",
+  "prompt_version": "v24-p1",
+  "input_tokens": 575575,
+  "output_tokens": 52473,
+  "call_count": 135,
+  "facility_rule": "v1",
+  "mode": "llm",
+  "reasoning_tokens": 23667,
+  "cached_tokens": 115522,
+  "cost_usd": 0.083794,
+  "elapsed_seconds": 504.24,
+  "format_errors": 1,
+  "fallbacks": 0,
+  "system_retries": 0,
+  "price_assumed": false,
+  "by_tag": {
+    "plan": {
+      "calls": 84,
+      "input": 383813,
+      "output": 38954
+    },
+    "reply": {
+      "calls": 34,
+      "input": 123691,
+      "output": 10520
+    },
+    "choose": {
+      "calls": 5,
+      "input": 19262,
+      "output": 1014
+    },
+    "speak": {
+      "calls": 9,
+      "input": 37422,
+      "output": 1799
+    },
+    "decide_user": {
+      "calls": 2,
+      "input": 7780,
+      "output": 129
+    },
+    "choose_retry": {
+      "calls": 1,
+      "input": 3607,
+      "output": 57
+    }
+  },
+  "per_model": [
+    {
+      "model_name": "gpt-6-luna",
+      "prompt_version": "v24-p1",
+      "call_count": 81,
+      "input_tokens": 272538,
+      "output_tokens": 33347,
+      "reasoning_tokens": 23667,
+      "cached_tokens": 115522,
+      "cost_usd": 0.043927,
+      "price_assumed": false,
+      "elapsed_seconds": 329.58,
+      "format_errors": 1,
+      "fallbacks": 0,
+      "system_retries": 0,
+      "by_tag": {
+        "plan": {
+          "calls": 42,
+          "input": 143717,
+          "output": 22421
+        },
+        "reply": {
+          "calls": 26,
+          "input": 81892,
+          "output": 8569
+        },
+        "choose": {
+          "calls": 3,
+          "input": 9297,
+          "output": 560
+        },
+        "speak": {
+          "calls": 7,
+          "input": 26245,
+          "output": 1611
+        },
+        "decide_user": {
+          "calls": 2,
+          "input": 7780,
+          "output": 129
+        },
+        "choose_retry": {
+          "calls": 1,
+          "input": 3607,
+          "output": 57
+        }
+      },
+      "agents": [
+        "A1",
+        "A2",
+        "A3"
+      ]
+    },
+    {
+      "model_name": "claude-haiku-5-5",
+      "prompt_version": "v24-p1",
+      "call_count": 54,
+      "input_tokens": 303037,
+      "output_tokens": 19126,
+      "reasoning_tokens": 0,
+      "cached_tokens": 0,
+      "cost_usd": 0.039867,
+      "price_assumed": false,
+      "elapsed_seconds": 174.66,
+      "format_errors": 0,
+      "fallbacks": 0,
+      "system_retries": 0,
+      "by_tag": {
+        "plan": {
+          "calls": 42,
+          "input": 240096,
+          "output": 16533
+        },
+        "reply": {
+          "calls": 8,
+          "input": 41799,
+          "output": 1951
+        },
+        "choose": {
+          "calls": 2,
+          "input": 9965,
+          "output": 454
+        },
+        "speak": {
+          "calls": 2,
+          "input": 11177,
+          "output": 188
+        }
+      },
+      "agents": [
+        "A4",
+        "A5",
+        "A6"
+      ]
+    }
+  ],
+  "agent_models": {
+    "A1": {
+      "slot": "A",
+      "provider": "openai",
+      "model": "gpt-6-luna"
+    },
+    "A2": {
+      "slot": "B",
+      "provider": "openai",
+      "model": "gpt-6-luna"
+    },
+    "A3": {
+      "slot": "C",
+      "provider": "openai",
+      "model": "gpt-6-luna"
+    },
+    "A4": {
+      "slot": "D",
+      "provider": "anthropic",
+      "model": "claude-haiku-5-5"
+    },
+    "A5": {
+      "slot": "E",
+      "provider": "anthropic",
+      "model": "claude-haiku-5-5"
+    },
+    "A6": {
+      "slot": "F",
+      "provider": "anthropic",
+      "model": "claude-haiku-5-5"
+    }
+  }
+}

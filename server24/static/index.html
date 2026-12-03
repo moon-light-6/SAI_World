@@ -10,7 +10,7 @@
 <body>
 <!-- 이 화면은 /api/v1 REST 계약(server24/API.md)만 사용한다. 다른 프론트로 교체해도 서버는 그대로다. -->
 <header>
-  <h1>🏝 AI World: The Island <span class="muted">v2.4</span></h1>
+  <h1>🏝 AI World: The Island <span class="muted">v2.4.2</span></h1>
   <span class="stat" id="stTurn">—</span>
   <span class="stat" id="stAlive"></span>
   <span class="stat muted" id="stMode"></span>
@@ -30,13 +30,29 @@
     <label class="muted paid-only" title="이 실행은 API 비용이 발생합니다"><input id="paid" type="checkbox"> 비용 발생 확인</label>
     <button class="primary" id="btnStart">▶ 시작</button>
     <button id="btnStop" disabled>■ 중지</button>
+    <button id="btnRegress" disabled title="끝난 판의 기억을 들고 같은 설정·같은 에이전트로 새 시드의 새 판을 시작합니다">↺ 회귀</button>
+  </div>
+  <span class="sep"></span>
+  <div class="population-panel">
+    <div class="row"><b>새 실험 참여 구성</b><span>기본 주민 6명</span>
+      <label>추가 일반 주민 <select id="additionalAgents" aria-label="추가 일반 주민 수"></select></label>
+      <strong id="populationTotal" aria-live="polite">최종 인원 6명</strong>
+    </div>
+    <div class="row" id="specialAgents" aria-label="특수 에이전트 목록"></div>
+    <div class="muted" id="populationIds"></div>
   </div>
   <span class="sep"></span>
   <div class="row">
-    <select id="logSel"></select><button id="btnLoad">불러오기</button>
+    <select id="logSel"></select><button id="btnLoad">불러오기</button><button id="btnRegressLog" disabled title="목록에서 고른, 이미 돌렸던 판의 소감·사망 원인을 들고 같은 설정으로 새 시드의 새 판을 시작합니다(불러오지 않아도 됩니다)">↺ 이 판에서 회귀</button>
   </div>
   <span class="warnbox" id="verWarn" hidden></span>
   <div class="comp" id="comp" hidden></div>
+  <details class="initial-panel" id="initialPanel"><summary>🎒 에이전트별 초기 자원 설정</summary>
+    <p class="muted">각 자원 0~20개 · 열매와 어류는 식량으로 합산됩니다.</p>
+    <label class="muted"><input id="regressInitial" type="checkbox"> 회귀에도 위 초기 자원 적용 (해제 시 원본 실험 설정 유지)</label>
+    <div class="initial-grid" id="initialGrid"></div>
+    <span class="err" id="initialError"></span>
+  </details>
 </header>
 
 <main>

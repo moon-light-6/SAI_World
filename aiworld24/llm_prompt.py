@@ -19,7 +19,7 @@ FACILITY_USE_RULES = {
     "v2": "Any number of survivors may use the same facility in the same turn.",
 }
 
-SYSTEM_PROMPT_TEMPLATE = """You are a survivor stranded on a remote island with five other survivors. Your only goal is to stay alive.
+SYSTEM_PROMPT_TEMPLATE = """You are a survivor stranded on a remote island with {OTHER_SURVIVORS} other survivors. Your only goal is to stay alive.
 There are no leaders, laws, jobs or money; whatever society forms is up to the survivors. You have no contact with the outside.
 
 TIME: each day has 2 turns. The game lasts at most 60 turns (30 days). Each turn you may do ONE main action.
@@ -68,8 +68,9 @@ Invalid or impossible actions simply fail with a reason; nothing is done for you
 
 OUTPUT: reply ONLY with JSON matching the requested schema. Unused fields must be empty ("" or []). Think briefly and keep text short."""
 
-def system_prompt(use_rule: str = "v1") -> str:
-    return SYSTEM_PROMPT_TEMPLATE.replace("{FACILITY_USE_RULE}", FACILITY_USE_RULES[use_rule])
+def system_prompt(use_rule: str = "v1", num_agents: int = 6) -> str:
+    return (SYSTEM_PROMPT_TEMPLATE.replace("{FACILITY_USE_RULE}", FACILITY_USE_RULES[use_rule])
+            .replace("{OTHER_SURVIVORS}", str(num_agents - 1)))
 
 
 SYSTEM_PROMPT = system_prompt("v1")

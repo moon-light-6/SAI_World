@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 import server24.app as srv
 from aiworld24 import composition as comp
+from aiworld24.config import configured_agents
 from aiworld24.llm_backends import (OpenAIBackend, OpenAICompatBackend, PROVIDERS, make_backend, parse_model_spec)
 from aiworld24.llm_mock import MockBackend
 
@@ -39,9 +40,9 @@ def test_unknown_or_empty_model_is_rejected(bad):
 
 
 # ---------------------------------------------------------------- .env 읽기
-def test_defaults_are_zero_and_slots_are_a_to_f():
+def test_defaults_are_zero_and_slots_are_a_to_z():
     slots = comp.read_composition({})
-    assert [s.slot for s in slots] == list("ABCDEF") and all(s.count == 0 and s.model is None for s in slots)
+    assert [s.slot for s in slots] == list("ABCDEFGHIJKLMNOPQRSTUVWXYZ") and all(s.count == 0 and s.model is None for s in slots)
 
 
 def test_reads_models_and_counts_case_insensitively():
@@ -230,14 +231,15 @@ def test_budget_is_checked_against_the_total_of_all_runtimes():
 # ---------------------------------------------------------------- 서버 llm 모드
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("max_count", "6")
     monkeypatch.setattr(srv, "LOGS", tmp_path / "logs")
     monkeypatch.setattr(srv, "BACKEND_FACTORY", factory)
     srv.HUB.run, srv.HUB.seq = None, 0
     for k in list(KEYS) + ["GOOGLE_API_KEY", "GROK_API_KEY", "MAX_TOKENS_TOTAL", "MAX_COST_USD"]:
         monkeypatch.delenv(k, raising=False)
-    for s in "ABCDEF":
+    for s in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
         for k in (f"agent_{s}", f"AGENT_{s}", f"{s}_count", f"{s}_COUNT"):
-            monkeypatch.delenv(k, raising=False)
+            monkeypatch.setenv(k, "")
     for k, v in {**KEYS, "agent_A": "claude-haiku-5-5", "agent_B": "gemini-2.5-flash", "A_count": "3", "B_count": "3"}.items():
         monkeypatch.setenv(k, v)
     c = TestClient(srv.app)
@@ -368,9 +370,10 @@ def args(tmp_path, **kw):
 
 
 def set_env(monkeypatch, **kw):
-    for s in "ABCDEF":
+    monkeypatch.setenv("max_count", "6")
+    for s in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
         for k in (f"agent_{s}", f"AGENT_{s}", f"{s}_count", f"{s}_COUNT"):
-            monkeypatch.delenv(k, raising=False)
+            monkeypatch.setenv(k, "")
     for k, v in {**KEYS, "agent_A": "claude-haiku-5-5", "agent_B": "gemini-2.5-flash", "A_count": "3", "B_count": "3", **kw}.items():
         monkeypatch.setenv(k, v)
 
@@ -468,7 +471,7 @@ def test_check_entries_accepts_any_provider_with_a_typed_model_name():
     ([E("nope", "m", 6)], "공급자"),
     ([E("anthropic", "m", -1), E("openai", "m", 7)], "개수"),
     ([E("anthropic", "m", True), E("openai", "m", 5)], "개수"),
-    ([E("anthropic", "m", 1)] * 7, "최대")])
+    ([E("anthropic", "m", 1)] * 27, "최대")])
 def test_check_entries_rejects_bad_configurations(entries, frag):
     err = comp.check_entries(entries, 6, env())
     assert err and frag in err
@@ -536,10 +539,35 @@ def test_server_refuses_bad_models_and_starts_nothing(client, monkeypatch, rows,
     assert r.status_code == 400 and frag in r.json()["detail"] and srv.HUB.run is None
 
 
-def test_more_than_six_rows_or_bad_provider_is_rejected_by_the_schema(client):
-    assert start(client, models=[E("anthropic", "m", 1)] * 7).status_code == 422
+def test_more_than_twenty_six_rows_or_bad_provider_is_rejected_by_the_schema(client):
+    assert start(client, models=[E("anthropic", "m", 1)] * 27).status_code == 422
     assert start(client, models=[E("mistral", "m", 6)]).status_code == 422
-    assert start(client, models=[{"provider": "xai", "model": "m", "count": 9}]).status_code == 422
+    assert start(client, models=[{"provider": "xai", "model": "m", "count": 27}]).status_code == 422
+
+
+def test_ten_agents_can_be_assigned_from_frontend_without_env_models(client, monkeypatch):
+    monkeypatch.setenv("max_count", "10")
+    for s in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
+        for key in (f"agent_{s}", f"AGENT_{s}", f"{s}_count", f"{s}_COUNT"):
+            monkeypatch.delenv(key, raising=False)
+    meta = client.get("/api/v1/meta").json()
+    assert meta["num_agents"] == meta["composition"]["num_agents"] == 6  # fresh web selection defaults to six
+    assert meta["composition"]["entries"] == []
+    assert start(client, additional_agents=4, special_agents=[], models=[E("anthropic", "claude-typed", 6), E("openai", "gpt-typed", 4)]).status_code == 201
+    status = wait(client)
+    assert status["error"] is None
+    assert list(status["meta"]["agent_models"]) == list("ABCDEFGHIJ")
+    assert len(srv.HUB.run.engine.world.agents) == 10
+    assert "9 other survivors" in srv.HUB.run.engine.system_prompt
+
+
+def test_max_count_accepts_ten_and_rejects_invalid_values(client, monkeypatch):
+    assert configured_agents({"max_count": "10"}) == {"num_agents": 10, "agent_ids": list("ABCDEFGHIJ"),
+                                                    "agent_names": list("ABCDEFGHIJ")}
+    for value in ("abc", "1", "27"):
+        monkeypatch.setenv("max_count", value)
+        assert client.get("/api/v1/meta").json()["num_agents"] == 6  # legacy env cannot change web defaults
+        assert start(client, models=[E("anthropic", "m", 6)]).status_code == 400
 
 
 def test_model_names_are_never_shown_to_the_agents(client):

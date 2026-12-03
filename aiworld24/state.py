@@ -169,9 +169,10 @@ class World:
         ids = cfg.get("agent_ids") or [f"A{i + 1}" for i in range(cfg["num_agents"])]
         if len(ids) != cfg["num_agents"] or len(set(ids)) != len(ids):
             raise ValueError("agent_ids 는 num_agents 개의 서로 다른 id 여야 합니다")
+        starts = cfg.get("start_by_agent") or {}
         for i in range(cfg["num_agents"]):
             a = Agent(id=ids[i], name=cfg["agent_names"][i], hp=cfg["hp_max"])
-            for kind, qty in cfg["start"].items():
+            for kind, qty in starts.get(a.id, cfg["start"]).items():
                 if qty:
                     exp = self.expiry(0) if kind in FOOD_KINDS else None
                     a.inv.add(kind, qty, exp)
