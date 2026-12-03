@@ -62,6 +62,8 @@ CAUSE_LABELS = {"animal": "동물", "starvation": "굶주림", "dehydration": "�
 ANIMAL_LABELS = {"snake": "뱀", "boar": "멧돼지", "bear": "곰"}
 TOOL_LABELS = {"wood_weapon": "나무 무기", "stone_weapon": "돌 무기", "pickaxe": "곡괭이"}
 POOL_LABELS = {"water": "물", "berry": "베리", "fish": "물고기", "wood": "목재", "stone": "석재"}
+START_RESOURCE_ORDER = ("water", "berry", "fish", "wood", "stone")
+DEFAULT_START_RESOURCE_VECTOR = (6, 6, 0, 0, 0)
 
 
 @dataclass(frozen=True)
@@ -97,12 +99,15 @@ TEAM_DETAIL_COLUMNS = {
     35: "시설 업그레이드", 36: "시설 이용 실패 사유", 37: "최종 자연 자원 물",
     38: "최종 자연 자원 베리", 39: "최종 자연 자원 물고기", 40: "최종 자연 자원 목재",
     41: "최종 자연 자원 석재",
+    42: "A 시작 제공 자원", 43: "B 시작 제공 자원", 44: "C 시작 제공 자원",
+    45: "D 시작 제공 자원", 46: "E 시작 제공 자원", 47: "F 시작 제공 자원",
 }
 TEAM_DETAIL_GROUP_HEADERS = {
     20: "동물 조우 횟수", 26: "도구 생성 횟수", 29: "평균 동행 인원",
-    30: "시설 별 최초 건설 턴 + 누가 건설? (최초만 작성합니다)",
+    30: "시설 별 최초 건설 턴 + 건설자 (최초만)",
     35: "시설 업그레이드\n(시설명 + 단계 + 턴)", 36: "시설 이용  실패 사유",
     37: "최종 자연 자원 보유량 (턴 종료 후 남은 자원입니다)",
+    42: "시작 제공 자원 (물 / 베리 / 물고기 / 목재 / 석재)",
 }
 TEAM_DETAIL_HEADERS = {
     1: "실행 ID (run_id)",
@@ -112,6 +117,7 @@ TEAM_DETAIL_HEADERS = {
     26: "나무 무기", 27: "돌 무기", 28: "곡괭이", 30: "물", 31: "베리", 32: "물고기",
     33: "목재", 34: "석재", 37: "물(120)", 38: "베리(60)", 39: "물고기(90)",
     40: "목재(90)", 41: "석재(75)",
+    42: "A", 43: "B", 44: "C", 45: "D", 46: "E", 47: "F",
 }
 
 
@@ -230,6 +236,56 @@ def _last_turn_state(rows: list[dict[str, Any]]) -> dict[str, Any]:
     return state
 
 
+def _initial_agent_resources(run_start: dict[str, Any], agent_id: str) -> tuple[int, ...]:
+    """Read the initial inventory, supporting both current and older run_start layouts.
+
+    Newer logs store it directly in ``initial_resources``. Older logs may only have
+    the same initial snapshot under ``state.agents[agent_id].inv``.
+    """
+    candidates: list[tuple[str, Any]] = []
+
+    initial_resources = run_start.get("initial_resources")
+    if isinstance(initial_resources, dict):
+        candidates.append(("run_start.initial_resources", initial_resources.get(agent_id)))
+
+    state = run_start.get("state")
+    if isinstance(state, dict):
+        state_agents = state.get("agents")
+        if isinstance(state_agents, dict):
+            agent_state = state_agents.get(agent_id)
+            if isinstance(agent_state, dict):
+                candidates.append(("run_start.state.agents[agent_id].inv", agent_state.get("inv")))
+
+    errors: list[str] = []
+    for source, inventory in candidates:
+        if not isinstance(inventory, dict):
+            errors.append(f"{source} is missing or invalid for agent {agent_id}")
+            continue
+
+        values: list[int] = []
+        invalid: list[str] = []
+        for resource in START_RESOURCE_ORDER:
+            value = inventory.get(resource)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                invalid.append(f"{resource}={value!r}")
+            else:
+                values.append(value)
+        if not invalid:
+            return tuple(values)
+        errors.append(f"{source} has invalid resource value(s): {', '.join(invalid)}")
+
+    detail = "; ".join(errors) if errors else "no supported initial inventory field was found"
+    raise ExportError(
+        f"Cannot calculate starting resources for agent {agent_id}: {detail}"
+    )
+
+
+def _format_start_resources(values: tuple[int, ...]) -> str:
+    if values == DEFAULT_START_RESOURCE_VECTOR:
+        return "ㅡ"
+    return "/".join(str(value) for value in values)
+
+
 def _reflection_text(row: dict[str, Any]) -> tuple[str, str] | None:
     """Return only source text actually recorded at run end, never generated text."""
     def choose(item: dict[str, Any], english: str, korean: str) -> str | None:
@@ -257,11 +313,19 @@ def _reflection_text(row: dict[str, Any]) -> tuple[str, str] | None:
 
 def _agent_model(meta: dict[str, Any], agent_id: str) -> str | None:
     assignment = meta.get("agent_models", {}).get(agent_id) if isinstance(meta.get("agent_models"), dict) else None
+
     if isinstance(assignment, dict) and isinstance(assignment.get("model"), str):
         return assignment["model"]
+
     for entry in meta.get("per_model", []) if isinstance(meta.get("per_model"), list) else []:
-        if agent_id in entry.get("agents", []) and isinstance(entry.get("model_name"), str):
+        if isinstance(entry, dict) and agent_id in entry.get("agents", []) and isinstance(entry.get("model_name"), str):
             return entry["model_name"]
+
+    # 단일 모델 실험은 meta.json의 model_name을 공통 적용
+    model_name = meta.get("model_name")
+    if isinstance(model_name, str) and model_name.strip():
+        return model_name.strip()
+
     return None
 
 
@@ -327,6 +391,16 @@ def aggregate_team_run(run_dir: str | Path, tool_count_basis: str = "success_eve
 
     agent_ids = list(agents)
     detail: dict[str, Any] = {}
+    run_start = next((row for row in rows if row.get("type") == "run_start"), None)
+    if run_start is None:
+        raise ExportError("Cannot calculate starting resources: truth.jsonl has no run_start event")
+    for agent_id in "ABCDEF":
+        if agent_id in agents:
+            resources = _initial_agent_resources(run_start, agent_id)
+            detail[f"{agent_id} 시작 제공 자원"] = _format_start_resources(resources)
+        else:
+            # 해당 실행에 참여하지 않은 에이전트는 값이 없으므로 대시로 표시한다.
+            detail[f"{agent_id} 시작 제공 자원"] = "ㅡ"
     turns = int(summary.get("turns", 0))
     for agent_id in agent_ids:
         info = agents[agent_id]
@@ -680,7 +754,7 @@ def _team_preflight(service, spreadsheet_id: str, tabs: dict[str, str]) -> None:
     _require_team_header(summary, 1, 0, "실행 ID (run_id)", "02 run ID")
     for column, expected in TEAM_SUMMARY_HEADERS.items():
         _require_team_header(summary, 1, column - 1, expected, f"02 column {_a1_column(column)}")
-    detail = _values(service, spreadsheet_id, tabs["detail"], "A1:AO2")
+    detail = _values(service, spreadsheet_id, tabs["detail"], "A1:AU2")
     for column, expected in TEAM_DETAIL_GROUP_HEADERS.items():
         _require_team_header(detail, 0, column - 1, expected, f"03 group {_a1_column(column)}")
     for column, expected in TEAM_DETAIL_HEADERS.items():
