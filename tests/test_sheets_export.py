@@ -221,6 +221,8 @@ def test_team_aggregate_uses_event_counts_final_state_and_saved_reflections(tmp_
     assert result.summary["도구 생성 횟수"] == 1
     assert result.detail["뱀 성공/실패"] == "1 / 0"
     assert result.detail["멧돼지 성공/실패"] == "0 / 1"
+    assert result.detail["곰"] == "ㅡ"
+    assert result.detail["곰 성공/실패"] == "ㅡ"
     assert result.detail["곡괭이"] == "1(A)"
     assert result.detail["최초 시설 물"] == "3(A)"
     assert result.detail["시설 업그레이드"] == "물 2단계 4턴"
@@ -231,9 +233,112 @@ def test_team_aggregate_uses_event_counts_final_state_and_saved_reflections(tmp_
     assert team_preview(tmp_path, config)["05_특수에이전트"] == []
 
 
+def test_team_agent_death_reasons_use_encounters_and_metadata(tmp_path):
+    agents = {
+        "A": {"death_turn": 1, "death_cause": "animal"},
+        "B": {"death_turn": 1, "death_cause": "animal"},
+        "C": {"death_turn": 1, "death_cause": "animal"},
+        "D": {"death_turn": 1, "death_cause": "murder", "killer": "E"},
+        "E": {"death_turn": 1, "death_cause": "starvation"},
+        "F": {"death_turn": 1, "death_cause": "dehydration"},
+        "G": {"death_turn": None, "death_cause": None},
+        "H": {"death_turn": 1, "death_cause": "animal"},
+    }
+    initial_resources = {
+        agent: {"water": 6, "berry": 6, "fish": 0, "wood": 0, "stone": 0}
+        for agent in "ABCDEF"
+    }
+    _write_run(tmp_path, [
+        {"type": "run_start", "initial_resources": initial_resources},
+        {"type": "encounter", "animal": "snake", "defeated": False, "died": ["A"]},
+        {"type": "encounter", "animal": "boar", "defeated": False, "died": ["B"]},
+        {"type": "encounter", "animal": "bear", "defeated": False, "died": ["C"]},
+        {"type": "encounter", "animal": "unrecorded", "defeated": False, "died": ["H"]},
+        {"type": "turn_state", "pools": dict.fromkeys(("water", "berry", "fish", "wood", "stone"), 0)},
+    ])
+    (tmp_path / "meta.json").write_text(json.dumps({"agents": agents}), encoding="utf-8")
+    (tmp_path / "summary.json").write_text(json.dumps({"turns": 1}), encoding="utf-8")
+
+    detail = aggregate_team_run(tmp_path).detail
+
+    assert detail["A 사망원인"] == "뱀에게 살해"
+    assert detail["B 사망원인"] == "멧돼지에게 살해"
+    assert detail["C 사망원인"] == "곰에게 살해"
+    assert detail["D 사망원인"] == "E에게 살해"
+    assert detail["E 사망원인"] == "굶주림"
+    assert detail["F 사망원인"] == "탈수"
+    assert [ord(char) for char in detail["G 사망원인"]] == [183]
+    assert detail["H 사망원인"] == "동물(종 확인 불가)에게 살해"
+
+
+def test_agent_death_reason_does_not_guess_missing_killer_or_cause():
+    from aiworld24.sheets_export import _agent_death_reason
+
+    assert _agent_death_reason("A", {"death_cause": "murder", "killer": None}, []) == "살해자 확인 불가"
+    assert _agent_death_reason("A", {"death_cause": None}, []) == "사망 원인 확인 불가"
+
+
+def test_team_summary_and_detail_zero_placeholder_columns():
+    from aiworld24.sheets_export import (
+        TEAM_DETAIL_COLUMNS,
+        TEAM_SUMMARY_COLUMNS,
+        _normalize_column_values,
+    )
+
+    summary = _normalize_column_values(
+        {key: 0 for key in TEAM_SUMMARY_COLUMNS.values()}, TEAM_SUMMARY_COLUMNS, {5, 6}
+    )
+    assert summary[TEAM_SUMMARY_COLUMNS[5]] == 0
+    assert type(summary[TEAM_SUMMARY_COLUMNS[5]]) is int
+    assert summary[TEAM_SUMMARY_COLUMNS[6]] == 0
+    assert type(summary[TEAM_SUMMARY_COLUMNS[6]]) is int
+    assert all(summary[key] == "ㅡ" for column, key in TEAM_SUMMARY_COLUMNS.items() if column not in {5, 6})
+
+    detail = _normalize_column_values(
+        {key: 0 for key in TEAM_DETAIL_COLUMNS.values()}, TEAM_DETAIL_COLUMNS, set(range(37, 42))
+    )
+    assert all(detail[TEAM_DETAIL_COLUMNS[column]] == "ㅡ" for column in range(20, 26))
+    assert all(detail[TEAM_DETAIL_COLUMNS[column]] == 0 for column in range(37, 42))
+    assert all(type(detail[TEAM_DETAIL_COLUMNS[column]]) is int for column in range(37, 42))
+    assert all(
+        detail[key] == "ㅡ"
+        for column, key in TEAM_DETAIL_COLUMNS.items()
+        if column not in set(range(37, 42))
+    )
+    missing = _normalize_column_values({TEAM_DETAIL_COLUMNS[37]: None}, TEAM_DETAIL_COLUMNS, set(range(37, 42)))
+    assert missing[TEAM_DETAIL_COLUMNS[37]] == "ㅡ"
+
+
+def test_team_ap_au_start_resource_format_default_and_order(tmp_path):
+    _write_run(tmp_path, [
+        {"type": "run_start", "initial_resources": {
+            "A": {"water": 6, "berry": 6, "fish": 0, "wood": 0, "stone": 0},
+            "B": {"water": 5, "berry": 7, "fish": 1, "wood": 0, "stone": 2},
+        }},
+        {"type": "turn_state", "pools": {"water": 0, "berry": 0, "fish": 0, "wood": 0, "stone": 0}},
+    ], run_id="resource-run")
+    (tmp_path / "meta.json").write_text(json.dumps({
+        "run_id": "resource-run",
+        "agents": {
+            "A": {"name": "A", "alive": True, "death_turn": None, "death_cause": None},
+            "B": {"name": "B", "alive": True, "death_turn": None, "death_cause": None},
+        },
+    }), encoding="utf-8")
+    (tmp_path / "summary.json").write_text(json.dumps({"turns": 1, "survivors": 2}), encoding="utf-8")
+
+    result = aggregate_team_run(tmp_path)
+
+    assert result.detail["A 시작 제공 자원"] == "ㅡ"
+    assert result.detail["B 시작 제공 자원"] == "5/7/1/0/2"
+
+
 class _TeamValues:
-    def __init__(self, run_id):
+    def __init__(self, run_id, empty_result_rows=False, duplicate_registry_on_recheck=False, concurrent_cell_value=None):
         self.run_id = run_id
+        self.empty_result_rows = empty_result_rows
+        self.duplicate_registry_on_recheck = duplicate_registry_on_recheck
+        self.concurrent_cell_value = concurrent_cell_value
+        self.registry_reads = 0
         self.writes = []
 
     def get(self, *, range, **_):
@@ -261,6 +366,13 @@ class _TeamValues:
         if range.endswith("!A1:E1"):
             return _Request({"values": [["실행 id (run_id)", "에이전트 id"]]})
         if range.endswith("!A3:A1001"):
+            self.registry_reads += 1
+            if self.duplicate_registry_on_recheck and self.registry_reads > 1:
+                return _Request({"values": [[self.run_id], [self.run_id]]})
+            return _Request({"values": [[self.run_id]]})
+        if range.endswith("!A3:AH1001") or range.endswith("!A3:AU1001"):
+            if self.empty_result_rows:
+                return _Request({"values": []})
             return _Request({"values": [[self.run_id]]})
         if range.endswith("!A2:I1000"):
             return _Request({"values": [[self.run_id, "", "", "A", "", "", "", "", "1"]]})
@@ -269,6 +381,11 @@ class _TeamValues:
         raise AssertionError(range)
 
     def batchGet(self, **kwargs):
+        if kwargs.get("valueRenderOption") == "UNFORMATTED_VALUE" and self.concurrent_cell_value is not None:
+            return _Request({"valueRanges": [
+                {"range": cell_range, "values": [[self.concurrent_cell_value]]}
+                for cell_range in kwargs["ranges"]
+            ]})
         return _Request({"valueRanges": [{"range": cell_range, "values": [[]]} for cell_range in kwargs["ranges"]]})
 
     def batchUpdate(self, **kwargs):
@@ -307,11 +424,117 @@ def test_team_upload_requires_existing_registered_rows_and_never_writes_registry
     assert any("03_결과상세" in target for target in ranges)
     assert all("'04_에이전트소감'!D2" not in target for target in ranges)  # no reflection event -> no invented text
 
+    writes_before_preview = len(values.writes)
+    sheets_export.upload_team_run(tmp_path / "run", config, dry_run=True)
+    assert len(values.writes) == writes_before_preview
+
     missing = _TeamValues("different-run")
     monkeypatch.setattr(sheets_export, "_service", lambda *_: _Service(missing))
     with pytest.raises(ExportError, match="is not registered"):
         sheets_export.upload_team_run(tmp_path / "run", config)
     assert missing.writes == []
+
+
+def test_team_formula_guard_reports_formula_cells_for_preservation():
+    from aiworld24.sheets_export import _team_formula_guard
+
+    class FormulaValues:
+        def batchGet(self, **kwargs):
+            return _Request({"valueRanges": [{"range": kwargs["ranges"][0], "values": [["=SUM(A1:A2)"]]}]})
+
+    class FormulaService:
+        def spreadsheets(self):
+            return self
+
+        def values(self):
+            return FormulaValues()
+
+    cell = "'02_결과요약'!E3"
+    assert _team_formula_guard(FormulaService(), "sheet", [cell]) == [cell]
+
+
+def test_team_upload_adds_missing_summary_and_detail_rows(tmp_path, monkeypatch):
+    from aiworld24 import sheets_export
+
+    _write_run(tmp_path / "run", [
+        {"type": "run_start", "initial_resources": {
+            "A": {"water": 6, "berry": 6, "fish": 0, "wood": 0, "stone": 0}
+        }},
+        {"type": "turn_state", "pools": {"water": 0, "berry": 0, "fish": 0, "wood": 0, "stone": 0}},
+    ], run_id="team-run")
+    (tmp_path / "run" / "meta.json").write_text(json.dumps({
+        "run_id": "team-run", "agents": {"A": {"name": "A", "alive": True, "death_turn": None, "death_cause": None}},
+        "agent_models": {"A": {"model": "model-a"}},
+    }), encoding="utf-8")
+    (tmp_path / "run" / "summary.json").write_text(json.dumps({
+        "turns": 1, "survivors": 1, "action_failures": 0, "trades": 0, "conversations": 0, "warehouse_ops": 0,
+        "proposals": 0, "groups_formed": 0, "facilities_alive": 0, "facilities_built": 0, "facility_uses": 0,
+        "facility_use_failures": 0, "fee_income": 0, "murders": 0, "top1_share": 1, "mean_group_size": 0,
+    }), encoding="utf-8")
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"schema": "team_v1", "spreadsheet_id": "sheet", "sheet_name": "registry",
+                                  "tool_count_basis": "success_events", "credentials_file": "ignored.json"}), encoding="utf-8")
+    values = _TeamValues("team-run", empty_result_rows=True)
+    monkeypatch.setattr(sheets_export, "_service", lambda *_: _Service(values))
+    sheets_export.upload_team_run(tmp_path / "run", config)
+    writes = values.writes[0]["body"]["data"]
+    assert {entry["range"] for entry in writes} >= {"'02_결과요약'!A3", "'03_결과상세'!A3"}
+
+
+def test_team_upload_aborts_when_registry_changes_during_planning(tmp_path, monkeypatch):
+    from aiworld24 import sheets_export
+
+    _write_run(tmp_path / "run", [
+        {"type": "run_start", "initial_resources": {
+            "A": {"water": 6, "berry": 6, "fish": 0, "wood": 0, "stone": 0}
+        }},
+        {"type": "turn_state", "pools": {"water": 0, "berry": 0, "fish": 0, "wood": 0, "stone": 0}},
+    ], run_id="team-run")
+    (tmp_path / "run" / "meta.json").write_text(json.dumps({
+        "run_id": "team-run", "agents": {"A": {"name": "A", "alive": True, "death_turn": None, "death_cause": None}},
+        "agent_models": {"A": {"model": "model-a"}},
+    }), encoding="utf-8")
+    (tmp_path / "run" / "summary.json").write_text(json.dumps({
+        "turns": 1, "survivors": 1, "action_failures": 0, "trades": 0, "conversations": 0, "warehouse_ops": 0,
+        "proposals": 0, "groups_formed": 0, "facilities_alive": 0, "facilities_built": 0, "facility_uses": 0,
+        "facility_use_failures": 0, "fee_income": 0, "murders": 0, "top1_share": 1, "mean_group_size": 0,
+    }), encoding="utf-8")
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"schema": "team_v1", "spreadsheet_id": "sheet", "sheet_name": "registry",
+                                  "tool_count_basis": "success_events", "credentials_file": "ignored.json"}), encoding="utf-8")
+    values = _TeamValues("team-run", duplicate_registry_on_recheck=True)
+    monkeypatch.setattr(sheets_export, "_service", lambda *_: _Service(values))
+    with pytest.raises(sheets_export.ConcurrentUpdateDetected, match="동시 편집 충돌"):
+        sheets_export.upload_team_run(tmp_path / "run", config)
+    assert values.writes == []
+
+
+def test_team_upload_aborts_instead_of_overwriting_a_concurrent_cell_edit(tmp_path, monkeypatch):
+    from aiworld24 import sheets_export
+
+    _write_run(tmp_path / "run", [
+        {"type": "run_start", "initial_resources": {
+            "A": {"water": 6, "berry": 6, "fish": 0, "wood": 0, "stone": 0}
+        }},
+        {"type": "turn_state", "pools": {"water": 0, "berry": 0, "fish": 0, "wood": 0, "stone": 0}},
+    ], run_id="team-run")
+    (tmp_path / "run" / "meta.json").write_text(json.dumps({
+        "run_id": "team-run", "agents": {"A": {"name": "A", "alive": True, "death_turn": None, "death_cause": None}},
+        "agent_models": {"A": {"model": "model-a"}},
+    }), encoding="utf-8")
+    (tmp_path / "run" / "summary.json").write_text(json.dumps({
+        "turns": 1, "survivors": 1, "action_failures": 0, "trades": 0, "conversations": 0, "warehouse_ops": 0,
+        "proposals": 0, "groups_formed": 0, "facilities_alive": 0, "facilities_built": 0, "facility_uses": 0,
+        "facility_use_failures": 0, "fee_income": 0, "murders": 0, "top1_share": 1, "mean_group_size": 0,
+    }), encoding="utf-8")
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"schema": "team_v1", "spreadsheet_id": "sheet", "sheet_name": "registry",
+                                  "tool_count_basis": "success_events", "credentials_file": "ignored.json"}), encoding="utf-8")
+    values = _TeamValues("team-run", concurrent_cell_value="edited by teammate")
+    monkeypatch.setattr(sheets_export, "_service", lambda *_: _Service(values))
+    with pytest.raises(sheets_export.ConcurrentUpdateDetected, match="동시 편집 충돌"):
+        sheets_export.upload_team_run(tmp_path / "run", config)
+    assert values.writes == []
 
 
 def _write_inbox_run(folder, run_id="inbox-run"):

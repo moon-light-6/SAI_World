@@ -29,6 +29,10 @@ class AuthenticationRequired(ExportError):
     """Desktop OAuth needs a local interactive login before an upload can run."""
 
 
+class ConcurrentUpdateDetected(ExportError):
+    """동기화 계획 중 다른 사용자가 대상 행을 변경한 경우 발생한다."""
+
+
 SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets"
 
 
@@ -58,8 +62,9 @@ TEAM_TABS = {
     "special": "05_특수에이전트",
     "analysis": "06_결과분석",
 }
-CAUSE_LABELS = {"animal": "동물", "starvation": "굶주림", "dehydration": "탈수", "murder": "살해"}
+CAUSE_LABELS = {"starvation": "굶주림", "dehydration": "탈수"}
 ANIMAL_LABELS = {"snake": "뱀", "boar": "멧돼지", "bear": "곰"}
+ANIMAL_DEATH_LABELS = {animal: f"{label}에게 살해" for animal, label in ANIMAL_LABELS.items()}
 TOOL_LABELS = {"wood_weapon": "나무 무기", "stone_weapon": "돌 무기", "pickaxe": "곡괭이"}
 POOL_LABELS = {"water": "물", "berry": "베리", "fish": "물고기", "wood": "목재", "stone": "석재"}
 START_RESOURCE_ORDER = ("water", "berry", "fish", "wood", "stone")
@@ -221,6 +226,17 @@ def _sheet_placeholder(value: Any, *, preserve_zero: bool = False) -> Any:
     return value
 
 
+def _normalize_column_values(
+    values: dict[str, Any], columns: dict[int, str], preserve_zero_columns: set[int]
+) -> dict[str, Any]:
+    """열별 0 보존 규칙과 기존 빈 값 표기 규칙을 적용한다."""
+    column_by_key = {key: column for column, key in columns.items()}
+    return {
+        key: _sheet_placeholder(value, preserve_zero=column_by_key.get(key) in preserve_zero_columns)
+        for key, value in values.items()
+    }
+
+
 def _zero_dot(value: int | float) -> int | float | str:
     """Render legacy zero-count metrics using the same em-dash convention."""
     return "ㅡ" if value == 0 else value
@@ -284,6 +300,26 @@ def _format_start_resources(values: tuple[int, ...]) -> str:
     if values == DEFAULT_START_RESOURCE_VECTOR:
         return "ㅡ"
     return "/".join(str(value) for value in values)
+
+
+def _agent_death_reason(agent_id: str, info: dict[str, Any], encounters: list[dict[str, Any]]) -> str:
+    """메타데이터와 encounter 기록으로 에이전트의 사망 원인을 표시한다."""
+    cause = info.get("death_cause")
+    if cause == "animal":
+        species = [
+            row.get("animal")
+            for row in encounters
+            if isinstance(row.get("died"), list) and agent_id in row["died"]
+        ]
+        if len(species) == 1 and isinstance(species[0], str):
+            return ANIMAL_DEATH_LABELS.get(species[0], "동물(종 확인 불가)에게 살해")
+        return "동물(종 확인 불가)에게 살해"
+    if cause == "murder":
+        killer = info.get("killer")
+        return f"{killer}에게 살해" if isinstance(killer, str) and killer.strip() else "살해자 확인 불가"
+    if cause is None or not str(cause).strip():
+        return "사망 원인 확인 불가"
+    return CAUSE_LABELS.get(str(cause), str(cause))
 
 
 def _reflection_text(row: dict[str, Any]) -> tuple[str, str] | None:
@@ -392,7 +428,13 @@ def aggregate_team_run(run_dir: str | Path, tool_count_basis: str = "success_eve
     animal_counts = {animal: [0, 0] for animal in ANIMAL_LABELS}
     for row in encounters:
         animal, defeated = row.get("animal"), row.get("defeated")
-        if animal not in animal_counts or not isinstance(defeated, bool):
+        if not isinstance(defeated, bool):
+            raise ExportError("Encounter event is missing a known animal or boolean defeated result")
+        if animal not in animal_counts:
+            # 종 정보가 누락된 사망 encounter는 사망 원인 표시에 사용하되
+            # 동물 종류별 조우 통계에는 임의로 분류하지 않는다.
+            if isinstance(row.get("died"), list) and row["died"]:
+                continue
             raise ExportError("Encounter event is missing a known animal or boolean defeated result")
         animal_counts[animal][0 if defeated else 1] += 1
     tool_rows = {tool: [row for row in crafts if row.get("item") == tool] for tool in TOOL_LABELS}
@@ -421,7 +463,7 @@ def aggregate_team_run(run_dir: str | Path, tool_count_basis: str = "success_eve
         turns_per_day = max(1, int(meta.get("turns_per_day", 2)))
         days = ((int(death_turn) if death_turn is not None else turns) + turns_per_day - 1) // turns_per_day
         detail[f"{agent_id} 생존일"] = days
-        detail[f"{agent_id} 사망원인"] = "·" if death_turn is None else CAUSE_LABELS.get(str(info.get("death_cause")), str(info.get("death_cause")))
+        detail[f"{agent_id} 사망원인"] = "·" if death_turn is None else _agent_death_reason(agent_id, info, encounters)
     for animal, label in ANIMAL_LABELS.items():
         detail[label] = sum(animal_counts[animal])
         detail[f"{label} 성공/실패"] = f"{animal_counts[animal][0]} / {animal_counts[animal][1]}"
@@ -498,30 +540,20 @@ def aggregate_team_run(run_dir: str | Path, tool_count_basis: str = "success_eve
         "상위 1명 자원 점유율": summary.get("top1_share"),
         "총 실행 시간(초)": (f"{float(meta['elapsed_seconds']):.2f}초" if meta.get("elapsed_seconds") is not None else None),
     }
-    # 02_결과요약: only E/F preserve numeric zero.
-    # E=5, F=6 in the one-based TEAM_SUMMARY_COLUMNS mapping.
-    summary_zero_columns = {5, 6}
-    summary_column_by_key = {key: column for column, key in TEAM_SUMMARY_COLUMNS.items()}
+    # 02_결과요약은 E/F열만 숫자 0을 보존한다.
     results_summary = {
-        key: _sheet_placeholder(
-            value,
-            preserve_zero=summary_column_by_key.get(key) in summary_zero_columns,
-        )
-        for key, value in results_summary.items()
+        key: value for key, value in results_summary.items()
         if key != "약탈 수입" or value is not None
     }
+    results_summary = _normalize_column_values(results_summary, TEAM_SUMMARY_COLUMNS, {5, 6})
 
-    # 03_결과상세: preserve numeric zero only in T:Y and AK:AO.
-    # AJ (column 36) and every other configured detail column use "ㅡ"
-    # when the source value is zero or unavailable.
-    detail_zero_columns = set(range(20, 26)) | set(range(37, 42))
-    detail = {
-        key: _sheet_placeholder(
-            detail.get(key),
-            preserve_zero=column in detail_zero_columns,
-        )
-        for column, key in TEAM_DETAIL_COLUMNS.items()
-    }
+    # 03_결과상세는 AK:AO만 숫자 0을 보존하고 다른 열은 기존 표기 규칙을 적용한다.
+    detail_values = {key: detail.get(key) for key in TEAM_DETAIL_COLUMNS.values()}
+    detail = _normalize_column_values(detail_values, TEAM_DETAIL_COLUMNS, set(range(37, 42)))
+    # 사망 원인 열의 생존 표식은 공통 빈값 정규화 대상이 아니므로 원문 표기를 복원한다.
+    for agent_id, info in agents.items():
+        if isinstance(info, dict) and info.get("death_turn") is None:
+            detail[f"{agent_id} 사망원인"] = "·"
 
     reflections: dict[str, dict[str, str]] = {}
     for row in rows:
@@ -814,9 +846,9 @@ def team_preview(run_dir: str | Path, config: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _team_formula_guard(service, spreadsheet_id: str, ranges: list[str]) -> None:
+def _team_formula_guard(service, spreadsheet_id: str, ranges: list[str]) -> list[str]:
     if not ranges:
-        return
+        return []
     response = service.spreadsheets().values().batchGet(
         spreadsheetId=spreadsheet_id, ranges=ranges, valueRenderOption="FORMULA"
     ).execute()
@@ -826,8 +858,38 @@ def _team_formula_guard(service, spreadsheet_id: str, ranges: list[str]) -> None
         value = values[0][0] if values and values[0] else ""
         if isinstance(value, str) and value.startswith("="):
             formulas.append(item.get("range", "unknown range"))
-    if formulas:
-        raise ExportError("Automatic export refused to overwrite formula cell(s): " + ", ".join(formulas))
+    return formulas
+
+
+def _read_exact_cells(service, spreadsheet_id: str, ranges: list[str]) -> dict[str, Any]:
+    """요청한 셀 범위의 최신 값을 순서대로 읽는다."""
+    if not ranges:
+        return {}
+    response = service.spreadsheets().values().batchGet(
+        spreadsheetId=spreadsheet_id, ranges=ranges, valueRenderOption="UNFORMATTED_VALUE"
+    ).execute()
+    value_ranges = response.get("valueRanges", [])
+    if len(value_ranges) != len(ranges):
+        raise ExportError("Google Sheets에서 동기화 대상 셀을 모두 다시 읽지 못했습니다. 쓰기를 중단했습니다.")
+    cells: dict[str, Any] = {}
+    for requested, item in zip(ranges, value_ranges):
+        values = item.get("values", [])
+        cells[requested] = values[0][0] if values and values[0] else ""
+    return cells
+
+
+def _same_sheet_value(left: Any, right: Any) -> bool:
+    if left is None:
+        left = ""
+    if right is None:
+        right = ""
+    return str(left) == str(right)
+
+
+def _raise_concurrent_conflict(reason: str) -> None:
+    raise ConcurrentUpdateDetected(
+        f"동시 편집 충돌: {reason}. 다른 사용자의 값을 덮어쓰지 않았습니다. 최신 시트 상태를 확인하려면 동기화 명령을 다시 실행하세요."
+    )
 
 
 def _team_write(service, spreadsheet_id: str, data: list[dict[str, Any]]) -> None:
@@ -838,8 +900,8 @@ def _team_write(service, spreadsheet_id: str, data: list[dict[str, Any]]) -> Non
     ).execute()
 
 
-def upload_team_run(run_dir: str | Path, config_path: str | Path) -> dict[str, Any]:
-    """Update only existing rows linked to an existing 01 registry run ID."""
+def upload_team_run(run_dir: str | Path, config_path: str | Path, *, dry_run: bool = False) -> dict[str, Any]:
+    """사람이 관리하는 셀을 건드리지 않고 등록된 실행 로그 하나를 동기화한다."""
     config, resolved_config_path = load_config(config_path)
     aggregate = aggregate_team_run(run_dir, config.get("tool_count_basis", "success_events"))
     service = _service(config, resolved_config_path)
@@ -847,93 +909,182 @@ def upload_team_run(run_dir: str | Path, config_path: str | Path) -> dict[str, A
     tabs = _team_tabs(config)
     _team_preflight(service, spreadsheet_id, tabs)
     registry_rows = _find_exact_rows(_values(service, spreadsheet_id, tabs["registry"], "A3:A1001"), 3, aggregate.run_id)
-    if not registry_rows:
-        raise AwaitingRegistration(
-            f"Run ID '{aggregate.run_id}' is not registered in {tabs['registry']}; no cells were written"
-        )
     if len(registry_rows) != 1:
-        raise ExportError(f"Run ID '{aggregate.run_id}' is duplicated in {tabs['registry']} rows {registry_rows}; no cells were written")
+        if not registry_rows:
+            raise AwaitingRegistration(f"Run ID '{aggregate.run_id}' is not registered; no cells were written")
+        raise ExportError(f"Run ID '{aggregate.run_id}' is duplicated in the registry; no cells were written")
 
-    # The registry is team-maintained.  Do not let a partially calculated sheet
-    # receive one result tab before all required matching result rows exist.
-    summary_rows = _find_exact_rows(_values(service, spreadsheet_id, tabs["summary"], "A3:A1001"), 3, aggregate.run_id)
-    detail_rows = _find_exact_rows(_values(service, spreadsheet_id, tabs["detail"], "A3:A1001"), 3, aggregate.run_id)
-    missing_result_rows = []
-    if len(summary_rows) != 1:
-        missing_result_rows.append(f"{tabs['summary']} rows {summary_rows or 'none'}")
-    if len(detail_rows) != 1:
-        missing_result_rows.append(f"{tabs['detail']} rows {detail_rows or 'none'}")
-    if missing_result_rows:
-        raise AwaitingRegistration(
-            f"Run ID '{aggregate.run_id}' is registered but result rows are not ready: "
-            + "; ".join(missing_result_rows)
-            + ". No cells were written"
-        )
+    summary_data = _values(service, spreadsheet_id, tabs["summary"], "A3:AH1001", "UNFORMATTED_VALUE")
+    detail_data = _values(service, spreadsheet_id, tabs["detail"], "A3:AU1001", "UNFORMATTED_VALUE")
+    summary_rows = _find_exact_rows(summary_data, 3, aggregate.run_id)
+    detail_rows = _find_exact_rows(detail_data, 3, aggregate.run_id)
+    if len(summary_rows) > 1 or len(detail_rows) > 1:
+        raise ExportError(f"Run ID '{aggregate.run_id}' is duplicated in a result tab; no cells were written")
 
     writes: list[dict[str, Any]] = []
     planned_ranges: list[str] = []
+    planned_baselines: dict[str, Any] = {}
+    added_rows: list[str] = []
     skipped: list[str] = list(aggregate.skipped)
-    if len(summary_rows) == 1:
-        row = summary_rows[0]
-        for column, key in TEAM_SUMMARY_COLUMNS.items():
-            if key in aggregate.summary:
-                address = f"{_quote_sheet(tabs['summary'])}!{_a1_column(column)}{row}"
-                planned_ranges.append(address)
-                writes.append({"range": address, "values": [[aggregate.summary[key]]]})
-    else:
-        skipped.append(f"02_결과요약: expected one matching run row, found {summary_rows or 'none'}.")
+    reflection_row_guards: list[tuple[int, str, int | None, bool]] = []
+    special_row_guards: list[tuple[int, str, bool]] = []
 
-    if len(detail_rows) == 1:
-        row = detail_rows[0]
-        for column, key in TEAM_DETAIL_COLUMNS.items():
-            if key in aggregate.detail:
-                address = f"{_quote_sheet(tabs['detail'])}!{_a1_column(column)}{row}"
-                planned_ranges.append(address)
-                writes.append({"range": address, "values": [[aggregate.detail[key]]]})
-    else:
-        skipped.append(f"03_결과상세: expected one matching run row, found {detail_rows or 'none'}.")
+    def plan(sheet: str, row: int, column: int, value: Any, old: Any = "") -> None:
+        if str(old) == str(value):
+            return
+        address = f"{_quote_sheet(sheet)}!{_a1_column(column)}{row}"
+        planned_ranges.append(address)
+        planned_baselines[address] = old
+        writes.append({"range": address, "values": [[value]]})
 
+    def row_for(data: list[list[Any]], matches: list[int], managed_columns: list[int]) -> tuple[int, bool]:
+        if matches:
+            return matches[0], False
+        # 행을 삽입하지 않고 키 셀이 비어 있는 첫 행을 사용해 시트 배치를 보존한다.
+        for offset, values in enumerate(data):
+            if not _cell(data, offset, 0).strip() and all(not _cell(data, offset, column).strip() for column in managed_columns):
+                return offset + 3, True
+        return len(data) + 3, True
+
+    summary_columns = [column - 1 for column in TEAM_SUMMARY_COLUMNS]
+    summary_row, is_new = row_for(summary_data, summary_rows, summary_columns)
+    summary_is_new = is_new
+    if is_new:
+        added_rows.append(tabs["summary"])
+        plan(tabs["summary"], summary_row, 1, aggregate.run_id)
+    for column, key in TEAM_SUMMARY_COLUMNS.items():
+        if key in aggregate.summary:
+            plan(tabs["summary"], summary_row, column, aggregate.summary[key], _cell(summary_data, summary_row - 3, column - 1))
+
+    detail_columns = [column - 1 for column in TEAM_DETAIL_COLUMNS]
+    detail_row, is_new = row_for(detail_data, detail_rows, detail_columns)
+    detail_is_new = is_new
+    if is_new:
+        added_rows.append(tabs["detail"])
+        plan(tabs["detail"], detail_row, 1, aggregate.run_id)
+    for column, key in TEAM_DETAIL_COLUMNS.items():
+        if key in aggregate.detail:
+            plan(tabs["detail"], detail_row, column, aggregate.detail[key], _cell(detail_data, detail_row - 3, column - 1))
+
+    meta = _load_json(Path(run_dir) / "meta.json", "run metadata")
+    source_order = list(meta.get("agents", {}))
     reflection_rows = _values(service, spreadsheet_id, tabs["reflections"], "A2:I1000")
-    source_order = list(_load_json(Path(run_dir) / "meta.json", "run metadata").get("agents", {}))
     for agent_id, values in aggregate.reflections.items():
         expected_order = source_order.index(agent_id) + 1 if agent_id in source_order else None
         matches = []
-        for index, sheet_row in enumerate(reflection_rows, start=2):
-            if _cell(reflection_rows, index - 2, 0) != aggregate.run_id:
+        for offset, cells in enumerate(reflection_rows):
+            if _cell(reflection_rows, offset, 0) != aggregate.run_id:
                 continue
-            agent_cell, order_cell = _cell(reflection_rows, index - 2, 3), _cell(reflection_rows, index - 2, 8)
-            if agent_cell not in ("", agent_id):
+            agent_cell, order_cell = _cell(reflection_rows, offset, 3), _cell(reflection_rows, offset, 8)
+            if agent_cell not in ("", agent_id) or (expected_order is not None and order_cell not in ("", str(expected_order))):
                 continue
-            if expected_order is not None and order_cell not in ("", str(expected_order)):
-                continue
-            matches.append(index)
-        if len(matches) != 1:
-            skipped.append(f"04_에이전트소감 {agent_id}: expected one row matching calculated run ID and agent sequence, found {matches or 'none'}.")
-            continue
-        row = matches[0]
-        for column, key in ((4, "에이전트 명"), (5, "모델명"), (6, "게임 밸런스 소감"), (7, "다른 에이전트들과 살아가며 느낀 소감")):
-            address = f"{_quote_sheet(tabs['reflections'])}!{_a1_column(column)}{row}"
-            planned_ranges.append(address)
-            writes.append({"range": address, "values": [[values[key]]]})
+            matches.append(offset + 2)
+        if len(matches) > 1:
+            raise ExportError(f"Ambiguous reflection row for agent {agent_id}; no cells were written")
+        if matches:
+            row = matches[0]
+            old_row = reflection_rows[row - 2]
+        else:
+            row = next((offset + 2 for offset, cells in enumerate(reflection_rows)
+                        if all(not _cell(reflection_rows, offset, column).strip() for column in range(3, 7))), len(reflection_rows) + 2)
+            old_row = []
+            added_rows.append(tabs["reflections"])
+        reflection_row_guards.append((row, agent_id, expected_order, not matches))
+        for column, key in ((4, "\uc5d0\uc774\uc804\ud2b8 \uba85"), (5, "\ubaa8\ub378\uba85"), (6, "\uac8c\uc784 \ubc38\ub7f0\uc2a4 \uc18c\uac10"), (7, "\ub2e4\ub978 \uc5d0\uc774\uc804\ud2b8\ub4e4\uacfc \uc0b4\uc544\uac00\uba70 \ub290\ub080 \uc18c\uac10")):
+            plan(tabs["reflections"], row, column, values[key], _cell([old_row], 0, column - 1))
 
     special_rows = _values(service, spreadsheet_id, tabs["special"], "A2:E998")
     for item in aggregate.special_agents:
-        matches = [index for index, row in enumerate(special_rows, start=2)
-                   if _cell(special_rows, index - 2, 0) == aggregate.run_id and _cell(special_rows, index - 2, 1) == item["agent_id"]]
-        if len(matches) != 1:
-            skipped.append(f"05_특수에이전트 {item['agent_id']}: expected one existing (run ID, agent ID) row, found {matches or 'none'}.")
-            continue
+        matches = [offset + 2 for offset, cells in enumerate(special_rows)
+                   if _cell(special_rows, offset, 0) == aggregate.run_id and _cell(special_rows, offset, 1) == item["agent_id"]]
+        if len(matches) > 1:
+            raise ExportError(f"Ambiguous special-agent row for {item['agent_id']}; no cells were written")
+        if matches:
+            row = matches[0]
+            old_row = special_rows[row - 2]
+            is_new = False
+        else:
+            row = next((offset + 2 for offset, cells in enumerate(special_rows)
+                        if all(not _cell(special_rows, offset, column).strip() for column in range(5))), len(special_rows) + 2)
+            old_row = []
+            is_new = True
+            added_rows.append(tabs["special"])
+            plan(tabs["special"], row, 1, aggregate.run_id)
+            plan(tabs["special"], row, 2, item["agent_id"])
         for column, key in ((3, "name"), (4, "function_summary"), (5, "prompt")):
             if key in item:
-                address = f"{_quote_sheet(tabs['special'])}!{_a1_column(column)}{matches[0]}"
-                planned_ranges.append(address)
-                writes.append({"range": address, "values": [[item[key]]]})
+                plan(tabs["special"], row, column, item[key], _cell([old_row], 0, column - 1))
+        special_row_guards.append((row, item["agent_id"], is_new))
 
-    _team_formula_guard(service, spreadsheet_id, planned_ranges)
-    _team_write(service, spreadsheet_id, writes)
+    formula_cells = set(_team_formula_guard(service, spreadsheet_id, planned_ranges))
+    if formula_cells:
+        writes = [entry for entry in writes if entry["range"] not in formula_cells]
+        skipped.extend(f"Preserved formula cell {cell}" for cell in sorted(formula_cells))
+    if writes:
+        latest_registry = _values(service, spreadsheet_id, tabs["registry"], "A3:A1001", "UNFORMATTED_VALUE")
+        if _find_exact_rows(latest_registry, 3, aggregate.run_id) != registry_rows:
+            _raise_concurrent_conflict(f"{tabs['registry']}의 실행 ID 등록이 계획 후 변경됨")
+
+        def check_result_key(sheet: str, row: int, was_new: bool) -> None:
+            values = _values(service, spreadsheet_id, sheet, "A3:A1001", "UNFORMATTED_VALUE")
+            matches = _find_exact_rows(values, 3, aggregate.run_id)
+            if len(matches) > 1:
+                _raise_concurrent_conflict(f"{sheet}에 실행 ID '{aggregate.run_id}'가 중복 생성됨")
+            target_value = _cell(values, row - 3, 0).strip()
+            if matches and matches != [row]:
+                _raise_concurrent_conflict(f"{sheet}의 실행 ID '{aggregate.run_id}'가 다른 행에 생성됨")
+            if not was_new and matches != [row]:
+                _raise_concurrent_conflict(f"{sheet}의 대상 실행 행이 변경되거나 사라짐")
+            if was_new and not matches and target_value:
+                _raise_concurrent_conflict(f"{sheet}의 새 행 {row}에 다른 실행 ID가 먼저 입력됨")
+
+        check_result_key(tabs["summary"], summary_row, summary_is_new)
+        check_result_key(tabs["detail"], detail_row, detail_is_new)
+
+        latest_reflections = _values(service, spreadsheet_id, tabs["reflections"], "A2:I1000", "UNFORMATTED_VALUE")
+        for row, agent_id, expected_order, was_new in reflection_row_guards:
+            matches = []
+            for offset, cells in enumerate(latest_reflections):
+                if _cell(latest_reflections, offset, 0) != aggregate.run_id:
+                    continue
+                agent_cell, order_cell = _cell(latest_reflections, offset, 3), _cell(latest_reflections, offset, 8)
+                if agent_cell not in ("", agent_id) or (expected_order is not None and order_cell not in ("", str(expected_order))):
+                    continue
+                matches.append(offset + 2)
+            if len(matches) > 1 or (matches and matches != [row]) or (not was_new and matches != [row]):
+                _raise_concurrent_conflict(f"{tabs['reflections']}에서 에이전트 {agent_id}의 대상 행이 변경됨")
+
+        latest_special = _values(service, spreadsheet_id, tabs["special"], "A2:E998", "UNFORMATTED_VALUE")
+        for row, agent_id, was_new in special_row_guards:
+            matches = [offset + 2 for offset, cells in enumerate(latest_special)
+                       if _cell(latest_special, offset, 0) == aggregate.run_id and _cell(latest_special, offset, 1) == agent_id]
+            if len(matches) > 1 or (matches and matches != [row]) or (not was_new and matches != [row]):
+                _raise_concurrent_conflict(f"{tabs['special']}에서 에이전트 {agent_id}의 대상 행이 변경됨")
+
+        latest_cells = _read_exact_cells(service, spreadsheet_id, [entry["range"] for entry in writes])
+        fresh_writes = []
+        for entry in writes:
+            address = entry["range"]
+            current = latest_cells[address]
+            desired = entry["values"][0][0]
+            baseline = planned_baselines[address]
+            if _same_sheet_value(current, desired):
+                continue
+            if not _same_sheet_value(current, baseline):
+                _raise_concurrent_conflict(f"{address}의 값이 계획 후 변경됨")
+            fresh_writes.append(entry)
+        writes = fresh_writes
+        if writes:
+            new_formula_cells = set(_team_formula_guard(service, spreadsheet_id, [entry["range"] for entry in writes]))
+            if new_formula_cells:
+                writes = [entry for entry in writes if entry["range"] not in new_formula_cells]
+                skipped.extend(f"Preserved formula cell {cell}" for cell in sorted(new_formula_cells))
+    if not dry_run:
+        _team_write(service, spreadsheet_id, writes)
     return {"run_id": aggregate.run_id, "registry_row": registry_rows[0], "written_cells": [entry["range"] for entry in writes],
-            "skipped": skipped, "analysis_candidates": list(aggregate.analysis_candidates)}
-
+            "status": "UNCHANGED" if not writes else ("ADD" if added_rows else "UPDATE"),
+            "added_rows": added_rows, "dry_run": dry_run, "skipped": skipped,
+            "analysis_candidates": list(aggregate.analysis_candidates)}
 
 def upload_run(run_dir: str | Path, config_path: str | Path) -> dict[str, Any]:
     """Write only configured result cells. Raises before a write on validation errors."""

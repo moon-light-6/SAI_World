@@ -1,4 +1,4 @@
-"""Watch direct child folders of sheet_inbox and export completed local runs."""
+"""sheet_inbox 바로 아래의 완료된 실행 로그를 감시해 내보낸다."""
 from __future__ import annotations
 
 import argparse
@@ -11,6 +11,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from aiworld24.sheet_inbox import InboxWatcher  # noqa: E402
 from aiworld24.sheets_export import ExportError, load_config  # noqa: E402
 
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
 
 def _configured_path(value: str, config_path: Path) -> Path:
     path = Path(os.path.expandvars(value)).expanduser()
@@ -18,7 +20,7 @@ def _configured_path(value: str, config_path: Path) -> Path:
 
 
 def _local_state_path(config: dict, config_path: Path, watch: dict) -> Path:
-    """Keep delivery state on the watcher PC, separated by destination sheet."""
+    """대상 스프레드시트별 전송 상태를 이 PC에 따로 저장한다."""
     state = watch.get("state_file")
     if isinstance(state, str) and state:
         return _configured_path(state, config_path)
@@ -31,15 +33,16 @@ def _local_state_path(config: dict, config_path: Path, watch: dict) -> Path:
 def main() -> None:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="backslashreplace")
-    parser = argparse.ArgumentParser(description="Watch completed AI World logs and send them from this PC only.")
-    parser.add_argument("--config", type=Path, required=True, help="Untracked Google Sheets watcher JSON config")
-    parser.add_argument("--inbox", type=Path, default=None, help="Direct-child run folder inbox (default: config watch.inbox_dir or sheet_inbox)")
-    parser.add_argument("--poll-seconds", type=float, default=None, help="Polling interval (default: config or 5)")
-    parser.add_argument("--stable-seconds", type=float, default=None, help="Unchanged-file wait time (default: config or 10)")
-    parser.add_argument("--once", action="store_true", help="Scan once and exit; useful for diagnostics")
+    parser = argparse.ArgumentParser(description="완료된 로컬 로그 폴더를 감시해 Google Sheets로 전송합니다.")
+    parser.add_argument("--config", type=Path, default=None, help="개인 설정 파일 (기본값: 프로젝트 루트/google_sheets.export.json)")
+    parser.add_argument("--inbox", type=Path, default=None, help="감시할 실행 로그 폴더 (기본값: 설정 watch.inbox_dir 또는 sheet_inbox)")
+    parser.add_argument("--poll-seconds", type=float, default=None, help="폴더 검사 간격 (기본값: 설정값 또는 5초)")
+    parser.add_argument("--stable-seconds", type=float, default=None, help="파일 변경이 없다고 판단할 대기 시간 (기본값: 설정값 또는 10초)")
+    parser.add_argument("--once", action="store_true", help="한 번 검사한 뒤 종료합니다.")
     args = parser.parse_args()
     try:
-        config, config_path = load_config(args.config)
+        config_path = (args.config if args.config is not None else PROJECT_ROOT / "google_sheets.export.json").expanduser().resolve()
+        config, config_path = load_config(config_path)
         watch = config.get("watch", {})
         if not isinstance(watch, dict):
             raise ExportError("watch must be an object when configured")

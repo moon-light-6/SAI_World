@@ -1,67 +1,71 @@
-## Google Sheets 실험 로그 기록
+## Google Sheets 동기화 명령어
 
-### 1. 팀원 작업
+### 1. 최초 1회 설정
 
-실험이 완료되면 `logs/실행ID/` 폴더를 본인 GitHub 브랜치에 커밋하고 Push한다.
-
-```bash
-git add logs/
-git commit -m "data: add experiment logs"
-git push
-```
-
-로그 폴더에는 다음 파일이 포함되어야 한다.
-
-- `meta.json`
-- `truth.jsonl`
-- `summary.json`
-
-실행 ID는 Google Sheets의 `01_실험·실행관리`에 등록한다.
-
-팀원은 로그 업로드까지만 담당하며, 시트 기록 작업은 하지 않는다.
-
-### 2. 승아 작업
-
-팀원 로그를 가져온 뒤 프로젝트의 `sheet_inbox/`에 실행 폴더 전체를 복사한다.
-> Ctrl + Alt + F로 실행ID를 찾아서 진행
-
-```text
-sheet_inbox/
-└── 실행ID/
-    ├── meta.json
-    ├── truth.jsonl
-    └── summary.json
-```
-
-로그 폴더를 준비한 후 프로젝트 루트에서 실행한다.
-
-**미리보기**
+개인 설정 파일 생성:
 
 ```cmd
-python scripts\export_sheets.py "sheet_inbox\실행ID" --dry-run --config .\google_sheets.export.json
+copy google_sheets.export.example.json google_sheets.export.json
 ```
 
-**Google Sheets 반영**
+`oauth_client.json`을 프로젝트 루트에 준비한 뒤 개인 OAuth 인증:
 
 ```cmd
-python scripts\export_sheets.py "sheet_inbox\실행ID" --config .\google_sheets.export.json
+python scripts/sheets_login.py
 ```
 
-### 3. 운영 원칙
+### 2. 개별 실험 결과 등록 (권장)
 
-- Google Sheets 기록은 승아 PC에서만 실행한다.
-- 팀원은 GitHub에 로그를 올리고 정리된 시트를 확인한다.
-- 실행 ID가 시트에 등록되어 있어야 결과를 기록할 수 있다.
-- 기존 실행 ID가 있으면 해당 행의 자동 집계 결과를 갱신한다.
-- 원본 로그는 보존한다.
-- Google Sheets 인증 파일과 개인 설정 파일은 Git에 올리지 않는다.
+실행 ID를 `01_실험·실행관리`에 먼저 등록한 후 사용합니다.
 
-### 4. 개인 설정 파일
+**① 미리보기**
 
-승아 PC에서만 다음 파일을 사용한다.
+```cmd
+python scripts/sheets_sync.py push <run_id> --dry-run
+```
 
-- `google_sheets.export.json`
-- `oauth_client.json`
-- `.google_sheets_oauth_token.json`
+**② Google Sheets 반영**
 
-대상 스프레드시트 ID는 개인 설정 파일에서 관리한다.
+```cmd
+python scripts/sheets_sync.py push <run_id>
+```
+
+### 3. 전체 로그 동기화
+
+현재 PC의 `logs/`에 있는 모든 실행 로그를 검사합니다.
+
+**① 미리보기**
+
+```cmd
+python scripts/sheets_sync.py reconcile --dry-run
+```
+
+**② Google Sheets 반영**
+
+```cmd
+python scripts/sheets_sync.py reconcile
+```
+
+### 4. 추가 옵션
+
+| 옵션 | 설명 |
+|---|---|
+| `--dry-run` | 실제 기록 없이 변경 예정 내용 확인 |
+| `--yes` | 쓰기 전 확인 과정 생략 |
+| `--config <경로>` | 개인 설정 파일 경로 변경 |
+| `--logs-dir <경로>` | 로그 폴더 경로 변경 |
+
+**예시**
+
+```cmd
+python scripts/sheets_sync.py push <run_id> --yes
+python scripts/sheets_sync.py reconcile --logs-dir my_logs
+```
+
+> **주의사항**
+> - 모든 팀원은 개인 OAuth 인증을 사용합니다.
+> - 실행 ID는 반드시 `01_실험·실행관리`에 먼저 등록해야 합니다.
+> - `reconcile`은 현재 PC에 존재하는 로컬 로그만 검사합니다.
+> - 실제 반영 전에는 `--dry-run`으로 변경 내용을 확인하는 것을 권장합니다.
+
+자세한 설정 및 운영 규칙은 아래 [Google 스프레드시트 실험 로그 운영](#google-스프레드시트-실험-로그-운영) 문서를 참고하세요.

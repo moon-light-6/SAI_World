@@ -39,28 +39,32 @@ python scripts/simulate.py --team coop --seeds 3 --log-dir logs/sim --log-first 
 `meta.json`(run_id·규칙 버전·시드·설정·종료 사유) / `truth.jsonl`(전체 사건) / `rng.jsonl`(모든 난수) /
 `views.jsonl`(에이전트가 실제로 본 관측) / `notices.jsonl`(비공개 통지) / `summary.json`(지표).
 
-### 선택: 실행 결과를 Google Sheets 한 행에 기록
+## Google 스프레드시트 동기화
 
-`google_sheets.export.json` 로컬 설정 파일을 준비하고 `spreadsheet_id`를 실제 대상 시트 ID로 지정한다. 양식은 `team_v1`이다. 설정 파일은 Git에 포함하지 않으며 팀의 설정 절차는 `SHEETS_INBOX.md`를 따른다. 기본 인증은 데스크톱 OAuth이며 `oauth_client.json`을 준비하고 `python scripts\sheets_login.py --config .\google_sheets.export.json`으로 최초 로그인한다. 실제 설정과 인증 파일은 Git에서 제외된다. 서비스 계정 방식을 사용하는 경우 해당 계정에 스프레드시트 편집 권한이 필요하다.
+팀원 6명은 각자 PC의 로컬 `logs/`와 개인 OAuth 인증을 사용해 동일한 팀 스프레드시트를 관리한다. `logs/`는 `.gitignore` 정책에 따라 Git에서 제외하며, 실험 로그를 GitHub에 커밋·Push하거나 다른 팀원이 복사하는 절차는 사용하지 않는다. 개인별 설정과 전체 운영 절차는 [SHEETS_INBOX.md](SHEETS_INBOX.md)를 참고한다.
 
-`team_v1`은 `01_실험·실행관리`을 **읽기 전용 실행 ID 등록부**로 사용한다. 등록되지 않은 실행에는 어떤 탭에도 새 행을 만들지 않으며, 등록 후 같은 CLI로 재전송한다. `02_결과요약`·`03_결과상세`의 같은 실행 ID 기존 행만 갱신하고, `04_에이전트소감`은 계산된 실행 ID와 에이전트 순번이 모두 맞는 행만 갱신한다. `01`, `06_결과분석`, `※오류정리`는 수정하지 않는다.
-
-`truth.jsonl`의 `encounter.defeated`를 사건 단위로 성공/실패(`성공 / 실패`)로 세고, 실제 성공한 `craft` 이벤트만 도구 생성으로 센다. 그룹 조우는 엔진이 사건당 한 `encounter` 행만 남기므로 참여자 수로 중복 계산하지 않는다. 팀 양식의 `02` 도구 총계 및 `03` 도구 종류별 상세는 모두 성공 이벤트 수 기준이며, 상세 표기는 `5(A, B, C, G, H)`처럼 괄호 앞 공백 없이 작성한다.
+최초 1회 설정 파일은 프로젝트 루트의 `google_sheets.export.json`을 사용한다. 다른 경로는 `--config <경로>`로 지정할 수 있다.
 
 ```cmd
-REM 기존 로그를 Google 인증 없이 점검
-python scripts\export_sheets.py logs\llm_mixed_v1_s1_20261202_215126 --dry-run --config .\google_sheets.export.json
-
-REM 명시적으로 한 번 전송/재전송
-python scripts\export_sheets.py logs\llm_mixed_v1_s1_20261202_215126 --config .\google_sheets.export.json
-
-REM 이후 실행에서 로그 저장이 끝날 때만 자동 전송 (enabled: true 필요)
-set "GOOGLE_SHEETS_EXPORT_CONFIG=%CD%\google_sheets.export.json"
-python scripts\run_llm.py --mock --turns 12
+copy google_sheets.export.example.json google_sheets.export.json
+python scripts/sheets_login.py
 ```
 
-전송은 확인된 대상 셀만 `RAW`로 쓴다. 숫자 열은 숫자로, `성공 / 실패`·도구 상세·실패 사유는 문자열로 기록한다. 대상 셀에 수식이 있거나 실행 ID/헤더가 중복·누락이면 쓰기 전에 중단한다. 실행 행을 append하지 않으므로 동시 신규 실행도 `01`에 팀원이 등록한 행을 각각 찾아 갱신하며, 같은 로그 재전송은 그 행의 자동 집계 셀만 갱신한다.
+전체 동기화:
 
+```cmd
+python scripts/sheets_sync.py reconcile --dry-run
+python scripts/sheets_sync.py reconcile
+```
+
+개별 실험 동기화:
+
+```cmd
+python scripts/sheets_sync.py push <run_id> --dry-run
+python scripts/sheets_sync.py push <run_id>
+```
+
+`reconcile`은 해당 PC에 실제로 존재하는 `logs/`만 검사한다. 로그 경로 기본값은 프로젝트 루트의 `logs/`이며 두 동기화 명령 모두 `--logs-dir <경로>`로 바꿀 수 있다. 01번 시트에 사람이 실행 ID를 등록하면 동기화 명령이 02~05번 결과 시트를 추가·보완하고, 기존 값과 비교해 달라진 셀만 갱신한다. `--dry-run`은 스프레드시트 값을 읽어 예정 작업을 보여주지만 쓰지는 않는다. 일반 실행은 확인을 요청한다. 동기화는 쓰기 직전 행 키와 셀 값을 다시 확인해 충돌을 감지하지만, Google Sheets API에 조건부 원자 쓰기가 없어 마지막 확인과 쓰기 사이의 경합까지 완전히 차단하지는 못한다. 충돌 시 오류를 확인하고 명령을 다시 실행한다. 기존 `scripts/export_sheets.py` 단일 로그 내보내기 기능은 호환성을 위해 유지하며, 팀 공통 운영에는 위 `sheets_sync.py` 명령을 사용한다.
 | 시트 탭·열 | 원본 | 처리 |
 | --- | --- | --- |
 | `02_결과요약` E:AG | `meta.json`, `summary.json`, `truth.jsonl` | 특수 인원·수치·실행 시간·토큰·사건 합계를 기록. A:D 수식은 보존 |
