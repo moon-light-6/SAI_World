@@ -24,9 +24,12 @@ class Memory:
         self._cache: dict[int, str] = {}
         self.past: list[dict] = []         # 이전 판들의 압축 기억(오래된 판부터). digest() 가 만든 dict 목록
 
-    def add(self, day: int, turn: int, source: str, text: str, prio: int = 1) -> None:
+    def add(self, day: int, turn: int, source: str, text: str, prio: int = 1, *, important: bool = False) -> None:
         assert source in SOURCES
-        self.entries.append({"day": day, "turn": turn, "source": source, "text": text, "prio": prio})
+        entry = {"day": day, "turn": turn, "source": source, "text": text, "prio": prio}
+        if important:
+            entry["important"] = True
+        self.entries.append(entry)
         self._cache.pop(day, None)
 
     def pin(self, day: int, turn: int, text: str) -> None:
@@ -89,6 +92,10 @@ class Memory:
             lines += [f"  [T{e['turn']}][{e['source']}] {e['text']}" for e in today]
         if len(lines) == 1:
             lines.append("- (nothing yet)")
+        important = [e for e in self.entries if e.get("important")]
+        if important:
+            lines.append("LONG-TERM PERSONAL EVENTS (current game; retained beyond the daily memory window):")
+            lines += [f"- [T{e['turn']}][{e['source']}] {e['text']}" for e in sorted(important, key=lambda e: e["turn"])]
         if self.knowledge:
             lines.append("WHAT YOU HAVE LEARNED BY SURVEYING (kept permanently, never summarised away):")
             labels = {"recipes": "Recipe costs", "facility_rules": "Facility rules (build cost per level, yield per level, fish success)",
@@ -99,4 +106,19 @@ class Memory:
                     lines.append(f"- {labels[key]} [surveyed T{k['turn']}]: " + json.dumps(k["data"], ensure_ascii=False, separators=(",", ":")))
         if self.pinned:
             lines.append("YOUR PINNED NOTES: " + " / ".join(self.pinned))
+        return "\n".join(lines)
+
+    def render_reflection(self) -> str:
+        """Full current-game personal journal, without daily limits or clipping.
+
+        Entries are only observations delivered to this resident and their own
+        notes. This never reads the researcher's global truth log.
+        """
+        lines = self.render_past() + ["CURRENT GAME — FULL PERSONAL JOURNAL (all recorded days; no daily clipping):"]
+        lines += [f"- [T{e['turn']}][{e['source']}] {e['text']}"
+                  for e in sorted(self.entries, key=lambda e: e["turn"])]
+        if not self.entries:
+            lines.append("- (no personal events recorded)")
+        if self.knowledge:
+            lines.append("YOUR SURVEY KNOWLEDGE: " + json.dumps(self.knowledge, ensure_ascii=False, separators=(",", ":")))
         return "\n".join(lines)
