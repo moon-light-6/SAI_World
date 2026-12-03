@@ -8,7 +8,9 @@ import copy
 import json
 import os
 
-RULE_VERSION = "2.4"
+from .special_agents import configured_instructions
+
+RULE_VERSION = "2.4.2"
 
 DEFAULT_CONFIG: dict = {
     "rule_version": RULE_VERSION,
@@ -127,7 +129,11 @@ def configured_agents(env=None) -> dict:
     if not 2 <= count <= 26:
         raise ValueError("max_count 는 2~26 사이의 정수여야 합니다")
     names = [chr(ord("A") + i) for i in range(count)]
-    return {"num_agents": count, "agent_ids": names, "agent_names": names}
+    result = {"num_agents": count, "agent_ids": names, "agent_names": names}
+    instructions = configured_instructions(values, names)
+    if instructions:
+        result["agent_instructions"] = instructions
+    return result
 
 
 def agent_ids(cfg: dict) -> list[str]:

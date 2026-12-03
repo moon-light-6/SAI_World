@@ -18,6 +18,7 @@ const API = {
   stop() { return this.post("/runs/current/stop"); },
   logs() { return this.get("/logs"); },
   loadLog(name) { return this.post("/logs/load", { name }); },
+  regression(name) { return this.get(`/regression?name=${encodeURIComponent(name)}`); },
   prompts(runId, agent, turn) { return this.get(`/prompts?run_id=${runId}&agent=${encodeURIComponent(agent)}&turn=${turn}`); },
 };
 
@@ -316,6 +317,49 @@ function renderSide() {
 const PROV_ICON = { anthropic: "🟠", openai: "🟢", google: "🔵", xai: "⚫" };
 const PROV_COLOR = { anthropic: "#d97757", openai: "#19a37f", google: "#4285f4", xai: "#555" };
 const MODEL_RE = /^[A-Za-z0-9._:\/-]{1,80}$/;
+function selectedPopulation() {
+  const extra = Number($("#additionalAgents").value || 0);
+  const special = [...document.querySelectorAll("#specialAgents input:checked")].map(el => el.value);
+  const ordinary = Array.from({ length: 6 + extra }, (_, i) => String.fromCharCode(65 + i));
+  return { extra, special, ordinary, ids: [...ordinary, ...special] };
+}
+function applyPopulation() {
+  const p = selectedPopulation(), max = S.meta.population.max_total;
+  if (p.ids.length > max) {
+    $("#additionalAgents").value = String(Math.max(0, max - 6 - p.special.length));
+    return applyPopulation();
+  }
+  const previousCount = S.meta.initial_resources.agent_ids.length;
+  S.resourceCache = { ...(S.resourceCache || {}), ...(S.initialResources || {}) };
+  S.meta.initial_resources.agent_ids = p.ids;
+  S.meta.composition.num_agents = p.ids.length;
+  S.meta.num_agents = p.ids.length;
+  S.initialResources = Object.fromEntries(p.ids.map(id => [id, { ...(S.resourceCache[id] || S.meta.initial_resources.defaults) }]));
+  $("#populationTotal").textContent = `최종 인원 ${p.ids.length}명 (일반 ${p.ordinary.length} + 특수 ${p.special.length})`;
+  $("#populationIds").textContent = `일반 ID: ${p.ordinary.join(", ")}${p.special.length ? " · 특수 ID: " + p.special.join(", ") : ""}`;
+  [...$("#additionalAgents").options].forEach(o => { o.disabled = 6 + Number(o.value) + p.special.length > max; });
+  if (S.comp?.rows?.length === 1) S.comp.rows[0].count = p.ids.length;
+  else if (S.comp?.rows?.reduce((n, r) => n + r.count, 0) === previousCount) {
+    let delta = p.ids.length - previousCount;
+    for (let i = S.comp.rows.length - 1; i >= 0 && delta !== 0; i--) {
+      const next = Math.max(0, S.comp.rows[i].count + delta);
+      delta -= next - S.comp.rows[i].count; S.comp.rows[i].count = next;
+    }
+  }
+  renderInitial();
+  if ($("#comp").dataset.built) buildCompRows();
+  renderTop();
+}
+function initPopulation() {
+  const cfg = S.meta.population;
+  $("#additionalAgents").innerHTML = Array.from({ length: cfg.max_total - cfg.base_count + 1 }, (_, i) => `<option value="${i}">${i}명</option>`).join("");
+  $("#additionalAgents").value = "0";
+  $("#specialAgents").innerHTML = '<b>특수 에이전트</b>' + cfg.special_agents.map(a =>
+    `<label title="${esc(a.description)}"><input type="checkbox" value="${esc(a.id)}"> ${esc(a.id)} · ${esc(a.name)} (+1명)</label>`).join("");
+  $("#additionalAgents").addEventListener("change", applyPopulation);
+  $("#specialAgents").addEventListener("change", applyPopulation);
+  applyPopulation();
+}
 function initialInfo() {
   const cfg = S.meta?.initial_resources;
   if (!cfg || !S.initialResources) return { ok: false, msg: "초기 자원 설정을 불러오지 못했습니다" };
@@ -330,14 +374,14 @@ function renderInitial() {
   const cfg = S.meta.initial_resources;
   $("#initialGrid").innerHTML = cfg.agent_ids.map(id => `<div class="initial-agent"><b>${esc(id)}</b>${cfg.kinds.map(kind =>
     `<label>${RES[kind]} <input type="number" min="${cfg.minimum}" max="${cfg.maximum}" step="1" data-agent="${esc(id)}" data-kind="${kind}" value="${S.initialResources[id][kind]}"></label>`).join("")}</div>`).join("");
-  $("#initialGrid").addEventListener("input", e => {
+  $("#initialGrid").oninput = e => {
     const input = e.target, id = input.dataset.agent, kind = input.dataset.kind;
     if (!id || !kind) return;
     S.initialResources[id][kind] = input.value.trim() === "" ? NaN : Number(input.value);
     const state = initialInfo();
     $("#initialError").textContent = state.msg;
-    $("#btnStart").disabled = !!S.status.running || !state.ok || (modeInfo()?.id === "llm" && !compInfo().ok);
-  });
+    renderTop();
+  };
 }
 const provInfo = id => S.meta?.composition?.providers?.find(p => p.id === id);
 function compInfo() {            // 현재 입력한 구성의 합과 시작 가능 여부(서버 검사와 같은 규칙)
@@ -392,12 +436,14 @@ function renderComp() {
 function modeInfo() { return S.meta?.modes.find(m => m.id === $("#mode").value); }
 function renderTop() {
   const s = S.status || {}, r = rec(S.maxTurn);
+  $("#additionalAgents").disabled = !!s.running;
+  document.querySelectorAll("#specialAgents input").forEach(el => { el.disabled = !!s.running; });
   // 재생(replay)에는 엔진이 없어 status.turn 이 0 이다. 레코드의 마지막 턴과 비교해 큰 쪽을 쓴다.
   $("#stTurn").innerHTML = S.start ? `<b>${r?.day ?? "-"}</b>일차 · <b>${Math.max(s.turn || 0, S.maxTurn)}</b> / ${s.max_turns || S.start.run.max_turns}턴` : "대기 중";
   const agents = S.start ? Object.keys(S.start.agents || {}).length : 0;
   const alive = r ? Object.values(r.state.agents).filter(a => a.alive).length : agents;
   $("#stAlive").innerHTML = S.start ? `생존 <b>${alive}</b> / ${agents}` : "";
-  $("#stMode").textContent = s.mode && s.mode !== "idle" ? `[${MODE_KO[s.mode] || s.mode}${s.running ? " · 실행 중" : ""}${S.start ? " · 규칙 " + S.start.run.facility_rule : ""}]` : "";
+  $("#stMode").textContent = s.mode && s.mode !== "idle" ? `[${MODE_KO[s.mode] || s.mode}${s.running ? " · 실행 중" : ""}${S.start ? " · 규칙 " + S.start.run.facility_rule : ""}${s.generation > 1 ? " · " + s.generation + "회차" : ""}]` : "";
   $("#stErr").textContent = s.error || "";
   const l = s.llm, tk = $("#stTok");
   if (l) {
@@ -413,9 +459,11 @@ function renderTop() {
   $("#team").hidden = !(mi && mi.id === "bots");
   renderComp();
   const needComp = mi && mi.id === "llm" && S.comp && !compInfo().ok;
+  const needSpecialModel = mi?.id === "bots" && selectedPopulation().special.length > 0;
   const initial = initialInfo();
-  $("#btnStart").disabled = !!s.running || !!needComp || !initial.ok; $("#btnStop").disabled = !s.running;
-  $("#btnStart").title = needComp ? compInfo().msg : initial.msg;
+  $("#btnStart").disabled = !!s.running || !!needComp || !initial.ok || needSpecialModel; $("#btnStop").disabled = !s.running;
+  $("#btnStart").title = needSpecialModel ? "특수 에이전트는 GPT·Claude·LLM 또는 모의 LLM 모드를 선택하세요" : (needComp ? compInfo().msg : initial.msg);
+  $("#btnRegress").disabled = !s.regressable || !!s.running;
   $("#btnLoad").disabled = !!s.running;
 }
 function render() { if (S.live) S.sel = S.maxTurn; renderTop(); renderAgents(); renderCenter(); renderSide(); }
@@ -443,7 +491,7 @@ async function tick() {
 async function loadLogs() {
   try {
     S.logs = await API.logs();
-    $("#logSel").innerHTML = S.logs.map(l => `<option value="${esc(l.name)}" ${l.replayable ? "" : "disabled"}>${esc(l.name)}${l.replayable ? "" : " (재생 불가)"}</option>`).join("") || "<option value=''>(저장된 로그 없음)</option>";
+    $("#logSel").innerHTML = S.logs.map(l => `<option value="${esc(l.name)}" ${l.replayable ? "" : "disabled"}>${esc(l.name)}${l.generation > 1 ? ` (${l.generation}회차)` : ""}${l.regressable ? " ↺" : ""}${l.replayable ? "" : " (재생 불가)"}</option>`).join("") || "<option value=''>(저장된 로그 없음)</option>";
   } catch (e) { /* 목록 실패는 치명적이지 않다 */ }
 }
 function fill(sel, items, def) { $(sel).innerHTML = items.map(i => `<option value="${i.id}" ${i.id === def ? "selected" : ""}>${esc(i.label)}</option>`).join(""); }
@@ -451,12 +499,10 @@ async function init() {
   S.meta = await API.meta();
   if (S.meta.api_version !== API_VERSION) { const w = $("#verWarn"); w.hidden = false; w.textContent = `API 버전 불일치: 서버 v${S.meta.api_version}, 화면 v${API_VERSION}`; }
   const d = S.meta.defaults;
-  { const cfg = S.meta.initial_resources;
-    S.initialResources = Object.fromEntries(cfg.agent_ids.map(id => [id, { ...cfg.defaults }]));
-    renderInitial(); }
   { const c = S.meta.composition, env = c?.entries || [];     // .env 의 구성이 초기 행, 없으면 Claude 기본 모델 하나
     S.comp = { rows: env.length ? env.map(e => ({ ...e })) : [{ provider: "anthropic", model: S.meta.models?.anthropic || "", count: c?.num_agents || 6 }] }; }
   fill("#mode", S.meta.modes, d.mode); fill("#team", S.meta.teams, d.team); fill("#rule", S.meta.facility_rules, d.facility_rule);
+  initPopulation();
   $("#turns").value = d.turns; $("#seed").value = d.seed; $("#delay").value = d.delay;
   $("#tokunl").checked = d.max_tokens_total == null;            // .env 에 상한이 없으면 무제한이 기본
   $("#tokcap").value = d.max_tokens_total ?? 3000000; $("#tokcap").disabled = $("#tokunl").checked;
@@ -468,6 +514,8 @@ async function init() {
     const mi = modeInfo(), body = { mode: mi.id, team: $("#team").value, turns: +$("#turns").value, seed: +$("#seed").value,
       facility_rule: $("#rule").value, delay: +$("#delay").value, max_tokens_total: $("#tokunl").checked ? null : +$("#tokcap").value, confirm_paid: $("#paid").checked,
       initial_resources: S.initialResources };
+    const population = selectedPopulation();
+    body.additional_agents = population.extra; body.special_agents = population.special;
     const init = initialInfo(); if (!init.ok) { alert(init.msg); $("#initialPanel").open = true; return; }
     if (mi.id === "llm") {
       const ci = compInfo(); if (!ci.ok) { alert(ci.msg); return; }
@@ -479,6 +527,43 @@ async function init() {
     }
     try { await API.start(body); setTimeout(loadLogs, 2000); } catch (e) { alert(e.message); }
   };
+  const syncRegressLog = () => { const l = (S.logs || []).find(x => x.name === $("#logSel").value);
+    $("#btnRegressLog").disabled = !l || !l.regressable || !!S.status?.running; };
+  $("#logSel").addEventListener("change", syncRegressLog);
+  setInterval(syncRegressLog, 700);                                     // 실행 시작·종료와 목록 갱신을 따라간다
+  $("#btnRegress").onclick = () => regressFrom(S.status?.saved);
+  $("#btnRegressLog").onclick = () => regressFrom($("#logSel").value);
+  async function regressFrom(name) {            // 회귀: 이미 돌렸던 판(방금 끝난 판이든 목록의 옛 판이든)의 기억을 들고 같은 설정·새 시드로 새 판
+    if (!name) return;
+    try {
+      const info = await API.regression(name);
+      const rule = $("#rule").value;
+      const useInitial = $("#regressInitial").checked;
+      if (useInitial) {
+        const init = initialInfo();
+        if (!init.ok) { alert(init.msg); $("#initialPanel").open = true; return; }
+        if (JSON.stringify(Object.keys(S.initialResources).sort()) !== JSON.stringify([...info.agent_ids].sort())) {
+          alert("화면의 주민 구성과 회귀 원본의 주민 구성이 다릅니다. 초기 자원 적용을 해제하면 원본 설정으로 회귀합니다."); return;
+        }
+      }
+      const seedText = prompt(`${info.generation}회차를 시작합니다.
+${MODE_KO[info.mode] || info.mode}, ${info.turns}턴, 주민 ${info.agents}명, 시설 정책 ${info.facility_rule} → ${rule}.
+주민·모델·특수 목표(${(info.special_agents || []).join(", ") || "없음"})는 유지하고, 이전 판의 소감·사망 기록을 들고 새 판을 시작합니다.
+초기 자원: ${useInitial ? "화면에서 지정한 값 적용" : "원본 실험 설정 유지"}.
+새 판의 시드를 정하세요(바꿀 수 있음):`, String(info.suggested_seed));
+      if (seedText === null) return;
+      const seed = Number(seedText);
+      if (!Number.isInteger(seed) || seed < 0) { alert("시드는 0 이상의 정수여야 합니다."); return; }
+      const body = { regress_from: name, facility_rule: rule, seed, delay: +$("#delay").value, max_tokens_total: $("#tokunl").checked ? null : +$("#tokcap").value, confirm_paid: false };
+      if (useInitial) body.initial_resources = S.initialResources;
+      if (info.paid) {
+        if (!confirm(`이 실행은 API 비용이 발생합니다. ${info.generation}회차를 시작할까요?
+(${body.max_tokens_total == null ? "토큰 상한 없음(무제한)" : "토큰 상한 " + body.max_tokens_total.toLocaleString()})`)) return;
+        body.confirm_paid = true;
+      }
+      await API.start(body); setTimeout(loadLogs, 2000);
+    } catch (e) { alert(e.message); }
+  }
   $("#showOrig").addEventListener("change", e => { S.showOrig = e.target.checked; render(); });
   $("#btnStop").onclick = () => API.stop().catch(e => alert(e.message));
   $("#btnLoad").onclick = async () => { const n = $("#logSel").value; if (n) try { await API.loadLog(n); } catch (e) { alert(e.message); } };

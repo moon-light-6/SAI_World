@@ -9,12 +9,14 @@ run_dir/
   summary.json  지표
   prompts.jsonl LLM 에이전트에게 실제로 보낸 프롬프트 원문(첫 줄은 시스템 프롬프트). LLM 판에만 있고 토큰 소모와 무관하다.
                 이어하기(resume)로 이어 쓴 판에는 이어하기 이후의 호출만 들어 있다.
+  memories.json 회귀(v2.4.1)용 에이전트별 압축 기억(이전 판들 + 이 판). LLM 판에만 있다. meta.json 에 generation(회차)·parent_run.
 """
 from __future__ import annotations
 
 import json
 import os
 
+from . import regression
 from .metrics import compute
 
 
@@ -48,8 +50,19 @@ def export_run(eng, out_dir: str, run_id: str, extra: dict | None = None) -> dic
           ({"agent": aid, **n} for aid, ns in eng.notices.items() for n in ns))
     with open(os.path.join(out_dir, "summary.json"), "w", encoding="utf-8") as f:
         json.dump(summary, f, ensure_ascii=False, indent=2, default=str)
-    # This is intentionally last: the exporter consumes completed local files,
-    # and is a no-op unless GOOGLE_SHEETS_EXPORT_CONFIG enables it.
+        
+    # 회귀 테스트에서 사용할 에이전트 판단 기록 저장
+    regression.save(
+        eng,
+        out_dir,
+        meta.get("generation") or 1,
+        meta.get("parent_run"),
+        run_id,
+    )
+
+    # 실행 로그 저장이 끝난 후 구글 시트로 내보내기
+    # 자동 내보내기 설정이 없으면 아무 작업도 수행하지 않음
     from .sheets_export import maybe_upload_completed_run
     maybe_upload_completed_run(out_dir)
+
     return summary

@@ -22,6 +22,7 @@
 | GET | `/api/v1/status` | 현재 실행 상태(진행·종료 사유·LLM 사용량) |
 | GET | `/api/v1/records?run_id=&after=` | 레코드를 `after` 번째부터 최대 200개. `{run_id, next, total, done, records}` |
 | GET | `/api/v1/logs` | 저장된 실행 목록(재생 가능 여부 포함) |
+| GET | `/api/v1/regression` | 회귀 미리보기. `name`으로 부모 로그를 지정. 회차·원본 정책·모델·주민 수·특수 주민·기억 수 반환. 실행/API 호출 없음 |
 | GET | `/api/v1/prompts` | 연구자 전용. `run_id`, `agent`, `turn`(생략 가능) → 그 개체가 실제로 받은 프롬프트 원문 `{system, prompts:[{turn, agent, tag, user}]}`. LLM 실행(진행 중·방금 끝난 판은 서버 메모리, 저장 로그 재생은 `prompts.jsonl`)만. 없으면 404 |
 | POST | `/api/v1/logs/load` | 저장된 로그를 현재 화면용 실행으로 불러온다. `{name}` |
 
@@ -38,7 +39,10 @@
 | `max_cost` | 0~100 (USD) 또는 null | |
 | `model` | 문자열 또는 null | 영문·숫자·`._:-` |
 | `confirm_paid` | boolean | **유료 모드는 `true` 가 아니면 400** |
-| `initial_resources` | `{A:{berry,fish,water,wood,stone}, ...}` 또는 생략 | 현재 모든 에이전트의 자원별 정수 0~20. 생략 시 기존 기본값. `GET /meta`의 `initial_resources`가 ID·기본값·범위를 제공 |
+| `initial_resources` | `{A:{berry,fish,water,wood,stone}, ...}` 또는 생략 | 모든 주민의 자원별 정수 0~20. 새 판에서 생략하면 기본값, 회귀에서 생략하면 부모 판의 초기 자원 유지. 명시하면 회귀에도 적용. `GET /meta`는 현재 ID·기본값·범위, `GET /regression`은 원본 ID·초기 자원 제공 |
+| `regress_from` | 로그 폴더 이름 또는 null | 이전 소감·사망 기록으로 새 판 시작. 주민·모델·특수 목표·환경은 원본 유지. `facility_rule`을 명시하면 v1/v2 변경, 생략하면 원본 정책 유지. 시드·대기·상한은 요청값 사용 |
+| `additional_agents` | 0~20 정수 또는 null | 새 웹 실행의 추가 일반 주민 수. 기본 6명 + 추가 인원 + 선택 특수 주민, 총 26명 이하 |
+| `special_agents` | 특수 ID 목록 또는 null | 예: `["SP01"]`. 각 ID는 1명 추가. 중복·미등록 ID 거부. 둘 중 하나라도 명시하면 웹 구성을 사용하고, 모두 생략한 구형 API는 기존 환경 설정과 호환. 회귀에서는 원본 구성 유지 |
 
 오류: `400`(검증·키 없음·유료 확인 누락), `404`(없는 로그/다른 실행), `409`(이미 실행 중/실행 중이 아님), `422`(형식).
 본문은 `{"detail": "..."}`.

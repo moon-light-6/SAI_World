@@ -551,9 +551,9 @@ def test_ten_agents_can_be_assigned_from_frontend_without_env_models(client, mon
         for key in (f"agent_{s}", f"AGENT_{s}", f"{s}_count", f"{s}_COUNT"):
             monkeypatch.delenv(key, raising=False)
     meta = client.get("/api/v1/meta").json()
-    assert meta["num_agents"] == meta["composition"]["num_agents"] == 10
+    assert meta["num_agents"] == meta["composition"]["num_agents"] == 6  # fresh web selection defaults to six
     assert meta["composition"]["entries"] == []
-    assert start(client, models=[E("anthropic", "claude-typed", 6), E("openai", "gpt-typed", 4)]).status_code == 201
+    assert start(client, additional_agents=4, special_agents=[], models=[E("anthropic", "claude-typed", 6), E("openai", "gpt-typed", 4)]).status_code == 201
     status = wait(client)
     assert status["error"] is None
     assert list(status["meta"]["agent_models"]) == list("ABCDEFGHIJ")
@@ -566,7 +566,7 @@ def test_max_count_accepts_ten_and_rejects_invalid_values(client, monkeypatch):
                                                     "agent_names": list("ABCDEFGHIJ")}
     for value in ("abc", "1", "27"):
         monkeypatch.setenv("max_count", value)
-        assert client.get("/api/v1/meta").status_code == 400
+        assert client.get("/api/v1/meta").json()["num_agents"] == 6  # legacy env cannot change web defaults
         assert start(client, models=[E("anthropic", "m", 6)]).status_code == 400
 
 

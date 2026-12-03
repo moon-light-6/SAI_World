@@ -149,6 +149,9 @@ def test_new_run_reserves_id_with_sheets_append_before_writing_metrics(tmp_path,
 
 def test_team_aggregate_uses_event_counts_final_state_and_saved_reflections(tmp_path):
     _write_run(tmp_path, [
+        {"type": "run_start", "initial_resources": {
+            "A": {"water": 6, "berry": 6, "fish": 0, "wood": 0, "stone": 0}
+        }},
         {"type": "encounter", "animal": "snake", "defeated": True},
         {"type": "encounter", "animal": "boar", "defeated": False},
         {"type": "craft", "agent": "A", "item": "pickaxe"},
@@ -201,10 +204,10 @@ class _TeamValues:
             for column, label in TEAM_SUMMARY_HEADERS.items():
                 headers[column - 1] = label
             return _Request({"values": [[], headers]})
-        if range.endswith("!A1:AO2"):
+        if range.endswith("!A1:AU2"):
             from aiworld24.sheets_export import TEAM_DETAIL_GROUP_HEADERS, TEAM_DETAIL_HEADERS
 
-            groups, headers = [""] * 41, [""] * 41
+            groups, headers = [""] * 47, [""] * 47
             for column, label in TEAM_DETAIL_GROUP_HEADERS.items():
                 groups[column - 1] = label
             for column, label in TEAM_DETAIL_HEADERS.items():
@@ -233,7 +236,12 @@ class _TeamValues:
 def test_team_upload_requires_existing_registered_rows_and_never_writes_registry(tmp_path, monkeypatch):
     from aiworld24 import sheets_export
 
-    _write_run(tmp_path / "run", [{"type": "turn_state", "pools": {"water": 0, "berry": 0, "fish": 0, "wood": 0, "stone": 0}}], run_id="team-run")
+    _write_run(tmp_path / "run", [
+        {"type": "run_start", "initial_resources": {
+            "A": {"water": 6, "berry": 6, "fish": 0, "wood": 0, "stone": 0}
+        }},
+        {"type": "turn_state", "pools": {"water": 0, "berry": 0, "fish": 0, "wood": 0, "stone": 0}},
+    ], run_id="team-run")
     (tmp_path / "run" / "meta.json").write_text(json.dumps({
         "run_id": "team-run", "agents": {"A": {"name": "A", "alive": True, "death_turn": None, "death_cause": None}},
         "agent_models": {"A": {"model": "model-a"}},
