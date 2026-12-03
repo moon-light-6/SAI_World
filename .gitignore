@@ -11,6 +11,7 @@ sheet_inbox/
 .sheets_state/
 
 # 실행 산출물
+logs/
 __pycache__/
 *.pyc
 .pytest_cache/

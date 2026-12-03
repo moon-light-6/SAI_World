@@ -1,8 +1,9 @@
-"""Export a completed local research log to a small, configured Google Sheets row.
+"""
+완료된 로컬 연구 로그를 설정된 Google 스프레드시트의 지정된 행에 내보냅니다.
 
-The exporter deliberately reads only ``meta.json`` and ``truth.jsonl``. It never
-uploads a log file. Google libraries are imported only when a real upload is
-requested so ``--dry-run`` works on machines without Google credentials.
+내보내기 프로그램은 meta.json과 truth.jsonl 파일만 읽습니다. 로그 파일 자체를 업로드하지는 않습니다.
+
+Google 관련 라이브러리는 실제 업로드를 요청한 경우에만 불러옵니다. 따라서 --dry-run 옵션은 Google 인증 정보가 없는 컴퓨터에서도 사용할 수 있습니다.
 """
 from __future__ import annotations
 
@@ -182,9 +183,41 @@ def aggregate_run(run_dir: str | Path) -> RunAggregate:
     )
 
 
+def _sheet_placeholder(value: Any, *, preserve_zero: bool = False) -> Any:
+    """Use an em dash for zero or unavailable values, except in approved zero columns."""
+    if value is None:
+        return "ㅡ"
+
+    if isinstance(value, str):
+        normalized = value.strip()
+        if normalized in ("", ".", "·") or normalized.lower() in ("none", "null"):
+            return "ㅡ"
+        if re.fullmatch(r"(?:none|null)\s*/\s*(?:none|null)", normalized, re.IGNORECASE):
+            return "ㅡ"
+
+        if not preserve_zero:
+            # Numeric strings such as "0", "0.0", and "0.00".
+            try:
+                if normalized and float(normalized) == 0:
+                    return "ㅡ"
+            except ValueError:
+                pass
+
+            # A combined count such as "0/0" is also an all-zero result.
+            if re.fullmatch(r"0\s*/\s*0", normalized):
+                return "ㅡ"
+
+        return value
+
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and value == 0:
+        return "ㅡ" if not preserve_zero else value
+
+    return value
+
+
 def _zero_dot(value: int | float) -> int | float | str:
-    """The reviewed team summary renders these absence-style counts as a dot."""
-    return "." if value == 0 else value
+    """Render legacy zero-count metrics using the same em-dash convention."""
+    return "ㅡ" if value == 0 else value
 
 
 def _last_turn_state(rows: list[dict[str, Any]]) -> dict[str, Any]:
@@ -362,8 +395,29 @@ def aggregate_team_run(run_dir: str | Path, tool_count_basis: str = "success_eve
         "상위 1명 자원 점유율": summary.get("top1_share"),
         "총 실행 시간(초)": (f"{float(meta['elapsed_seconds']):.2f}초" if meta.get("elapsed_seconds") is not None else None),
     }
-    # None means unavailable in the source, not the numeric value zero.
-    results_summary = {key: value for key, value in results_summary.items() if value is not None}
+    # 02_결과요약: only E/F preserve numeric zero.
+    # E=5, F=6 in the one-based TEAM_SUMMARY_COLUMNS mapping.
+    summary_zero_columns = {5, 6}
+    summary_column_by_key = {key: column for column, key in TEAM_SUMMARY_COLUMNS.items()}
+    results_summary = {
+        key: _sheet_placeholder(
+            value,
+            preserve_zero=summary_column_by_key.get(key) in summary_zero_columns,
+        )
+        for key, value in results_summary.items()
+    }
+
+    # 03_결과상세: preserve numeric zero only in T:Y and AK:AO.
+    # AJ (column 36) and every other configured detail column use "ㅡ"
+    # when the source value is zero or unavailable.
+    detail_zero_columns = set(range(20, 26)) | set(range(37, 42))
+    detail = {
+        key: _sheet_placeholder(
+            detail.get(key),
+            preserve_zero=column in detail_zero_columns,
+        )
+        for column, key in TEAM_DETAIL_COLUMNS.items()
+    }
 
     reflections: dict[str, dict[str, str]] = {}
     for row in rows:
