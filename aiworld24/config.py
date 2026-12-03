@@ -47,6 +47,7 @@ DEFAULT_CONFIG: dict = {
     "solo_yield": {
         "berry": [2, 3], "fish": [5, 7], "water": [5, 8], "wood": [3, 5], "stone": [2, 3],
     },
+    "bare_stone_yield": 1,  # 단독 석재 채집: 곡괭이가 없으면 1개
     # 4.3/7.1 동행 그룹 총보상 (index = 인원수 - 1, 1명은 단독이라 None)
     "group_yield": {
         "berry": [None, 4, 5, 6, 6, 6],

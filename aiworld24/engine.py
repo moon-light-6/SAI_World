@@ -379,6 +379,8 @@ class Engine:
         key = ("solo", a.id)
         if key not in self.rolls:
             lo, hi = self.cfg["solo_yield"][res]
+            if res == "stone" and a.inv.equipment["pickaxe"] <= 0:
+                lo = hi = self.cfg["bare_stone_yield"]
             produced = self.rng.randint(f"yield:{res}", lo, hi)
             ok = True
             if res == "fish":  # 생산 행동 전체에 대해 성공 여부를 한 번 판정(4.3)
@@ -425,8 +427,7 @@ class Engine:
         if not a.alive:
             return None
         if src == "pool" and act["type"] == "gather" and act["resource"] == res:
-            if not self._weapon_ok(a, act.get("weapon", "bare")) or \
-                    (res == "stone" and a.inv.equipment["pickaxe"] <= 0):
+            if not self._weapon_ok(a, act.get("weapon", "bare")):
                 return None   # 실행 때 실패하므로 경쟁하지 않는다
             want = self._solo_roll(a, res)
             return {"key": ("solo", a.id), "rep": a.id, "want": want} if want > 0 else None
@@ -595,8 +596,6 @@ class Engine:
         res, state = act["resource"], act.get("weapon", "bare")
         if not self._weapon_ok(a, state):
             return self._fail(a, act, f"{state} 무기를 보유하지 않음")
-        if res == "stone" and a.inv.equipment["pickaxe"] <= 0:
-            return self._fail(a, act, "곡괭이가 필요함")
         expected = self._solo_roll(a, res)
         pool = self.world.pools[res]
         got = pool.take(self._claim(("solo", a.id), ("pool", res), a.id, expected, pool.amount))

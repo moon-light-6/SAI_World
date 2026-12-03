@@ -20,6 +20,16 @@ def gathered(e):
     return {x["agent"]: x["actual"] for x in ev(e, "gather")}
 
 
+def test_bare_stone_gatherers_participate_in_scarcity_negotiation():
+    e = eng(solo_pol("stone", ["A1", "A2"]), solo_yield={"stone": [2, 2]})
+    e.world.agents["A1"].inv.equipment["pickaxe"] = 1
+    e.world.pools["stone"].amount = 1
+    e.run_turn()
+    claims = ev(e, "scarcity")[0]["claimants"]
+    assert dict(claims) == {"A1": 2, "A2": 1}
+    assert sum(gathered(e).values()) == 1
+
+
 # ---------------------------------------------------------------- 기본 동작
 def test_earlier_unit_keeps_its_full_amount_later_ones_negotiate_remaining():
     e = eng(solo_pol("wood", ["A1", "A2", "A3"]), **fixed_cfg("wood", 3))

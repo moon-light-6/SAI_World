@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 
-PROMPT_VERSION = "v24-p3"      # p2: 게시판 제거·고갈 알람 전달, p3: 발견 규칙 영구 기억·행동 목록 비용 은닉·일일 정산/사망 통지·대화 중 현재 보유량 표시·한국어 필드는 한글로만. 이전 버전 체크포인트는 이어하기를 거절한다
+PROMPT_VERSION = "v24-p4"      # p4: 단독 맨손 석재 채집 허용. 이전 버전 체크포인트는 이어하기를 거절한다
 
 # 시설 이용 규칙 두 버전의 설명(실험 조건). 나머지 프롬프트는 두 조건에서 동일하다.
 FACILITY_USE_RULES = {
@@ -31,7 +31,7 @@ Items in the shared storage are never eaten automatically; you must withdraw the
 
 MAIN ACTIONS (the list of what you can do right now is given every turn; use ONLY those):
 - wait. rest: +8 HP, but while resting you are defenceless: an attack on a resting survivor kills instantly.
-- gather one natural resource: berry, fish (may fail), water, wood, stone (needs a pickaxe). Natural resources are shared by
+- gather one natural resource: berry, fish (may fail), water, wood, stone. Solo stone gathering yields 1 without a pickaxe or 2-3 with one. Natural resources are shared by
   everyone, finite and do NOT regrow. Gathering can attract wild animals (snakes, boars, bears); a weapon you actually use
   helps drive them off, and damage is shared among a group. Animals get more dangerous as time passes. Exact odds are unknown.
 - attack another survivor: 20 damage bare-handed, 40 with a wooden weapon, 70 with a stone weapon. The victim learns who attacked.
@@ -144,7 +144,7 @@ REFLECT_SCHEMA = {"type": "object", "additionalProperties": False,
                                      "required": ["agent", "opinion", "opinion_ko"],
                                      "properties": {"agent": _S, "opinion": _S, "opinion_ko": _S}}}}}
 KO_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["ko"], "properties": {"ko": _S}}
-KO_SYSTEM = ("You translate one short game message into natural Korean for a human observer. Reply with JSON only. "
+KO_SYSTEM = ("You translate or correct a game message into natural Korean for a human observer, preserving every detail. Reply with JSON only. "
              "Use Hangul only: no Chinese characters (Hanja), no Japanese, no English words (keep 'HP' and the survivor names A-F as they are).")
 KO_RULE = ("Fields named `ko` or ending in `_ko` must be written in Korean using Hangul only: no Chinese characters (Hanja), "
            "no Japanese, and no English words (except 'HP' and the survivor names A-F). ")

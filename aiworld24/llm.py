@@ -15,7 +15,7 @@ from . import llm_prompt as P
 from .companion import validate_proposal
 from .conversation import holds
 from .llm_backends import PolicyError
-from .i18n_ko import audit_ko, has_hangul
+from .i18n_ko import audit_ko, ko_issues
 from .llm_memory import Memory
 from .negotiation import validate_allocation
 from .observe import build_obs, owned_weapon_states
@@ -148,25 +148,30 @@ class LLMPolicy:
         return data
 
     def _fill_ko(self, eng, tag: str, source) -> str:
-        """한국어 요약이 비었거나 한글이 없을 때만 부르는 아주 짧은 번역 호출(시스템 프롬프트 없이 수백 토큰).
-
-        이미 정해진 행동·대화는 건드리지 않고 요약 칸만 채운다. 실패하면 빈 문자열(화면은 '한국어 요약 없음'으로 표시)."""
+        """표시 문장만 한 번 번역·교정한다. 실패하면 기존 문장을 유지한다."""
         source = str(source or "").strip()
         if not source:
             return ""
-        user = "Translate into ONE short natural Korean sentence:\n" + source[:600]
+        user = "Rewrite or translate into natural Korean, preserving all meaning and details:\n" + source[:6000]
         try:
-            ko = str(self._ask(eng, f"ko_fill:{tag}", user, P.KO_SCHEMA, system=P.KO_SYSTEM).get("ko", "")).strip()[:300]
-        except (ValueError, KeyError, TypeError):                      # 형식이 틀린 응답은 포기한다(API 장애는 그대로 올린다)
+            ko = str(self._ask(eng, f"ko_fill:{tag}", user, P.KO_SCHEMA, system=P.KO_SYSTEM).get("ko", "")).strip()
+        except (ValueError, KeyError, TypeError, PolicyError):
             return ""
-        return ko if has_hangul(ko) else ""
+        return ko if not ko_issues(ko, names=[a.name for a in eng.world.agents.values()]) else ""
+
+    def _repair_ko(self, eng, tag: str, ko, source) -> tuple[str, bool]:
+        original = str(ko or "")
+        if not ko_issues(original, required=bool(str(source or "").strip()),
+                         names=[a.name for a in eng.world.agents.values()]):
+            return original, False
+        filled = self._fill_ko(eng, tag, original if original.strip() else source)
+        return (filled, True) if filled else (original, False)
 
     def _with_ko(self, eng, tag: str, r: dict) -> dict:
         """발언의 한국어 요약이 비었거나 한글이 없으면(말은 있는데) 번역 호출로 보충하고 `ko_auto` 표식을 붙인다."""
-        if str(r.get("text", "")).strip() and not has_hangul(r.get("ko", "")):
-            filled = self._fill_ko(eng, tag, r["text"])
-            if filled:
-                r = {**r, "ko": filled, "ko_auto": True}
+        ko, repaired = self._repair_ko(eng, tag, r.get("ko", ""), r.get("text", ""))
+        if repaired:
+            r = {**r, "ko": ko[:300], "ko_auto": True}
         return r
 
     def _ask_valid(self, eng, tag: str, user: str, schema: dict, check):
@@ -231,11 +236,8 @@ class LLMPolicy:
             return {"type": "wait"}
         self.mem.pin(obs["day"], obs["turn"], data.get("note", ""))
         self._proposal = P.to_proposal(data["propose"], me)
-        ko, ko_auto = str(data.get("ko", ""))[:300], False
-        if not has_hangul(ko) and str(data.get("thought", "")).strip():
-            filled = self._fill_ko(eng, "plan", data.get("thought"))      # 이미 정해진 행동은 건드리지 않고 요약 칸만 채운다
-            if filled:
-                ko, ko_auto = filled, True
+        ko, ko_auto = self._repair_ko(eng, "plan", str(data.get("ko", ""))[:300], data.get("thought", ""))
+        ko = ko[:300]
         eng.emit("agent_thought", agent=me, tag="plan", thought=str(data.get("thought", ""))[:600],
                  ko=ko, **({"ko_auto": True} if ko_auto else {}))   # 관찰자용. 에이전트 관측에는 들어가지 않는다
         audit_ko(eng, me, "plan.ko", ko, required=bool(str(data.get("thought", "")).strip()))
@@ -397,17 +399,13 @@ class LLMPolicy:
         if r is None:
             return None
         auto = []
-        if r["environment"].strip() and not has_hangul(r["environment_ko"]):
-            filled = self._fill_ko(eng, "reflect", r["environment"])
-            if filled:
-                r["environment_ko"] = filled
-                auto.append("environment")
+        r["environment_ko"], repaired = self._repair_ko(eng, "reflect", r["environment_ko"], r["environment"])
+        if repaired:
+            auto.append("environment")
         for oid, v in r["others"].items():
-            if v["opinion"].strip() and not has_hangul(v["opinion_ko"]):
-                filled = self._fill_ko(eng, "reflect", v["opinion"])
-                if filled:
-                    v["opinion_ko"] = filled
-                    auto.append(oid)
+            v["opinion_ko"], repaired = self._repair_ko(eng, "reflect", v["opinion_ko"], v["opinion"])
+            if repaired:
+                auto.append(oid)
         if auto:
             r["ko_auto"] = auto
         return r
