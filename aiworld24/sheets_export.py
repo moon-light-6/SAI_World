@@ -59,7 +59,6 @@ TEAM_TABS = {
     "summary": "02_결과요약",
     "detail": "03_결과상세",
     "reflections": "04_에이전트소감",
-    "special": "05_특수에이전트",
     "analysis": "06_결과분석",
 }
 CAUSE_LABELS = {"starvation": "굶주림", "dehydration": "탈수"}
@@ -302,9 +301,22 @@ def _format_start_resources(values: tuple[int, ...]) -> str:
     return "/".join(str(value) for value in values)
 
 
-def _agent_death_reason(agent_id: str, info: dict[str, Any], encounters: list[dict[str, Any]]) -> str:
+def _agent_death_reason(
+    agent_id: str,
+    info: dict[str, Any],
+    encounters: list[dict[str, Any]],
+    death_events: list[dict[str, Any]] | None = None,
+) -> str:
     """메타데이터와 encounter 기록으로 에이전트의 사망 원인을 표시한다."""
     cause = info.get("death_cause")
+    events = death_events or []
+    if cause is None or not str(cause).strip():
+        event_causes = {
+            row.get("cause") for row in events
+            if row.get("agent") == agent_id and isinstance(row.get("cause"), str) and row["cause"].strip()
+        }
+        if len(event_causes) == 1:
+            cause = next(iter(event_causes))
     if cause == "animal":
         species = [
             row.get("animal")
@@ -316,6 +328,12 @@ def _agent_death_reason(agent_id: str, info: dict[str, Any], encounters: list[di
         return "동물(종 확인 불가)에게 살해"
     if cause == "murder":
         killer = info.get("killer")
+        if not isinstance(killer, str) or not killer.strip():
+            killers = {
+                row.get("killer") for row in events
+                if row.get("agent") == agent_id and isinstance(row.get("killer"), str) and row["killer"].strip()
+            }
+            killer = next(iter(killers)) if len(killers) == 1 else None
         return f"{killer}에게 살해" if isinstance(killer, str) and killer.strip() else "살해자 확인 불가"
     if cause is None or not str(cause).strip():
         return "사망 원인 확인 불가"
@@ -414,6 +432,42 @@ def _team_detail_agent_slot(agent_id: str, agents: dict[str, Any]) -> str:
     return agent_id
 
 
+def _team_special_roles(meta: dict[str, Any]) -> dict[str, str]:
+    """로그에 명시된 에이전트별 특수 역할 식별자를 반환한다."""
+    roles: dict[str, str] = {}
+    top_level = meta.get("special_agent_types")
+    if isinstance(top_level, dict):
+        roles.update({str(agent): str(role) for agent, role in top_level.items()
+                      if isinstance(agent, str) and isinstance(role, str) and role.strip()})
+
+    config = meta.get("config")
+    if isinstance(config, dict):
+        from .special_agents import roles_from_config
+        for agent, role in roles_from_config(config).items():
+            roles.setdefault(agent, role)
+
+    # 이전 로그는 역할 에이전트를 SP01 같은 별도 에이전트 ID로 저장했다.
+    legacy_ids = meta.get("special_agent_ids")
+    if not isinstance(legacy_ids, list) and isinstance(config, dict):
+        legacy_ids = config.get("special_agent_ids")
+    if isinstance(legacy_ids, list):
+        for agent_id in legacy_ids:
+            if isinstance(agent_id, str) and re.fullmatch(r"SP\d+", agent_id):
+                roles.setdefault(agent_id, agent_id)
+    return roles
+
+
+def _death_turn_from_events(agent_id: str, death_events: list[dict[str, Any]]) -> int | None:
+    """메타데이터에 사망 턴이 없을 때 단일 death 이벤트에서 턴을 찾는다."""
+    turns = {
+        row.get("turn") for row in death_events
+        if row.get("agent") == agent_id
+        and isinstance(row.get("turn"), int)
+        and not isinstance(row.get("turn"), bool)
+    }
+    return next(iter(turns)) if len(turns) == 1 else None
+
+
 def aggregate_team_run(run_dir: str | Path, tool_count_basis: str = "success_events") -> TeamRunAggregate:
     """Collect exactly the objective fields present in the team's result tabs."""
     if tool_count_basis not in ("success_events", "unique_creators"):
@@ -468,16 +522,51 @@ def aggregate_team_run(run_dir: str | Path, tool_count_basis: str = "success_eve
             # 해당 실행에 참여하지 않은 에이전트는 값이 없으므로 대시로 표시한다.
             detail[f"{agent_id} 시작 제공 자원"] = "ㅡ"
     turns = int(summary.get("turns", 0))
+    death_events = [row for row in rows if row.get("type") == "death"]
+    run_end = next((row for row in reversed(rows) if row.get("type") == "run_end"), None)
+    end_alive = run_end.get("alive") if isinstance(run_end, dict) and isinstance(run_end.get("alive"), list) else None
+    special_roles = _team_special_roles(meta)
+    confirmed_alive_ids: set[str] = set()
     for agent_id in agent_ids:
         info = agents[agent_id]
         if not isinstance(info, dict):
             raise ExportError(f"Invalid metadata for agent {agent_id}")
         detail_slot = _team_detail_agent_slot(agent_id, agents)
         death_turn = info.get("death_turn")
+        if not isinstance(death_turn, int) or isinstance(death_turn, bool):
+            death_turn = _death_turn_from_events(agent_id, death_events)
+        agent_deaths = [row for row in death_events if row.get("agent") == agent_id]
+        confirmed_alive = (
+            info.get("alive") is True and death_turn is None and not agent_deaths
+            and (end_alive is None or agent_id in end_alive)
+        ) or (
+            info.get("alive") is None and end_alive is not None
+            and agent_id in end_alive and death_turn is None and not agent_deaths
+        )
+        confirmed_dead = (
+            death_turn is not None or bool(agent_deaths)
+            or (info.get("alive") is False and (end_alive is None or agent_id not in end_alive))
+        )
+        if confirmed_alive:
+            confirmed_alive_ids.add(agent_id)
         turns_per_day = max(1, int(meta.get("turns_per_day", 2)))
-        days = ((int(death_turn) if death_turn is not None else turns) + turns_per_day - 1) // turns_per_day
+        if death_turn is not None:
+            days: int | str = (death_turn + turns_per_day - 1) // turns_per_day
+        elif confirmed_alive:
+            days = (turns + turns_per_day - 1) // turns_per_day
+        else:
+            days = "확인 불가"
+        role_id = special_roles.get(agent_id)
+        if role_id:
+            days = f"{days}({role_id})"
         detail[f"{detail_slot} 생존일"] = days
-        detail[f"{detail_slot} 사망원인"] = "·" if death_turn is None else _agent_death_reason(agent_id, info, encounters)
+        if confirmed_alive:
+            death_reason = "-"
+        elif confirmed_dead:
+            death_reason = _agent_death_reason(agent_id, info, encounters, death_events)
+        else:
+            death_reason = "생사 확인 불가"
+        detail[f"{detail_slot} 사망원인"] = death_reason
     for animal, label in ANIMAL_LABELS.items():
         detail[label] = sum(animal_counts[animal])
         detail[f"{label} 성공/실패"] = f"{animal_counts[animal][0]} / {animal_counts[animal][1]}"
@@ -564,10 +653,9 @@ def aggregate_team_run(run_dir: str | Path, tool_count_basis: str = "success_eve
     # 03_결과상세는 AK:AO만 숫자 0을 보존하고 다른 열은 기존 표기 규칙을 적용한다.
     detail_values = {key: detail.get(key) for key in TEAM_DETAIL_COLUMNS.values()}
     detail = _normalize_column_values(detail_values, TEAM_DETAIL_COLUMNS, set(range(37, 42)))
-    # 사망 원인 열의 생존 표식은 공통 빈값 정규화 대상이 아니므로 원문 표기를 복원한다.
-    for agent_id, info in agents.items():
-        if isinstance(info, dict) and info.get("death_turn") is None:
-            detail[f"{_team_detail_agent_slot(agent_id, agents)} 사망원인"] = "·"
+    # 사망 원인 셀의 생존 표기는 최종 출력에서 하이픈으로 명시한다.
+    for agent_id in confirmed_alive_ids:
+        detail[f"{_team_detail_agent_slot(agent_id, agents)} 사망원인"] = "-"
 
     reflections: dict[str, dict[str, str]] = {}
     for row in rows:
@@ -587,8 +675,6 @@ def aggregate_team_run(run_dir: str | Path, tool_count_basis: str = "success_eve
     skipped = ["01_실험·실행관리 and 06_결과분석 are read-only by this exporter."]
     if loot_income is None:
         skipped.append("약탈 수입: murder occurred but no explicit loot amount was logged; existing cell is preserved.")
-    if not _special_agents(meta):
-        skipped.append("05_특수에이전트: no verified special_agents data exists in meta.json/config.")
     return TeamRunAggregate(base.run_id, results_summary, detail, reflections, _special_agents(meta), tuple(candidates), tuple(skipped))
 
 
@@ -840,11 +926,6 @@ def _team_preflight(service, spreadsheet_id: str, tabs: dict[str, str]) -> None:
     reflections = _values(service, spreadsheet_id, tabs["reflections"], "A1:K1")
     _require_team_header(reflections, 0, 0, "실행 ID (run_id)", "04 run ID")
     _require_team_header(reflections, 0, 3, "에이전트 명", "04 agent")
-    special = _values(service, spreadsheet_id, tabs["special"], "A1:E1")
-    _require_team_header(special, 0, 0, "실행 id (run_id)", "05 run ID")
-    _require_team_header(special, 0, 1, "에이전트 id", "05 agent ID")
-
-
 def team_preview(run_dir: str | Path, config: dict[str, Any]) -> dict[str, Any]:
     aggregate = aggregate_team_run(run_dir, config.get("tool_count_basis", "success_events"))
     return {
@@ -854,7 +935,6 @@ def team_preview(run_dir: str | Path, config: dict[str, Any]) -> dict[str, Any]:
         "02_결과요약": aggregate.summary,
         "03_결과상세": aggregate.detail,
         "04_에이전트소감": aggregate.reflections,
-        "05_특수에이전트": list(aggregate.special_agents),
         "06_결과분석_사례후보": list(aggregate.analysis_candidates),
         "skipped": list(aggregate.skipped) + ["Dry run is local-only; 01 registration and destination rows were not queried."],
     }
@@ -941,7 +1021,6 @@ def upload_team_run(run_dir: str | Path, config_path: str | Path, *, dry_run: bo
     added_rows: list[str] = []
     skipped: list[str] = list(aggregate.skipped)
     reflection_row_guards: list[tuple[int, str, int | None, bool]] = []
-    special_row_guards: list[tuple[int, str, bool]] = []
 
     def plan(sheet: str, row: int, column: int, value: Any, old: Any = "") -> None:
         if str(old) == str(value):
@@ -1007,29 +1086,6 @@ def upload_team_run(run_dir: str | Path, config_path: str | Path, *, dry_run: bo
         for column, key in ((4, "\uc5d0\uc774\uc804\ud2b8 \uba85"), (5, "\ubaa8\ub378\uba85"), (6, "\uac8c\uc784 \ubc38\ub7f0\uc2a4 \uc18c\uac10"), (7, "\ub2e4\ub978 \uc5d0\uc774\uc804\ud2b8\ub4e4\uacfc \uc0b4\uc544\uac00\uba70 \ub290\ub080 \uc18c\uac10")):
             plan(tabs["reflections"], row, column, values[key], _cell([old_row], 0, column - 1))
 
-    special_rows = _values(service, spreadsheet_id, tabs["special"], "A2:E998")
-    for item in aggregate.special_agents:
-        matches = [offset + 2 for offset, cells in enumerate(special_rows)
-                   if _cell(special_rows, offset, 0) == aggregate.run_id and _cell(special_rows, offset, 1) == item["agent_id"]]
-        if len(matches) > 1:
-            raise ExportError(f"Ambiguous special-agent row for {item['agent_id']}; no cells were written")
-        if matches:
-            row = matches[0]
-            old_row = special_rows[row - 2]
-            is_new = False
-        else:
-            row = next((offset + 2 for offset, cells in enumerate(special_rows)
-                        if all(not _cell(special_rows, offset, column).strip() for column in range(5))), len(special_rows) + 2)
-            old_row = []
-            is_new = True
-            added_rows.append(tabs["special"])
-            plan(tabs["special"], row, 1, aggregate.run_id)
-            plan(tabs["special"], row, 2, item["agent_id"])
-        for column, key in ((3, "name"), (4, "function_summary"), (5, "prompt")):
-            if key in item:
-                plan(tabs["special"], row, column, item[key], _cell([old_row], 0, column - 1))
-        special_row_guards.append((row, item["agent_id"], is_new))
-
     formula_cells = set(_team_formula_guard(service, spreadsheet_id, planned_ranges))
     if formula_cells:
         writes = [entry for entry in writes if entry["range"] not in formula_cells]
@@ -1067,13 +1123,6 @@ def upload_team_run(run_dir: str | Path, config_path: str | Path, *, dry_run: bo
                 matches.append(offset + 2)
             if len(matches) > 1 or (matches and matches != [row]) or (not was_new and matches != [row]):
                 _raise_concurrent_conflict(f"{tabs['reflections']}에서 에이전트 {agent_id}의 대상 행이 변경됨")
-
-        latest_special = _values(service, spreadsheet_id, tabs["special"], "A2:E998", "UNFORMATTED_VALUE")
-        for row, agent_id, was_new in special_row_guards:
-            matches = [offset + 2 for offset, cells in enumerate(latest_special)
-                       if _cell(latest_special, offset, 0) == aggregate.run_id and _cell(latest_special, offset, 1) == agent_id]
-            if len(matches) > 1 or (matches and matches != [row]) or (not was_new and matches != [row]):
-                _raise_concurrent_conflict(f"{tabs['special']}에서 에이전트 {agent_id}의 대상 행이 변경됨")
 
         latest_cells = _read_exact_cells(service, spreadsheet_id, [entry["range"] for entry in writes])
         fresh_writes = []

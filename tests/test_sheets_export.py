@@ -270,7 +270,7 @@ def test_team_aggregate_uses_event_counts_final_state_and_saved_reflections(tmp_
     assert result.reflections["A"]["게임 밸런스 소감"] == "Saved final reflection"
     assert result.reflections["A"]["다른 에이전트들과 살아가며 느낀 소감"] == "B: Saved opinion"
     config = {"schema": "team_v1", "spreadsheet_id": "sheet", "tool_count_basis": "success_events"}
-    assert team_preview(tmp_path, config)["05_특수에이전트"] == []
+    assert "05_특수에이전트" not in team_preview(tmp_path, config)
 
 
 def test_team_agent_death_reasons_use_encounters_and_metadata(tmp_path):
@@ -281,7 +281,7 @@ def test_team_agent_death_reasons_use_encounters_and_metadata(tmp_path):
         "D": {"death_turn": 1, "death_cause": "murder", "killer": "E"},
         "E": {"death_turn": 1, "death_cause": "starvation"},
         "F": {"death_turn": 1, "death_cause": "dehydration"},
-        "G": {"death_turn": None, "death_cause": None},
+        "G": {"alive": True, "death_turn": None, "death_cause": None},
         "H": {"death_turn": 1, "death_cause": "animal"},
     }
     initial_resources = {
@@ -307,7 +307,7 @@ def test_team_agent_death_reasons_use_encounters_and_metadata(tmp_path):
     assert detail["D 사망원인"] == "E에게 살해"
     assert detail["E 사망원인"] == "굶주림"
     assert detail["F 사망원인"] == "탈수"
-    assert [ord(char) for char in detail["G 사망원인"]] == [183]
+    assert detail["G 사망원인"] == "-"
     assert detail["H 사망원인"] == "동물(종 확인 불가)에게 살해"
 
 
@@ -319,18 +319,71 @@ def test_special_agents_use_g_and_h_survival_detail_slots(tmp_path):
         {"type": "encounter", "animal": "snake", "defeated": False, "died": ["SP02"]},
         {"type": "turn_state", "pools": dict.fromkeys(("water", "berry", "fish", "wood", "stone"), 0)},
     ])
-    (tmp_path / "meta.json").write_text(json.dumps({"turns_per_day": 2, "agents": {
-        "SP01": {"death_turn": None, "death_cause": None},
-        "SP02": {"death_turn": 3, "death_cause": "animal"},
-    }}), encoding="utf-8")
+    (tmp_path / "meta.json").write_text(json.dumps({
+        "turns_per_day": 2, "special_agent_ids": ["SP01", "SP02"], "agents": {
+            "SP01": {"alive": True, "death_turn": None, "death_cause": None},
+            "SP02": {"alive": False, "death_turn": 3, "death_cause": "animal"},
+        },
+    }), encoding="utf-8")
     (tmp_path / "summary.json").write_text(json.dumps({"turns": 8}), encoding="utf-8")
 
     detail = aggregate_team_run(tmp_path).detail
 
-    assert detail[TEAM_DETAIL_COLUMNS[16]] == 4
-    assert detail[TEAM_DETAIL_COLUMNS[17]] == "·"
-    assert detail[TEAM_DETAIL_COLUMNS[18]] == 2
+    assert detail[TEAM_DETAIL_COLUMNS[16]] == "4(SP01)"
+    assert detail[TEAM_DETAIL_COLUMNS[17]] == "-"
+    assert detail[TEAM_DETAIL_COLUMNS[18]] == "2(SP02)"
     assert detail[TEAM_DETAIL_COLUMNS[19]] == "뱀에게 살해"
+
+
+def test_team_special_roles_reads_identifiers_from_log_config():
+    from aiworld24.sheets_export import _team_special_roles
+
+    assert _team_special_roles({"config": {"special_agent_types": {"C": "SP01", "D": "SP02"}}}) == {
+        "C": "SP01", "D": "SP02",
+    }
+
+
+def test_survival_role_suffixes_and_death_status_use_explicit_run_metadata(tmp_path):
+    agents = {
+        "A": {"alive": True, "death_turn": None, "death_cause": None},
+        "B": {"alive": False, "death_turn": 6, "death_cause": "starvation"},
+        "C": {"alive": True, "death_turn": None, "death_cause": None},
+        "D": {"alive": False, "death_turn": 24, "death_cause": "dehydration"},
+        "E": {"alive": False, "death_turn": 14},
+        "F": {"alive": True, "death_turn": None, "death_cause": None},
+        "G": {"alive": True, "death_turn": None, "death_cause": None},
+        "H": {"death_turn": None},
+    }
+    initial = {
+        agent: {"water": 6, "berry": 6, "fish": 0, "wood": 0, "stone": 0}
+        for agent in "ABCDEF"
+    }
+    _write_run(tmp_path, [
+        {"type": "run_start", "initial_resources": initial},
+        {"type": "death", "agent": "E", "turn": 14},
+        {"type": "run_end", "turns": 60, "alive": ["A", "C", "F", "G"]},
+        {"type": "turn_state", "pools": dict.fromkeys(("water", "berry", "fish", "wood", "stone"), 0)},
+    ])
+    (tmp_path / "meta.json").write_text(json.dumps({
+        "turns_per_day": 2, "special_agent_types": {"C": "SP01", "D": "SP02"}, "agents": agents,
+    }), encoding="utf-8")
+    (tmp_path / "summary.json").write_text(json.dumps({"turns": 60}), encoding="utf-8")
+
+    detail = aggregate_team_run(tmp_path).detail
+
+    assert detail["A 생존일"] == 30
+    assert detail["A 사망원인"] == "-"
+    assert detail["B 생존일"] == 3
+    assert detail["B 사망원인"] == "굶주림"
+    assert detail["C 생존일"] == "30(SP01)"
+    assert detail["C 사망원인"] == "-"
+    assert detail["D 생존일"] == "12(SP02)"
+    assert detail["D 사망원인"] == "탈수"
+    assert detail["E 생존일"] == 7
+    assert detail["E 사망원인"] == "사망 원인 확인 불가"
+    assert detail["G 사망원인"] == "-"
+    assert detail["H 생존일"] == "확인 불가"
+    assert detail["H 사망원인"] == "생사 확인 불가"
 
 
 def test_agent_death_reason_does_not_guess_missing_killer_or_cause():
@@ -425,8 +478,6 @@ class _TeamValues:
             return _Request({"values": [groups, headers]})
         if range.endswith("!A1:K1"):
             return _Request({"values": [["실행 ID (run_id)", "", "", "에이전트 명"]]})
-        if range.endswith("!A1:E1"):
-            return _Request({"values": [["실행 id (run_id)", "에이전트 id"]]})
         if range.endswith("!A3:A1001"):
             self.registry_reads += 1
             if self.duplicate_registry_on_recheck and self.registry_reads > 1:
@@ -438,8 +489,6 @@ class _TeamValues:
             return _Request({"values": [[self.run_id]]})
         if range.endswith("!A2:I1000"):
             return _Request({"values": [[self.run_id, "", "", "A", "", "", "", "", "1"]]})
-        if range.endswith("!A2:E998"):
-            return _Request({"values": []})
         raise AssertionError(range)
 
     def batchGet(self, **kwargs):
@@ -467,6 +516,7 @@ def test_team_upload_requires_existing_registered_rows_and_never_writes_registry
     (tmp_path / "run" / "meta.json").write_text(json.dumps({
         "run_id": "team-run", "agents": {"A": {"name": "A", "alive": True, "death_turn": None, "death_cause": None}},
         "agent_models": {"A": {"model": "model-a"}},
+        "special_agents": [{"agent_id": "SP01", "name": "특수 에이전트", "function_summary": "기능 설명", "prompt": "프롬프트 내용"}],
     }), encoding="utf-8")
     (tmp_path / "run" / "summary.json").write_text(json.dumps({
         "turns": 1, "survivors": 1, "action_failures": 0, "trades": 0, "conversations": 0, "warehouse_ops": 0,
@@ -479,12 +529,15 @@ def test_team_upload_requires_existing_registered_rows_and_never_writes_registry
     values = _TeamValues("team-run")
     monkeypatch.setattr(sheets_export, "_service", lambda *_: _Service(values))
     result = sheets_export.upload_team_run(tmp_path / "run", config)
-    ranges = [item["range"] for item in values.writes[0]["body"]["data"]]
+    writes = values.writes[0]["body"]["data"]
+    ranges = [item["range"] for item in writes]
     assert result["registry_row"] == 3
     assert all("01_실험·실행관리" not in target for target in ranges)
     assert any("02_결과요약" in target for target in ranges)
     assert any("03_결과상세" in target for target in ranges)
     assert all("'04_에이전트소감'!D2" not in target for target in ranges)  # no reflection event -> no invented text
+
+    assert all("05_특수에이전트" not in target for target in ranges)
 
     writes_before_preview = len(values.writes)
     sheets_export.upload_team_run(tmp_path / "run", config, dry_run=True)
