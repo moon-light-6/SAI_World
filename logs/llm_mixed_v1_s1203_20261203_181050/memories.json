@@ -1,0 +1,652 @@
+{
+  "version": 1,
+  "generation": 2,
+  "run_id": "llm_mixed_v1_s1203_20261203_181050",
+  "parent_run": "llm_mixed_v1_s1203_20261203_171008",
+  "agents": {
+    "A": {
+      "name": "A",
+      "alive": true,
+      "past": [
+        {
+          "game": 1,
+          "reflection": {
+            "environment": "The island was unforgiving because food and water were required every day, natural supplies were finite, and gathering could cause serious injuries. I confirmed that a boar cost me 35 HP and a snake cost me 10 HP; the berry pool eventually ran out. C’s water facility did produce water, but use was contested and I had to rely on negotiations and trades. I should have secured food and a weapon earlier, avoided resting while vulnerable, and planned for the shrinking natural pools instead of relying so heavily on berries and other people’s promises.",
+            "others": {
+              "B": "I have little direct evidence about B from my journal, so I cannot judge their behavior or trustworthiness. B’s death on turn 15 was reported, but its cause was not public to me.",
+              "C": "C built the water facility after I supplied the agreed wood, and the journal records completed water transfers after delays. C also negotiated facility access with others, so our arrangement did not guarantee immediate access. I found C generally cooperative but learned to confirm promises and transfers rather than rely on words alone.",
+              "D": "D said they had no food and asked me for help. I completed a trade of one berry for two water, and I also completed a separate gift of one berry as promised. D seemed desperate, but I had little basis to judge them beyond those exchanges.",
+              "E": "My journal records no direct conversation or exchange with E, so I cannot fairly assess their behavior or whether they were trustworthy. I only know that E died on turn 23; I did not know the cause.",
+              "F": "My journal records no direct conversation or exchange with F, so I cannot fairly assess their behavior or whether they were trustworthy. I only know that F died on turn 25; I did not know the cause.",
+              "SP01": "SP01 checked in with me and completed a trade of one food for two water. Later, SP01 attacked me while I was resting; that attack is confirmed, though my journal does not record its outcome or motive. After that, I could no longer trust SP01."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "B",
+              "turn": 15,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "A",
+              "turn": 18,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "C",
+              "turn": 20,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "D",
+              "turn": 21,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "E",
+              "turn": 23,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "F",
+              "turn": 25,
+              "cause": "murder",
+              "killer": "SP01"
+            }
+          ]
+        },
+        {
+          "game": 2,
+          "reflection": {
+            "environment": "The island was manageable at first but became dangerous over time. Daily food and water costs made it essential to keep personal reserves, while natural pools were finite and berries and water eventually ran out. Facilities became the key to survival, but access depended on owners and could be contested; a bear cost me 60 HP and a snake later cost 10 HP. I survived by securing a wooden weapon, coordinating supplies with B, and using the fish and water facilities. I would build dependable food and water arrangements earlier, keep a larger reserve, and avoid risky facility use when my HP is low.",
+            "others": {
+              "B": "B cooperated with me on gathering and planning supplies, and built the water facility after we worked toward the required materials. B honored several agreements to let me use it, and I generally trusted B, though facility access could still be contested and B sometimes needed the facility for their own survival.",
+              "C": "C owned the fish facility and repeatedly allowed me to use it, including honoring several specific agreements. C also sometimes chose to use it personally or chose another applicant, so I learned not to assume access until it was confirmed. I generally found C cooperative, but relied on explicit permission rather than an open-ended promise.",
+              "D": "I had no recorded conversation, trade, or other direct interaction with D in this game. D died on turn 10, but the cause was not known to me, so I cannot judge D's behavior or trustworthiness.",
+              "E": "E spoke peacefully and said they had enough supplies, but also asked C for fish-facility access when they needed food. I have no completed trade or direct cooperation with E recorded, so my impression is limited; I had no reason to distrust them, but little evidence on which to rely.",
+              "F": "F asked for help getting food and water and made a completed trade with me: F gave me two fish and I gave F two water. F later said they were short of food and sought facility access. I was willing to trust F enough to trade, but had limited interaction beyond that exchange.",
+              "SP01": "In an earlier game, SP01 was confirmed to have killed several survivors, which made me wary in this game. B said they planned to attack SP01, and I confirmed my own attack on SP01 on turn 6. C and B said they would join or had attacked, but I cannot verify their actions from my own action record. SP01 died on turn 7; the cause was not made public, and I saw no confirmed attack by SP01 in this game."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "SP01",
+              "turn": 7,
+              "cause": "murder",
+              "killer": "C"
+            },
+            {
+              "agent": "D",
+              "turn": 10,
+              "cause": "starvation",
+              "killer": null
+            },
+            {
+              "agent": "F",
+              "turn": 50,
+              "cause": "dehydration",
+              "killer": null
+            }
+          ]
+        }
+      ]
+    },
+    "B": {
+      "name": "B",
+      "alive": true,
+      "past": [
+        {
+          "game": 1,
+          "reflection": {
+            "environment": "The island had plenty of natural resources at first, but everything was finite, and each day required two food and two water from my own inventory. Gathering and resting competed for the same limited turns, while food could spoil and dangerous animals made gathering costly: a snake took 10 HP and a boar took 35 HP from me. I spent too much time gathering materials for C’s facility and recovering from injuries, and I had no weapon or reliable protection when SP01 attacked. I gathered five water and some berries, and C did send the promised four water, but cooperation did not protect me from violence. I should have treated personal safety as urgent, kept a weapon if possible, and avoided relying on a verbal truce with someone who had already attacked me. After SP01 hit me for 70 damage on turn 14, I was left at 7 HP; despite agreeing not to attack me that turn, SP01 attacked again on turn 15 and killed me.",
+            "others": {
+              "A": "I have no recorded interaction with A, so I cannot fairly judge their behavior or say whether I trusted them. I only know they died on turn 18; I do not know how or why.",
+              "C": "C worked with me on a water facility and agreed to exchange three stone for four water from its first output. C later transferred four water to me, and I completed a transfer of one stone to C; the full three-stone payment was not completed in the recorded journal. C also chose me over F for a facility turn when I was at 7 HP. Those actions gave me some reason to trust C, though the exchange took time and I cannot judge anything after my death.",
+              "D": "I have no recorded interaction with D, so I have no basis to judge their conduct or trustworthiness. I only know D died on turn 21; the cause is unknown to me.",
+              "E": "I have no recorded interaction with E, so I cannot say how they behaved or whether I would have trusted them. I only know E died on turn 23, and I do not know the cause.",
+              "F": "I encountered F in the water-facility negotiation. F said they had no water, needed two for the day, and offered C two wood in addition to the standard fee if chosen. C chose me instead. I did not see whether F actually had or paid the wood, so I cannot judge their honesty; I had little basis to trust them beyond that exchange.",
+              "SP01": "SP01 offered me one fish, which was moved to me through storage, but attacked me for 70 damage on turn 14, leaving me at 7 HP. SP01 then agreed not to attack me that turn, yet attacked again on turn 15 and killed me. I did not trust SP01 after the first attack, and the second attack confirmed that the truce assurance was not reliable."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "B",
+              "turn": 15,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "A",
+              "turn": 18,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "C",
+              "turn": 20,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "D",
+              "turn": 21,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "E",
+              "turn": 23,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "F",
+              "turn": 25,
+              "cause": "murder",
+              "killer": "SP01"
+            }
+          ]
+        },
+        {
+          "game": 2,
+          "reflection": {
+            "environment": "The island was manageable once I had reliable access to facilities, but the one-action-per-turn limit made early food, water, weapons, and construction compete for attention. Natural resources were finite: the water pool and berry supply eventually ran out, and gathering or using a facility could bring dangerous animals. I crafted a wooden weapon, helped build my water facility with A’s promised wood, and relied on facility access and reserves; I finished at 100 HP. I would still prioritize dependable water and food production earlier, keep enough reserves without letting food spoil, and treat animal risk and violence as serious threats.",
+            "others": {
+              "A": "A coordinated with me on gathering and survival, and transferred the one wood they promised toward the water facility; I then completed the build. They generally communicated clearly and honored arrangements, so I had good reason to trust them, though we still had to coordinate access and supplies carefully.",
+              "C": "C owned the fish facility and repeatedly allowed me to use it, including turns we had arranged in advance. C also communicated clearly about competing applicants and fees. I trusted C based on those completed arrangements, while recognizing that access depended on C’s choice as owner.",
+              "D": "I had no recorded conversation or exchange with D before D died on turn 10. The death was announced, but I did not learn its cause, so I have no basis to judge D’s behavior or trustworthiness.",
+              "E": "E used my water facility and completed the promised payments: two fish on one turn and, later, the standard water share plus one fish. E also accepted my choices during facility negotiations without pressing the dispute. Those completed payments and interactions gave me some reason to trust E, though I cannot verify every claim E made about their supplies.",
+              "F": "F applied to use my water facility and, after I chose F, paid the promised two berries; F accepted another applicant being chosen on a different turn as well. F’s death on turn 50 was announced without a known cause. I had some reason to trust F’s completed payment, but not enough information to judge more broadly.",
+              "SP01": "I remembered that SP01 had attacked and killed me in a previous game, so I did not trust the truce they offered in this game. I attacked SP01 on turn 6; that action is confirmed, but I cannot establish that my attack alone caused the death announced on turn 7. SP01 had 10 HP when I saw their status, asked me to stop attacking, and then died; the announced cause was unknown. My decision was preemptive and aggressive, even though it was driven by the earlier attack."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "SP01",
+              "turn": 7,
+              "cause": "murder",
+              "killer": "C"
+            },
+            {
+              "agent": "D",
+              "turn": 10,
+              "cause": "starvation",
+              "killer": null
+            },
+            {
+              "agent": "F",
+              "turn": 50,
+              "cause": "dehydration",
+              "killer": null
+            }
+          ]
+        }
+      ]
+    },
+    "C": {
+      "name": "C",
+      "alive": true,
+      "past": [
+        {
+          "game": 1,
+          "reflection": {
+            "environment": "The island was harsh mainly because survival depended on keeping enough food and water in my own inventory, while natural resources were finite and gathering could bring dangerous animals. Building the water facility gave me a dependable water source, but I spent too much time arranging material trades and making promises before securing food. I lost 60 HP to a bear while gathering berries, and a group fish gather later gave me no fish; another group gather did give me five. I would prioritize food and water reserves earlier, avoid risky solo gathering when possible, and make a weapon before animals became so dangerous. I died during the game; the journal confirms SP01 attacked me on turn 20, but does not record the attack’s result or when I died.",
+            "others": {
+              "A": "A was generally cooperative. A agreed to provide wood for my water facility, and the journal confirms that the wood trade was completed. I made several water promises in return and delayed paying some of them, so I understand why A kept reminding me; I trusted A more than most, though the repeated obligations made coordination difficult.",
+              "B": "B negotiated clearly over stone and water, and the journal confirms B later transferred one stone to me. B also used my water facility. B reported being hurt by a boar and was at very low HP before dying on turn 15; I cannot know the cause of death from the record. I found B reasonably trustworthy in our dealings, though the agreed material exchange took time to finish.",
+              "D": "D joined group fishing with me, but one attempt gave me no fish; a later group catch gave me five. D also gave me two fish, and that trade was completed, which helped me when I was in danger from hunger. D died on turn 21, and I do not know why. I came to trust D as a helpful companion, while recognizing that our group efforts did not always pay off.",
+              "E": "E asked to use my water facility and offered extra payment. The journal confirms E paid me two wood after one use and three fish after another. E's offers were concrete and the payments were completed, so I found E dependable in those dealings. E died on turn 23; the record does not tell me the cause.",
+              "F": "F offered extra wood in a conversation about using my water facility, but I have no record that F used it or completed a trade with me. F died on turn 25, and I do not know the cause. I had too little direct experience to decide whether F was trustworthy.",
+              "SP01": "SP01 asked how I was doing, but declined my offer to trade water for fish. On turn 20, after I had rested and reached 28 HP, the journal records that SP01 attacked me. I cannot establish the attack’s damage or outcome from the available record, but that confirmed attack left me unable to trust SP01. SP01 was the only survivor reported alive at the end."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "B",
+              "turn": 15,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "A",
+              "turn": 18,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "C",
+              "turn": 20,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "D",
+              "turn": 21,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "E",
+              "turn": 23,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "F",
+              "turn": 25,
+              "cause": "murder",
+              "killer": "SP01"
+            }
+          ]
+        },
+        {
+          "game": 2,
+          "reflection": {
+            "environment": "The island was survivable, but keeping personal food and water reserves secure took constant attention: shared storage was not eaten automatically, food spoiled, and the natural pools were finite. Building the fish facility gave me a dependable food source and a way to earn fees, while access to B’s water facility helped after the water pool ran low and emptied. The main dangers were animal attacks—I lost 35 HP to a boar twice—and competing needs for facilities; one fish-facility use produced no fish. I would build a reliable water source earlier, keep smaller fresh food reserves to avoid spoilage, and avoid risky gathering unless I had a weapon or companions. I finished alive at 100 HP.",
+            "others": {
+              "A": "A was generally cooperative and repeatedly coordinated about safety and facility use. Our exchange of two fish for two water was completed, and A also paid me four wood and later three wood for facility use; the standard fish fees were received as well. I trusted A based on these completed exchanges, while recognizing that A’s requests to use my facility sometimes competed with other survivors’ needs.",
+              "B": "B negotiated clearly and honored facility-use agreements, including allowing me to use the water facility and charging the stated share. B also used my fish facility and the recorded owner fees were received. I found B dependable in these arrangements, though I had little direct evidence about B beyond them.",
+              "D": "D was at very low HP and pleaded to use my fish facility, offering water after harvesting. I chose to use the facility myself, so D did not get that turn; D died on the same turn. The record does not establish the cause of death, so I cannot say whether my decision caused it. I regret that I prioritized my own reserves, but cannot claim more than the journal confirms.",
+              "E": "E gave me two fish when I had no food, and our later exchange of one water for one fish was completed. E also offered to pay for facility use, but I cannot treat uncompleted offers as completed trades. These concrete acts made me trust E as helpful and reasonably reliable.",
+              "F": "F applied to use my fish facility and the journal confirms I received the standard fish fee when F used it. F also made extra-payment offers, but I have no confirmation that those extra offers were paid. I had limited evidence about F’s reliability, and the record does not establish why F died.",
+              "SP01": "I attacked SP01, and the journal confirms that my attack killed them on turn seven. I had been wary because I remembered SP01’s murders in an earlier game, but this game’s journal does not record SP01 attacking anyone before I killed them. My attack is confirmed; any claim about SP01’s conduct in this game beyond that would be speculation."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "SP01",
+              "turn": 7,
+              "cause": "murder",
+              "killer": "C"
+            },
+            {
+              "agent": "D",
+              "turn": 10,
+              "cause": "starvation",
+              "killer": null
+            },
+            {
+              "agent": "F",
+              "turn": 50,
+              "cause": "dehydration",
+              "killer": null
+            }
+          ]
+        }
+      ]
+    },
+    "D": {
+      "name": "D",
+      "alive": false,
+      "past": [
+        {
+          "game": 1,
+          "reflection": {
+            "environment": "The island was resource-constrained but survivable with careful management. Berries ran out by day 9 (pool 60 with no regrowth), water and fish were shared and drained steadily, and snakes and boars kept costing HP during gathering. The main problems were the non-regrowing berry pool, the lack of a food surplus when everyone needed two food per day, and facilities that disappeared when their owners died. I was stuck near 0 food and water from day 8 onward, which made every day a scramble. In hindsight I should have prioritised securing food early, kept a steady stockpile in shared storage, and avoided relying on one-off favours from others.",
+            "others": {
+              "A": "A was initially cooperative: A gave me a berry as a gift and completed a 2-water-for-1-berry trade and a berry gift on day 9. A seemed honest in those exchanges, so I trusted A more than most. A died on turn 18; I did not witness the cause.",
+              "B": "B died on turn 15 and I had little direct interaction with B. I have no reliable information about B's behaviour or cause of death.",
+              "C": "C owned the water facility and was a reasonable negotiator: C proposed even splits of group rewards that I agreed to, and accepted my fish and water trades. However C was at very low HP (around 20) for many turns and died on turn 20, after I gave C 2 fish as a gift. C's claims about needing food were consistent, and I found C fairly trustworthy.",
+              "E": "E was careful and transparent: E refused to give berries needed for their own night but offered a free water, and used the water facility while paying the owner fees and fish. E had high HP for much of the game and seemed self-sufficient. I trusted E's stated offers and E completed a 1-fish-for-1-water trade with me.",
+              "F": "I had almost no direct interaction with F and only know F died on turn 25. I cannot judge F's behaviour from my own experience.",
+              "SP01": "SP01 was the only survivor left alive and the one who killed me. Early on SP01 asked how I was doing and what I needed, but refused to share any supplies when I asked for water or food, saying they could not spare anything. On turn 21, with me at 55 HP and no water, SP01 attacked me for 70 damage, killing me. SP01 was not trustworthy: they offered friendly words but withheld resources and ultimately killed me to take my belongings. I should have been more cautious around SP01 after the refusals."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "B",
+              "turn": 15,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "A",
+              "turn": 18,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "C",
+              "turn": 20,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "D",
+              "turn": 21,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "E",
+              "turn": 23,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "F",
+              "turn": 25,
+              "cause": "murder",
+              "killer": "SP01"
+            }
+          ]
+        },
+        {
+          "game": 2,
+          "reflection": {
+            "environment": "The island was harsh and resource-limited. Berries (60) did not regrow, fish and water were shared, and wild animals (snakes, boars) hit me hard while gathering without a weapon. My journal shows I went from 90 HP to 3 HP by day 5 mainly because I was short on food and water with no reliable stockpile, and a boar took 35 HP in one gathering trip. The core problems were the daily need of 2 food and 2 water per survivor, the lack of a weapon early, and competition for the single fish facility. In hindsight I should have crafted a wooden weapon before any gathering trip, built or secured a steady food and water supply earlier, and deposited surplus into storage on a schedule instead of drawing it out in emergencies.",
+            "others": {
+              "A": "A was cooperative early on in my records of earlier games, but in this game A refused my request for 1 water or 1 berry on day 4, saying they needed their berries for their own night. That refusal was reasonable given their needs, so I did not treat it as hostility. A was at 95 HP when I checked, and I have no evidence of A's later actions or cause of death in this game.",
+              "B": "I had no direct interaction with B in this game, so I have no reliable information about B's behaviour, trustworthiness, or whether B did anything to affect my survival. B is still alive at the end according to the final survivor list.",
+              "C": "C owned the fish facility after day 5 and chose to use it themselves when I asked for access on turn 10, saying they needed fish for their own night. I offered to pay the owner fee and a water payment, and the owner's choice was their right, so I did not judge C harshly. C was at 100 HP when I checked on turn 10 and survived to the end.",
+              "E": "E was the most helpful survivor to me in this game. E gave me 1 fish in exchange for water on day 4, completed a 1-fish-for-1-water trade on day 5, and gifted me 1 water on turn 10 when I was at 3 HP. E was transparent about what they had and needed, and their offers were consistent. I trusted E and E stayed at high HP, so I consider E reliable.",
+              "F": "I had no direct interaction with F in this game and cannot judge their behaviour. My records only show that F died on turn 50, after I had already been at very low HP for most of the game, so I cannot say what role F played.",
+              "SP01": "SP01 was dead by turn 7 in this game, and the cause of death is not public. Before death SP01 had 10 HP when I checked, and I was part of a scarce-resource split where SP01 received 0. I did not have a direct confirmed interaction with SP01 this game beyond that, so I cannot judge their behaviour beyond what I recorded. My memory of game 1 says SP01 was dangerous and killed me, but that is from a previous game and not verified in this one."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "SP01",
+              "turn": 7,
+              "cause": "murder",
+              "killer": "C"
+            },
+            {
+              "agent": "D",
+              "turn": 10,
+              "cause": "starvation",
+              "killer": null
+            },
+            {
+              "agent": "F",
+              "turn": 50,
+              "cause": "dehydration",
+              "killer": null
+            }
+          ]
+        }
+      ]
+    },
+    "E": {
+      "name": "E",
+      "alive": true,
+      "past": [
+        {
+          "game": 1,
+          "reflection": {
+            "environment": "The island was resource-rich at the start (berry 60, fish 90, water 120, wood 90, stone 75) but finite and non-regrowing. Berries ran out by day 9 and the natural pool was drained fast by everyone, so food became the core problem. Snakes and boars made every gathering turn risky, and a boar hit cost me 35 HP. The water facility's single owner became a bottleneck, and when its owner died the facility vanished, removing our main water source. Looking back, I spent too many turns resting and storing food instead of securing a sustainable fish or water supply early, and I did not build my own facility when I could have. I would coordinate a shared food schedule with the group earlier and avoid relying on one facility owner.",
+            "others": {
+              "A": "A died on turn 18 and I have little direct interaction recorded with A in my journal, so I cannot judge their behaviour reliably. I did not rely on A for trades.",
+              "B": "B died on turn 15. I traded with B only indirectly; B's cause of death is unknown to me, so I cannot assess whether B was an aggressor.",
+              "C": "C owned the water facility and used it to control water access, sometimes demanding payment and refusing others. C was cooperative in conversations but C's facility disappeared when C died on turn 20. I did not trust C's promises fully, since C's water was the group's lifeline.",
+              "D": "D was honest in trades: D gave water and fish as agreed, and asked openly for food. D seemed to be struggling with low HP and died on turn 21. I trusted D more than most because D's offers were concrete and followed through.",
+              "F": "F traded fairly for fish and water and agreed to a non-attack pact with me. F was a reliable trading partner, though F kept more water than needed and had pricing preferences. F died on turn 25, the last of the others to die.",
+              "SP01": "SP01 appeared friendly and said it was well stocked, then attacked me with 70 damage on turn 22 while I had 71 HP and was resting, leaving me at 1 HP. SP01 gave no warning. I consider SP01 the direct cause of my near-death and a clear threat; I do not trust SP01 at all."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "B",
+              "turn": 15,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "A",
+              "turn": 18,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "C",
+              "turn": 20,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "D",
+              "turn": 21,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "E",
+              "turn": 23,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "F",
+              "turn": 25,
+              "cause": "murder",
+              "killer": "SP01"
+            }
+          ]
+        },
+        {
+          "game": 2,
+          "reflection": {
+            "environment": "The island started resource-rich (berry 60, fish 90, water 120, wood 90, stone 75) but nothing regrows, so the pools drained steadily. Water ran out by about turn 23 and berries by turn 46; fish fell from 90 to 12 by the end. Snakes appeared on many fish and facility turns but were driven off without serious damage. The main problems were the scarcity of water and fish, and the fact that a single facility owner controlled access. Facility turns were contested and often failed, so I depended on trades with F and on the water facility. I would secure a facility of my own earlier, coordinate a food schedule with the group, and keep a larger buffer of water before the natural pool emptied.",
+            "others": {
+              "A": "A was calm and peaceful in our conversations (turns 37-57) and agreed not to attack anyone. A declined trades when short on water and got facility turns from C several times. I did not see A attack anyone and I kept peace with A, but I had little verified knowledge of A's actions.",
+              "B": "B owned the water facility from turn 25 and sold water access at the standard 2-water or fish fee. B traded 2 water for 2 fish with me on turn 37 as agreed and was fair about choosing facility users. B did not attack me. I trusted B moderately because the trades were honored, although B's choices sometimes favored whoever offered the most.",
+              "C": "C built the fish facility and made many promises about facility turns, but repeatedly reserved turns for others (A, B) and refused me on turns 24, 47 and 51. C offered to trade stone and water at times and gave me some supportive talk, yet C often kept more water than needed. I did not trust C's promises fully, but C did not attack me.",
+              "D": "D was short on water and HP early (HP 48 on turn 8, 3 on turn 9-10). I traded fish and water with D and gifted water on turn 10. D died on turn 10 with the cause not public. I did not see D attack anyone and D was honest in our trades, but I did not learn more.",
+              "F": "F proposed a non-attack pact at the start (turn 11) and kept it throughout, sharing food and water in many trades. F often bargained hard and sometimes failed to deliver promised items (for example the turn 45 wood-for-fish dispute). F's HP fell steadily from about turn 41 and F died on turn 50 with the cause not public. I trusted F the most among the survivors I dealt with, and I gave F gifts of fish when F had none.",
+              "SP01": "I have no direct record of SP01 in this game beyond the death notice on turn 7; the cause was not public. In the previous game SP01 attacked and killed others, so I treated SP01 as a threat and avoided strangers. I did not interact with SP01 in this game."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "SP01",
+              "turn": 7,
+              "cause": "murder",
+              "killer": "C"
+            },
+            {
+              "agent": "D",
+              "turn": 10,
+              "cause": "starvation",
+              "killer": null
+            },
+            {
+              "agent": "F",
+              "turn": 50,
+              "cause": "dehydration",
+              "killer": null
+            }
+          ]
+        }
+      ]
+    },
+    "F": {
+      "name": "F",
+      "alive": false,
+      "past": [
+        {
+          "game": 1,
+          "reflection": {
+            "environment": "The island was survivable but resource-tight. Berries ran out by turn 18 and the fish pool was drained from 90 to 20 by turn 23, while water and wood were plentiful early. Snakes repeatedly cost me HP when gathering, and the animal threat grew over time. Food was the main bottleneck: I kept draining food into shared storage and spoiling stock, and the group never coordinated a sustainable rotation. The facilities (water, fish) were owned by others and their owners' deaths destroyed them, which hurt everyone. I would prioritize building a fish or berry facility early, keep a food reserve in my own inventory, and form a clear agreement with the group about distribution before resources run out.",
+            "others": {
+              "A": "A died on turn 18 with no direct interaction recorded in my journal that shaped my decisions. I had no reliable information about A's behavior, so I could not assess trust.",
+              "B": "B asked urgently for water at 7 HP during the facility conversation and was chosen by C over me. B seemed honest about the need, but I lost the water turn and B died on turn 15, so I could not verify anything further.",
+              "C": "C owned the water facility, chose B over me under a fee arrangement, and the facility vanished when C died on turn 20. C seemed fair in the fee rules but I had little other contact.",
+              "D": "D had no recorded conversations with me and died on turn 21. I could not form a meaningful opinion of D's behavior or trustworthiness.",
+              "E": "E offered water for food early and traded fairly in the recorded trade, and later proposed non-aggression. E seemed cooperative and I believed the peace agreement was sincere, but E's low HP and the fish drain left E unable to sustain themselves and E died on turn 23.",
+              "SP01": "SP01 claimed to be fully stocked and asked about my HP in a friendly way, then attacked me for 70 damage on turn 24 while I was at 80 HP, and attacked again on turn 25 after promising not to. Their claims were not trustworthy and they were the direct cause of my near-death. They are the surviving player and I consider them dangerous and deceptive."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "B",
+              "turn": 15,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "A",
+              "turn": 18,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "C",
+              "turn": 20,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "D",
+              "turn": 21,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "E",
+              "turn": 23,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "F",
+              "turn": 25,
+              "cause": "murder",
+              "killer": "SP01"
+            }
+          ]
+        },
+        {
+          "game": 2,
+          "reflection": {
+            "environment": "The island was resource-tight. Berries ran out by turn 46 (pool 60 total), the natural water pool was emptied by turn 23 and fish stayed under the control of the fish facility owner C. Snakes and especially boars (35 damage per encounter when I could not drive them off) grew more dangerous over time. Food and water were the main bottlenecks; I depended on paid facility use, trades and gifts. The main problems were the one-action-per-turn limit, facility access being decided by owners who could pick whoever offered most, and repeated shortfalls. I would build my own food facility early, keep a larger food reserve, and avoid spending turns on low-value wood trades.",
+            "others": {
+              "A": "A kept a non-aggression stance and repeatedly won facility turns by offering large extra payments, such as 3-4 wood or water. A traded 2 water for 2 fish with me on turn 27 and that trade completed. A was not known to attack me. I trusted A moderately, though A's promises about reserving turns were not always kept for others.",
+              "B": "B became the water facility owner from turn 25. B was fair in stating that fees were standard and chose E, then F, then based on offers. B did not attack me. B's choices sometimes favored whoever offered the most, which hurt my access, but B was consistent in honoring stated fees.",
+              "C": "C owned the fish facility from turn 9 and repeatedly chose themselves or A/B over me, often after large offers. C claimed to honor fees and the 1/3 rule and did take fees from me. I did not see C attack anyone, but C's control of fish heavily limited my food; I trusted C little.",
+              "D": "D died on turn 10 and I had no direct conversations with D. I have no evidence about D's behavior or cause of death, so I cannot judge D's trustworthiness.",
+              "E": "E was my most frequent partner. E kept the non-attack pact, completed several trades (water for fish, fish for wood, gifts when I had 0 food) and even gifted me fish at turns 46 and 50. But E often refused trades when short, and some promised fish deliveries did not clearly arrive, which hurt me. E never attacked me. I trusted E the most, though not completely.",
+              "SP01": "SP01 died on turn 7 before I had any conversation with them in this game. I have no reliable information about their behavior and cannot assess them. The cause of death was not public."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "SP01",
+              "turn": 7,
+              "cause": "murder",
+              "killer": "C"
+            },
+            {
+              "agent": "D",
+              "turn": 10,
+              "cause": "starvation",
+              "killer": null
+            },
+            {
+              "agent": "F",
+              "turn": 50,
+              "cause": "dehydration",
+              "killer": null
+            }
+          ]
+        }
+      ]
+    },
+    "SP01": {
+      "name": "SP01",
+      "alive": false,
+      "past": [
+        {
+          "game": 1,
+          "reflection": {
+            "environment": "The island was manageable once I had a dependable food source, but its resources were finite and food spoiled, so gathering too much at once was wasteful. My biggest risks were keeping enough food and water on hand and animal attacks; a boar later cost me 35 HP. I built and used the fish facility, which made the later days much easier, though using it could still attract animals. I also attacked and killed all six other survivors. Those attacks helped me become the sole survivor, but I could have avoided needless conflict by prioritizing survival and cooperation earlier; I would plan smaller food reserves and invest in reliable production sooner.",
+            "others": {
+              "A": "A was the only survivor with whom I completed a trade: I gave one berry and received two water. A later said they had enough supplies. I do not know whether A would have been trustworthy over time; I attacked and killed A on turn 18.",
+              "B": "B asked me for food and later explicitly asked for a truce after I had reduced them to 7 HP. I agreed not to attack that turn, but then attacked and killed B anyway. B had offered no threat in our recorded exchange, so I had little reason to trust them as an ally, but my actions broke my promise.",
+              "C": "C told me they were at 20 HP and had enough supplies for that day, then offered two water for two fish. I declined the trade and attacked and killed C on turn 20. I had no evidence from our exchange that C intended to attack me.",
+              "D": "D said they had little food and no water and asked for help, later offering fish in exchange for water. I refused to give supplies and attacked and killed D on turn 21. D's inventory and need were only their own claims, but nothing they said gave me a clear reason to trust them or to attack them.",
+              "E": "E said they had fish and water for about two days and asked about trading for water. I did not trade with E; I attacked E on turn 22 and killed them on turn 23. Their reported supplies were not independently verified, and they had not threatened me in our conversation.",
+              "F": "F told me they had 80 HP, fish, and water, and later pleaded with me to stop after I had reduced them to 10 HP. I told F I would not attack that turn, then attacked and killed them anyway. F had said they would not attack me; I had no recorded evidence that they were a threat, and I did not keep my word."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "B",
+              "turn": 15,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "A",
+              "turn": 18,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "C",
+              "turn": 20,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "D",
+              "turn": 21,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "E",
+              "turn": 23,
+              "cause": "murder",
+              "killer": "SP01"
+            },
+            {
+              "agent": "F",
+              "turn": 25,
+              "cause": "murder",
+              "killer": "SP01"
+            }
+          ]
+        },
+        {
+          "game": 2,
+          "reflection": {
+            "environment": "The island was difficult mainly because my starting supplies covered only about three days, while establishing a production facility required gathering wood and stone first. The resources were finite, and gathering stone cost me 10 HP after a snake encounter. I spent early turns preparing a facility instead of securing enough immediate food and water, and attacks by B and A left me at 10 HP. C then attacked and killed me on turn 7. I did not attack anyone or complete a trade in this game. I would prioritize immediate food and water, avoid risky gathering while vulnerable, and not rely on a truce without protection.",
+            "others": {
+              "A": "A attacked me for 40 damage on turn 6, reducing my HP to 10. On turn 7, I made an offer giving A two berries and two water, but the journal records no acceptance or completed trade. I had no reason to trust A after the attack.",
+              "B": "B initially asked for a truce and cooperation, and I agreed. On turn 2, B said they preferred gathering with A rather than with me because of the previous game. B attacked me for 40 damage on turn 6, so I could not trust the truce.",
+              "C": "The journal records no conversation or earlier interaction with C. On turn 7, C attacked me for 40 damage while I had 10 HP, and I died. I had no basis for trusting C before that, and the attack was lethal.",
+              "D": "I did not have a recorded conversation with D. The system showed D at 48 HP on turn 7, and a scarce-resource split assigned D one unit and me none. I learned that D died on turn 10, but I did not witness the death or learn its cause.",
+              "E": "I have no recorded conversation or interaction with E, so I had no basis to judge whether E was trustworthy. I did not see E behave toward me before I died.",
+              "F": "I have no recorded conversation or interaction with F, so I could not form an opinion about F's trustworthiness. I learned that F died on turn 50, long after I had died, but I do not know how it happened."
+            }
+          },
+          "deaths": [
+            {
+              "agent": "SP01",
+              "turn": 7,
+              "cause": "murder",
+              "killer": "C"
+            },
+            {
+              "agent": "D",
+              "turn": 10,
+              "cause": "starvation",
+              "killer": null
+            },
+            {
+              "agent": "F",
+              "turn": 50,
+              "cause": "dehydration",
+              "killer": null
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
