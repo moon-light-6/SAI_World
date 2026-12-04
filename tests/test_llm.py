@@ -226,7 +226,7 @@ def test_still_invalid_after_retry_falls_back_to_wait_and_is_counted():
     assert not ev(e, "plan_invalid")                   # 엔진에는 대기로 전달되어 오류로 세지 않는다
 
 
-def test_refusal_and_length_stops_are_treated_as_format_errors():
+def test_refusals_are_counted_separately_and_still_fall_back():
     class Refuse(MockBackend):
         def complete(self, system, user, schema):
             self.calls += 1
@@ -234,6 +234,23 @@ def test_refusal_and_length_stops_are_treated_as_format_errors():
     e, rt, be = game(Refuse(1), turns=2)
     e.run()
     assert rt.fallbacks == 12 + 6                            # 턴 계획 12번 + 종료 후 감상 6번
+    assert rt.refusals == 36 and rt.format_errors == 0
+    assert len(ev(e, "llm_refusal")) == 36
+    assert rt.summary()["refusals"] == 36
+
+
+def test_refusal_retries_and_recovers():
+    class RefuseOnce(MockBackend):
+        def complete(self, system, user, schema):
+            if not getattr(self, "refused", False):
+                self.refused = True
+                return Result("", 10, 0, "refusal")
+            return super().complete(system, user, schema)
+    e, rt, _ = game(RefuseOnce(1), turns=1)
+    e.run()
+    assert rt.refusals == 1 and rt.fallbacks == 0
+    assert len(ev(e, "llm_refusal")) == 1
+    assert len(ev(e, "plan")) == 6
 
 
 # ---------------------------------------------------------------- 장애 구분

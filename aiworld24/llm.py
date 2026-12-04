@@ -31,6 +31,10 @@ class BudgetExceeded(RuntimeError):
     pass
 
 
+class ResponseRefusal(ValueError):
+    """The provider declined to produce a response."""
+
+
 @dataclass
 class Runtime:
     """한 모델(공급자)을 쓰는 에이전트들이 공유하는 호출 설정과 비용 집계."""
@@ -48,6 +52,7 @@ class Runtime:
     cost: float = 0.0
     seconds: float = 0.0
     format_errors: int = 0                  # 형식 오류(재질문이 필요했던 응답)
+    refusals: int = 0                       # 모델의 응답 거부 횟수
     fallbacks: int = 0                      # 재질문 후에도 틀려 대기/무응답 처리된 횟수
     system_retries: int = 0
     by_tag: dict = field(default_factory=dict)
@@ -76,7 +81,7 @@ class Runtime:
                 "input_tokens": self.input_tokens, "output_tokens": self.output_tokens,
                 "reasoning_tokens": self.reasoning_tokens, "cached_tokens": self.cached_tokens,
                 "cost_usd": round(self.cost, 6), "price_assumed": self.price_assumed, "elapsed_seconds": round(self.seconds, 2),
-                "format_errors": self.format_errors, "fallbacks": self.fallbacks,
+                "format_errors": self.format_errors, "refusals": self.refusals, "fallbacks": self.fallbacks,
                 "system_retries": self.system_retries, "by_tag": self.by_tag}
 
 
@@ -140,7 +145,9 @@ class LLMPolicy:
         eng.emit("llm_call", agent=self.id, tag=tag, model=rt.model, input_tokens=i, output_tokens=o,
                  reasoning_tokens=resp.reasoning_tokens, cost_usd=round(c, 6), seconds=round(dt, 2),
                  request_id=resp.request_id, stop=resp.stop, response=resp.text[:3000])
-        if resp.stop in ("refusal", "length"):
+        if resp.stop == "refusal":
+            raise ResponseRefusal("response stopped: refusal")
+        if resp.stop == "length":
             raise ValueError(f"response stopped: {resp.stop}")
         data = json.loads(resp.text)
         if not isinstance(data, dict):
@@ -153,11 +160,20 @@ class LLMPolicy:
         if not source:
             return ""
         user = "Rewrite or translate into natural Korean, preserving all meaning and details:\n" + source[:6000]
-        try:
-            ko = str(self._ask(eng, f"ko_fill:{tag}", user, P.KO_SCHEMA, system=P.KO_SYSTEM).get("ko", "")).strip()
-        except (ValueError, KeyError, TypeError, PolicyError):
-            return ""
-        return ko if not ko_issues(ko, names=[a.name for a in eng.world.agents.values()]) else ""
+        names = [a.name for a in eng.world.agents.values()]
+        for attempt in range(2):
+            try:
+                ko = str(self._ask(eng, f"ko_fill:{tag}" if attempt == 0 else f"ko_fill:{tag}_retry",
+                                   user, P.KO_SCHEMA, system=P.KO_SYSTEM).get("ko", "")).strip()
+            except (ValueError, KeyError, TypeError, PolicyError):
+                return ""
+            issues = ko_issues(ko, names=names)
+            if not issues:
+                return ko
+            user += ("\n\nThe previous translation still contained prohibited characters or lacked Korean: "
+                     + json.dumps(issues, ensure_ascii=False)
+                     + ". Translate those words into Korean, preserve all facts and survivor IDs, and try again.")
+        return ""
 
     def _repair_ko(self, eng, tag: str, ko, source) -> tuple[str, bool]:
         original = str(ko or "")
@@ -181,15 +197,22 @@ class LLMPolicy:
             prompt = user if attempt == 0 else (
                 user + f"\n\nYour previous answer was invalid: {err}. Answer again, following the rules and the list "
                        "of available options exactly.")
+            refusal = False
             try:
                 data = self._ask(eng, tag if attempt == 0 else tag + "_retry", prompt, schema)
                 value, err = check(data)
+            except ResponseRefusal as e:
+                value, err, refusal = None, str(e), True
             except (ValueError, KeyError, TypeError) as e:     # JSON 파싱 실패·스키마 불일치·중단 응답
                 value, err = None, f"{type(e).__name__}: {e}"
             if err is None:
                 return value
-            self.rt.format_errors += 1
-            eng.emit("llm_format_error", agent=self.id, tag=tag, attempt=attempt + 1, error=str(err)[:200])
+            if refusal:
+                self.rt.refusals += 1
+                eng.emit("llm_refusal", agent=self.id, tag=tag, attempt=attempt + 1, error=str(err)[:200])
+            else:
+                self.rt.format_errors += 1
+                eng.emit("llm_format_error", agent=self.id, tag=tag, attempt=attempt + 1, error=str(err)[:200])
         self.rt.fallbacks += 1
         eng.emit("llm_fallback", agent=self.id, tag=tag)
         return None
@@ -223,7 +246,9 @@ class LLMPolicy:
                 "resource together or rest together) with 1-5 others; set propose.make=false if you do not want to. "
                 "You may ALSO start up to 2 conversations (field `talks`, different survivors, they cost no action; "
                 "[] for none): give target and text, plus give_self/give_partner for a trade offer. "
-                "Fill unused fields with \"\" or []. For storage you MUST set mode (deposit or withdraw) and items "
+                "Fill unused fields with \"\" or []. For build or facility_use, action.kind MUST be one of "
+                "berry, fish, water, wood, mine; never leave kind empty. For example, to use the fish facility, "
+                "set action.type=facility_use and action.kind=fish. For storage you MUST set mode (deposit or withdraw) and items "
                 "[{item, qty}]. "
                 "`note` is an optional short memory note for yourself. " + P.KO_RULE + "`ko` is ONE short Korean sentence for the human "
                 "observer summarising what you will do and why; no other survivor sees it.")
@@ -328,8 +353,11 @@ class LLMPolicy:
                     "and everyone does their own plan. Keep each message short (about 300 tokens at most).")
         else:
             task = (f"FACILITY CONVERSATION: several survivors want the {ctx.get('facility')} facility this turn and only one can use it. "
-                    f"The owner {ctx.get('owner')} decides who after this conversation. Applicants may put an extra payment in `offer` "
-                    "(items they will hand to the owner right after harvesting; leave [] for none). Keep each message short.")
+             f"The owner {ctx.get('owner')} decides who after this conversation. Applicants may put an extra payment in `offer` "
+            "(items they will hand to the owner right after harvesting; leave [] for none). "
+            "This conversation does not split resources. Set `allocation` to an empty array []. "
+            "Keep each message short.")
+
         user = (self._head(self._obs) + "\n\n" + task + f"\nCHAT STATE (JSON): {json.dumps(state, ensure_ascii=False, separators=(',', ':'))}\n"
                 + hp_line + f"Conversation so far:\n{hist}\n\nMessages left in total: {ctx['messages_left']}. "
                 "Set end=true when you have nothing more to add. " + P.KO_RULE)

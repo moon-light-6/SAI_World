@@ -189,7 +189,7 @@ def aggregate_summary(rts: list, agents_by_model: dict[str, list[str]]) -> dict:
         s = r.summary()
         per.append({**s, "agents": agents_by_model.get(r.model, [])})
     num = ("call_count", "input_tokens", "output_tokens", "reasoning_tokens", "cached_tokens", "cost_usd",
-           "elapsed_seconds", "format_errors", "fallbacks", "system_retries")
+           "elapsed_seconds", "format_errors", "refusals", "fallbacks", "system_retries")
     tot = {k: round(sum(p[k] for p in per), 6) if k in ("cost_usd", "elapsed_seconds") else sum(p[k] for p in per)
            for k in num}
     by_tag: dict = {}

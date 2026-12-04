@@ -20,7 +20,7 @@ from .state import Agent, Facility, Inventory, Lot, ResourcePool, Warehouse
 VERSION = 1
 COUNTERS = {"call_count": "calls", "input_tokens": "input_tokens", "output_tokens": "output_tokens",
             "reasoning_tokens": "reasoning_tokens", "cached_tokens": "cached_tokens", "cost_usd": "cost",
-            "elapsed_seconds": "seconds", "format_errors": "format_errors", "fallbacks": "fallbacks",
+            "elapsed_seconds": "seconds", "format_errors": "format_errors", "refusals": "refusals", "fallbacks": "fallbacks",
             "system_retries": "system_retries", "by_tag": "by_tag"}
 
 
@@ -116,7 +116,7 @@ def restore(data, rt):
             setattr(policy.mem, key, copy.deepcopy(value))
         policy._obs = copy.deepcopy(state["obs"])
     for key, attr in COUNTERS.items():
-        setattr(rt, attr, copy.deepcopy(data["runtime"][key]))
+        setattr(rt, attr, copy.deepcopy(data["runtime"].get(key, 0) if key == "refusals" else data["runtime"][key]))
     rt.prices = data["runtime"].get("prices")
     if data["backend"]["provider"] == "mock":
         for key, value in data["backend"]["mock_state"].items():
@@ -204,7 +204,7 @@ def load_legacy(directory):
         raise ValueError(f"Legacy replay verification failed (calls/events/RNG/views/notices): {checks}")
     eng.events = copy.deepcopy(events)
     for key, attr in COUNTERS.items():
-        setattr(rt, attr, copy.deepcopy(meta[key]))
+        setattr(rt, attr, copy.deepcopy(meta.get(key, 0) if key == "refusals" else meta[key]))
     eng.end_reason = meta["end_reason"]
     data = capture(eng, rt, provider)
     data["migration"] = {"method": "verified_response_replay", "source": str(directory.resolve())}

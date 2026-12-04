@@ -319,9 +319,16 @@ const PROV_COLOR = { anthropic: "#d97757", openai: "#19a37f", google: "#4285f4",
 const MODEL_RE = /^[A-Za-z0-9._:\/-]{1,80}$/;
 function selectedPopulation() {
   const extra = Number($("#additionalAgents").value || 0);
-  const special = [...document.querySelectorAll("#specialAgents input:checked")].map(el => el.value);
+  const counts = Object.fromEntries([...document.querySelectorAll("#specialAgents input[data-kind]")]
+    .map(el => [el.dataset.kind, Number(el.value || 0)]));
+  const kinds = (S.meta.population.special_agents || []).map(x => x.id);
+  const special = [], roles = {};
+  for (const kind of kinds) for (let i = 0; i < (counts[kind] || 0); i++) {
+    const id = counts[kind] === 1 ? kind : `${kind}_${String(i + 1).padStart(2, "0")}`;
+    special.push(id); roles[id] = kind;
+  }
   const ordinary = Array.from({ length: 6 + extra }, (_, i) => String.fromCharCode(65 + i));
-  return { extra, special, ordinary, ids: [...ordinary, ...special] };
+  return { extra, special, counts, roles, ordinary, ids: [...ordinary, ...special] };
 }
 function applyPopulation() {
   const p = selectedPopulation(), max = S.meta.population.max_total;
@@ -336,7 +343,7 @@ function applyPopulation() {
   S.meta.num_agents = p.ids.length;
   S.initialResources = Object.fromEntries(p.ids.map(id => [id, { ...(S.resourceCache[id] || S.meta.initial_resources.defaults) }]));
   $("#populationTotal").textContent = `최종 인원 ${p.ids.length}명 (일반 ${p.ordinary.length} + 특수 ${p.special.length})`;
-  $("#populationIds").textContent = `일반 ID: ${p.ordinary.join(", ")}${p.special.length ? " · 특수 ID: " + p.special.join(", ") : ""}`;
+  $("#populationIds").textContent = `일반 ID: ${p.ordinary.join(", ")}${p.special.length ? " · 특수: " + p.special.map(id => id + " (" + (S.meta.population.special_agents.find(x => x.id === p.roles[id])?.name || p.roles[id]) + ")").join(", ") : ""}`;
   [...$("#additionalAgents").options].forEach(o => { o.disabled = 6 + Number(o.value) + p.special.length > max; });
   if (S.comp?.rows?.length === 1) S.comp.rows[0].count = p.ids.length;
   else if (S.comp?.rows?.reduce((n, r) => n + r.count, 0) === previousCount) {
@@ -354,10 +361,30 @@ function initPopulation() {
   const cfg = S.meta.population;
   $("#additionalAgents").innerHTML = Array.from({ length: cfg.max_total - cfg.base_count + 1 }, (_, i) => `<option value="${i}">${i}명</option>`).join("");
   $("#additionalAgents").value = "0";
-  $("#specialAgents").innerHTML = '<b>특수 에이전트</b>' + cfg.special_agents.map(a =>
-    `<label title="${esc(a.description)}"><input type="checkbox" value="${esc(a.id)}"> ${esc(a.id)} · ${esc(a.name)} (+1명)</label>`).join("");
+  $("#specialAgents").innerHTML = '<b>특수 에이전트</b><div class="special-agent-list">' + cfg.special_agents.map(a =>
+    `<div class="special-agent-item" title="${esc(a.description)}"><label><input type="checkbox" data-select="${esc(a.id)}"> <span>${esc(a.id)} · ${esc(a.name)}</span></label><label class="special-agent-count">인원 <input type="number" data-kind="${esc(a.id)}" min="1" max="20" step="1" value="0" disabled aria-label="${esc(a.name)} 인원">명</label></div>`).join("") + '</div>';
   $("#additionalAgents").addEventListener("change", applyPopulation);
-  $("#specialAgents").addEventListener("change", applyPopulation);
+  $("#specialAgents").addEventListener("change", e => {
+    const target = e.target;
+    const row = target.closest(".special-agent-item");
+    if (!row) return;
+    const checkbox = row.querySelector("input[data-select]");
+    const input = row.querySelector("input[data-kind]");
+    if (target === checkbox && !checkbox.checked) {
+      input.dataset.previous = input.value;
+      input.value = "0";
+      applyPopulation();
+      return;
+    }
+    if (target !== checkbox && target !== input) return;
+    const others = [...document.querySelectorAll("#specialAgents input[data-kind]")].filter(el => el !== input)
+      .reduce((sum, el) => sum + (Number(el.value) || 0), 0);
+    const max = Math.max(0, S.meta.population.max_total - 6 - Number($("#additionalAgents").value || 0) - others);
+    if (!max) { checkbox.checked = false; input.value = "0"; applyPopulation(); return; }
+    const requested = target === checkbox ? Number(input.dataset.previous || 1) : Number(input.value);
+    input.value = String(Math.max(1, Math.min(max, Math.floor(requested || 1))));
+    applyPopulation();
+  });
   applyPopulation();
 }
 function initialInfo() {
@@ -414,7 +441,7 @@ function renderComp() {
   el.hidden = false;
   if (!el.dataset.built) {
     el.dataset.built = "1";
-    el.innerHTML = '<span class="muted">모델 구성(공급자 선택 + 모델 이름 직접 입력, 합계 = 에이전트 수):</span><span id="compRows" class="rows"></span><button id="compAdd">+ 모델 추가</button><span id="compSum"></span>';
+    el.innerHTML = '<span class="muted">모델 구성: 위에서부터 입력한 인원수만큼 일반 에이전트, 특수 에이전트 순서로 배정됩니다.</span><span id="compRows" class="rows"></span><button id="compAdd">+ 모델 추가</button><span id="compSum"></span><div id="compAssignments" class="muted"></div>';
     el.addEventListener("input", e => {
       const row = e.target.closest("[data-i]"), f = e.target.dataset.f; if (!row || !f) return;
       const r = S.comp.rows[+row.dataset.i];
@@ -432,12 +459,17 @@ function renderComp() {
   }
   const st = compInfo(), sum = $("#compSum");
   sum.className = st.ok ? "ok" : "err"; sum.textContent = `합계 ${st.total} / ${c.num_agents}` + (st.ok ? " ✓" : " — " + st.msg);
+  const ids = selectedPopulation().ids;
+  const models = S.comp.rows.flatMap(r => Array(r.count || 0).fill(r.model.trim() || "모델 미입력"));
+  $("#compAssignments").textContent = st.ok ? "에이전트별 배정: " + ids.map((id, i) => `${id}: ${models[i]}`).join(" · ") : "";
 }
 function modeInfo() { return S.meta?.modes.find(m => m.id === $("#mode").value); }
 function renderTop() {
   const s = S.status || {}, r = rec(S.maxTurn);
   $("#additionalAgents").disabled = !!s.running;
-  document.querySelectorAll("#specialAgents input").forEach(el => { el.disabled = !!s.running; });
+  document.querySelectorAll("#specialAgents input").forEach(el => {
+    el.disabled = !!s.running || (!!el.dataset.kind && !el.closest(".special-agent-item").querySelector("input[data-select]").checked);
+  });
   // 재생(replay)에는 엔진이 없어 status.turn 이 0 이다. 레코드의 마지막 턴과 비교해 큰 쪽을 쓴다.
   $("#stTurn").innerHTML = S.start ? `<b>${r?.day ?? "-"}</b>일차 · <b>${Math.max(s.turn || 0, S.maxTurn)}</b> / ${s.max_turns || S.start.run.max_turns}턴` : "대기 중";
   const agents = S.start ? Object.keys(S.start.agents || {}).length : 0;
@@ -515,7 +547,7 @@ async function init() {
       facility_rule: $("#rule").value, delay: +$("#delay").value, max_tokens_total: $("#tokunl").checked ? null : +$("#tokcap").value, confirm_paid: $("#paid").checked,
       initial_resources: S.initialResources };
     const population = selectedPopulation();
-    body.additional_agents = population.extra; body.special_agents = population.special;
+    body.additional_agents = population.extra; body.special_counts = population.counts;
     const init = initialInfo(); if (!init.ok) { alert(init.msg); $("#initialPanel").open = true; return; }
     if (mi.id === "llm") {
       const ci = compInfo(); if (!ci.ok) { alert(ci.msg); return; }

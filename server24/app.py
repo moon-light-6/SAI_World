@@ -190,6 +190,7 @@ class StartReq(BaseModel):
     initial_resources: dict[str, InitialResources] | None = None
     additional_agents: int | None = Field(None, ge=0, le=20, strict=True)
     special_agents: list[str] | None = Field(None, max_length=26)
+    special_counts: dict[str, int] | None = None
 
 
 class LoadReq(BaseModel):
@@ -447,14 +448,14 @@ def start(req: StartReq):
         req = req.model_copy(update=upd)                       # 시드·대기·상한·명시한 시설 정책은 요청값 그대로
     if plan:
         setup = plan["config"]
-    elif req.additional_agents is not None or req.special_agents is not None:
+    elif req.additional_agents is not None or req.special_agents is not None or req.special_counts is not None:
         try:
-            setup = load_config(web_population(req.additional_agents or 0, req.special_agents))
+            setup = load_config(web_population(req.additional_agents or 0, req.special_agents, req.special_counts))
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
     else:
         setup = load_config(_configured_agents())       # old API/CLI environment configuration compatibility
-    if req.mode == "bots" and req.special_agents:
+    if req.mode == "bots" and (req.special_agents or any((req.special_counts or {}).values())):
         raise HTTPException(400, "특수 에이전트는 GPT·Claude·LLM 또는 모의 LLM 모드에서 사용할 수 있습니다")
     ids = agent_ids(setup)
     if req.initial_resources is not None and set(req.initial_resources) != set(ids):

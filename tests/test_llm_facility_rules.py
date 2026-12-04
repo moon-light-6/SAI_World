@@ -92,6 +92,25 @@ def test_facility_prompts_are_english_and_applicants_do_not_see_decision_prompt(
     assert speak and all("FACILITY DECISION" not in u for u in speak)
 
 
+def test_plan_facility_kind_is_explained_and_blank_kind_is_retried():
+    class BlankKindOnce(AllUseWater):
+        def _plan(self, user, bad):
+            result = super()._plan(user, bad)
+            if not getattr(self, "sent_blank_kind", False):
+                self.sent_blank_kind = True
+                result["action"]["kind"] = ""
+            return result
+
+    eng, rt, backend = game("v1", BlankKindOnce(1), turns=1)
+    eng.run()
+    plans = [u for k, u in backend.prompts if k == "plan"]
+    assert plans and "action.kind MUST be one of" in plans[0]
+    assert "action.kind=fish" in plans[0]
+    errors = [e for e in eng.events if e["type"] == "llm_format_error" and e["tag"] == "plan"]
+    assert len(errors) == 1 and errors[0]["error"] == "invalid facility kind"
+    assert rt.fallbacks == 0
+
+
 def test_empty_or_zero_offer_in_chat_is_just_no_offer():
     class ZeroOffer(AllUseWater):
         def _speak(self, user, bad):
