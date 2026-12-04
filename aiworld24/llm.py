@@ -101,6 +101,7 @@ class LLMPolicy:
         self.mem = Memory()
         self._proposal: dict | None = None
         self._talks: list[dict] = []
+        self._plunder: dict | None = None            # SP03 약탈형: 이번 계획에서 신청한 약탈
         self._obs: dict | None = None
 
     # ------------------------------------------------------------ 호출
@@ -251,16 +252,18 @@ class LLMPolicy:
                 "set action.type=facility_use and action.kind=fish. For storage you MUST set mode (deposit or withdraw) and items "
                 "[{item, qty}]. "
                 "`note` is an optional short memory note for yourself. " + P.KO_RULE + "`ko` is ONE short Korean sentence for the human "
-                "observer summarising what you will do and why; no other survivor sees it.")
+                "observer summarising what you will do and why; no other survivor sees it."
+                + (P.PLUNDER_HINT if eng.roles.get(a.id) == "SP03" else ""))
         me = a.id
 
         def check(d):
             act = P.to_action(d["action"], me)
             return (d, None) if (r := eng.validate_plan(me, act)) is None else (None, P.en_reason(r))
-        data = self._ask_valid(eng, "plan", user, P.PLAN_SCHEMA, check)
+        schema = P.PLAN_SCHEMA_PLUNDER if eng.roles.get(me) == "SP03" else P.PLAN_SCHEMA
+        data = self._ask_valid(eng, "plan", user, schema, check)
         self._remember(obs)             # 이번에 읽은 통지는 프롬프트를 만든 뒤에 기억으로 옮긴다
         if data is None:
-            self._proposal, self._talks = None, []
+            self._proposal, self._talks, self._plunder = None, [], None
             return {"type": "wait"}
         self.mem.pin(obs["day"], obs["turn"], data.get("note", ""))
         self._proposal = P.to_proposal(data["propose"], me)
@@ -270,12 +273,18 @@ class LLMPolicy:
                  ko=ko, **({"ko_auto": True} if ko_auto else {}))   # 관찰자용. 에이전트 관측에는 들어가지 않는다
         audit_ko(eng, me, "plan.ko", ko, required=bool(str(data.get("thought", "")).strip()))
         self._talks = P.to_talks(data.get("talks"), me, ko)    # 대화 첫 메시지의 한국어 요약도 같이
+        self._plunder = P.to_plunder(data.get("plunder")) if eng.roles.get(me) == "SP03" else None   # 약탈형만(일반 에이전트의 응답은 무시)
         return P.to_action(data["action"], me)
 
     def talks(self, eng, a):
         """대화 신청(메인 행동과 별개, 최대 2개). plan 호출에서 같이 받아 둔 것을 한 번만 내준다."""
         t, self._talks = self._talks, []
         return t
+
+    def plunder(self, eng, a):
+        """약탈 신청(SP03, 주 행동과 별개). plan 호출에서 같이 받아 둔 것을 한 번만 내준다."""
+        p, self._plunder = self._plunder, None
+        return p
 
     def propose(self, eng, a):
         p, self._proposal = self._proposal, None

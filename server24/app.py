@@ -28,6 +28,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from aiworld24 import composition as comp  # noqa: E402
+from aiworld24 import interview  # noqa: E402
 from aiworld24 import limits  # noqa: E402
 from aiworld24 import regression  # noqa: E402
 from aiworld24.bots import make_team  # noqa: E402
@@ -38,7 +39,7 @@ from aiworld24.llm_backends import AnthropicBackend, OpenAIBackend, PolicyError,
 from aiworld24.llm_mock import MockBackend  # noqa: E402
 from aiworld24.runlog import export_run  # noqa: E402
 from aiworld24.state import ALL_KINDS  # noqa: E402
-from aiworld24.special_agents import SPECIAL_AGENT_CATALOG, web_population  # noqa: E402
+from aiworld24.special_agents import BASE_RESIDENTS, MAX_RESIDENTS, SPECIAL_AGENT_CATALOG, roles_from_config, web_population  # noqa: E402
 from aiworld24.view import API_VERSION, RecordBuilder, build_records  # noqa: E402
 
 LOGS = Path(os.environ.get("AIWORLD_LOGS_DIR", ROOT / "logs"))
@@ -98,6 +99,7 @@ class Run:
         self.regression_config: dict | None = None
         self.population_config: dict | None = None
         self.past: dict | None = None                    # 회귀로 시작했다면 불러온 이전 판 기억
+        self.interview: interview.Interviewer | None = None   # 판이 끝난 뒤 에이전트에게 질문(LLM 판만, 방금 끝난 판만)
         self.started = time.time()
 
     def add(self, recs: list[dict]) -> None:
@@ -141,6 +143,7 @@ class Run:
             "generation": self.generation, "parent_run": self.parent_run,
             "regressable": bool(self.saved) and not self.running and _regressable(LOGS / self.saved),
             "llm": self._llm_status(),
+            "interview": self.interview is not None and not self.running,
         }
 
 
@@ -188,9 +191,10 @@ class StartReq(BaseModel):
     # 기억·모델·주민별 목표는 원본에서 유지한다. 시설 정책은 명시하면 v1/v2 변경 가능.
     regress_from: str | None = Field(None, max_length=200)
     initial_resources: dict[str, InitialResources] | None = None
-    additional_agents: int | None = Field(None, ge=0, le=20, strict=True)
-    special_agents: list[str] | None = Field(None, max_length=26)
-    special_counts: dict[str, int] | None = None
+    additional_agents: int | None = Field(None, ge=0, le=MAX_RESIDENTS - BASE_RESIDENTS, strict=True)
+    special_agents: list[str] | None = None        # 폐지: 조용히 무시하지 않고 400 으로 알린다(roles 를 쓴다)
+    special_counts: dict[str, int] | None = None   # 폐지: 위와 같음
+    roles: dict[str, str] | None = None            # 특수 역할: {주민 이름: SP01/SP02}. 이름은 A~로 고정이고 역할은 그 이름에 붙는다
 
 
 class LoadReq(BaseModel):
@@ -235,6 +239,7 @@ def _save_log(run: Run, req: StartReq, policy) -> None:
     name = f"{req.mode}_{who}_{req.facility_rule}_s{req.seed}_{stamp}".replace(":", "-")
     extra = {"facility_rule": req.facility_rule, "mode": req.mode}
     extra["special_agent_ids"] = list(eng.cfg.get("agent_instructions", {}))
+    extra["special_agent_types"] = roles_from_config(eng.cfg)
     extra["initial_resources"] = run.meta["initial_resources"]
     if req.mode != "bots":
         extra.update(generation=run.generation or 1, parent_run=run.parent_run)
@@ -249,6 +254,13 @@ def _save_log(run: Run, req: StartReq, policy) -> None:
         name += f"_{time.time_ns()}"
     export_run(eng, str(LOGS / name), name, extra)
     run.saved = name
+
+
+def _open_interview(run: Run, req: StartReq, policy) -> None:
+    """끝난 LLM 판이면 에이전트에게 질문할 수 있게 한다. 질문은 기억·회귀에 들어가지 않는다(interview.py)."""
+    if req.mode == "mock" or run.engine is None or not interview.supported(policy):
+        return
+    run.interview = interview.Interviewer(run.engine, policy, LOGS / run.saved if run.saved else None)
 
 
 def _runner(run: Run, req: StartReq) -> None:
@@ -289,6 +301,7 @@ def _runner(run: Run, req: StartReq) -> None:
         run.end_reason = eng.end_reason
         _flush(run, cursor, builder)
         _save_log(run, req, policy)
+        _open_interview(run, req, policy)
     except Exception as e:  # noqa: BLE001  화면에 오류를 보여준다(스택은 서버 로그에만)
         run.error = f"{type(e).__name__}: {e}"
         if run.engine is not None:
@@ -366,6 +379,38 @@ def _regression_plan(name: str) -> dict:
     return st
 
 
+class InterviewReq(BaseModel):
+    target: str = Field(..., min_length=1, max_length=32)             # 에이전트 id 또는 "all"
+    question: str = Field(..., min_length=1, max_length=interview.MAX_QUESTION)
+
+
+def _interviewer() -> "interview.Interviewer":
+    run = HUB.run
+    if not run or run.interview is None:
+        raise HTTPException(409, "질문할 수 있는 판이 없습니다(방금 끝난 LLM 판만 가능)")
+    if run.running:
+        raise HTTPException(409, "판이 아직 진행 중입니다")
+    return run.interview
+
+
+@app.get("/api/v1/interview")
+def interview_info():
+    """끝난 판의 인터뷰: 질문할 수 있는 에이전트, 지금까지의 질문·답, 인터뷰에 쓴 토큰·비용."""
+    return _interviewer().snapshot()
+
+
+@app.post("/api/v1/interview")
+def interview_ask(req: InterviewReq):
+    """에이전트 한 명(`target` = id) 또는 모두(`all`)에게 질문한다. 유료 호출이며 판의 토큰·비용 집계에는 섞이지 않는다."""
+    iv = _interviewer()
+    try:
+        return {"records": iv.ask(req.target, req.question), **{k: v for k, v in iv.snapshot().items() if k in ("usage", "save_error")}}
+    except interview.Busy as e:
+        raise HTTPException(409, str(e)) from e
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
+
 @app.get("/api/v1/regression")
 def regression_info(name: str = Query(...)):
     """회귀 버튼용: 이 로그로 회귀하면 어떤 설정으로 몇 회차가 시작되는지(시작하지는 않는다)."""
@@ -379,6 +424,7 @@ def regression_info(name: str = Query(...)):
             "initial_resources": {aid: {k: (st["config"].get("start_by_agent") or {}).get(aid, st["config"]["start"]).get(k, 0) for k in ALL_KINDS}
                                   for aid in agent_ids(st["config"])},
             "special_agents": list(st["config"].get("agent_instructions", {})),
+            "special_agent_types": roles_from_config(st["config"]),
             "memory_games": {aid: len(v["past"]) for aid, v in st["past"]["agents"].items()}}
 
 
@@ -418,13 +464,13 @@ def meta():
     return {
         "api_version": API_VERSION, "modes": MODES, "teams": TEAMS, "facility_rules": RULES,
         "limits": {"max_turns": MAX_TURNS, "max_tokens_total": None, "env_warnings": limits.warnings()},
-        "defaults": StartReq().model_dump(exclude={"confirm_paid", "model", "composition", "models", "initial_resources"}),
+        "defaults": StartReq().model_dump(exclude={"confirm_paid", "model", "composition", "models", "initial_resources", "special_agents", "special_counts"}),
         "initial_resources": {"kinds": list(ALL_KINDS), "minimum": 0, "maximum": 20,
                               "defaults": {k: load_config()["start"].get(k, 0) for k in ALL_KINDS},
                               "agent_ids": agents["agent_ids"]},
         "composition": comp.public_view(comp.read_composition(), agents["num_agents"]),
         "num_agents": agents["num_agents"],
-        "population": {"base_count": 6, "max_total": 26, "default_additional": 0,
+        "population": {"base_count": BASE_RESIDENTS, "max_total": MAX_RESIDENTS, "default_additional": 0,
                        "special_agents": [{"id": aid, "name": item["name"], "description": item["description"]}
                                           for aid, item in SPECIAL_AGENT_CATALOG.items()]},
         "keys": {"openai": bool(os.environ.get("OPENAI_API_KEY")),
@@ -437,6 +483,9 @@ def meta():
 
 @app.post("/api/v1/runs", status_code=201)
 def start(req: StartReq):
+    if req.special_agents is not None or req.special_counts is not None:
+        raise HTTPException(400, "special_agents·special_counts 는 폐지되었습니다. 특수 역할은 roles 로 주민 이름에 붙입니다 "
+                                 "(예: {\"C\": \"SP01\"}). 인원은 늘지 않습니다")
     plan = None
     if req.regress_from:
         plan = _regression_plan(req.regress_from)
@@ -448,14 +497,14 @@ def start(req: StartReq):
         req = req.model_copy(update=upd)                       # 시드·대기·상한·명시한 시설 정책은 요청값 그대로
     if plan:
         setup = plan["config"]
-    elif req.additional_agents is not None or req.special_agents is not None or req.special_counts is not None:
+    elif req.additional_agents is not None or req.roles is not None:
         try:
-            setup = load_config(web_population(req.additional_agents or 0, req.special_agents, req.special_counts))
+            setup = load_config(web_population(req.additional_agents or 0, req.roles))
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
     else:
         setup = load_config(_configured_agents())       # old API/CLI environment configuration compatibility
-    if req.mode == "bots" and (req.special_agents or any((req.special_counts or {}).values())):
+    if req.mode == "bots" and any((req.roles or {}).values()):
         raise HTTPException(400, "특수 에이전트는 GPT·Claude·LLM 또는 모의 LLM 모드에서 사용할 수 있습니다")
     ids = agent_ids(setup)
     if req.initial_resources is not None and set(req.initial_resources) != set(ids):
@@ -490,6 +539,7 @@ def start(req: StartReq):
                  "model": "bots" if req.mode == "bots" else (req.model or req.mode),
                  "initial_resources": initial_resources}
         meta_["special_agent_ids"] = list(setup.get("agent_instructions", {}))
+        meta_["roles"] = roles_from_config(setup)                 # 화면이 이름 옆에 역할을 표시한다
         if req.mode != "bots":
             meta_["generation"] = plan["generation"] if plan else 1
             meta_["parent_run"] = plan["parent_run"] if plan else None
@@ -605,7 +655,8 @@ def load_log(req: LoadReq):
         HUB.seq += 1
         run = Run(HUB.seq, "replay", {"mode": "replay", "source": name, "model": info["model"],
                                       "team": None, "seed": meta_.get("engine_seed"),
-                                      "generation": meta_.get("generation"), "parent_run": meta_.get("parent_run")})
+                                      "generation": meta_.get("generation"), "parent_run": meta_.get("parent_run"),
+                                      "roles": roles_from_config(meta_.get("config") or {})})
         try:
             run.records = build_records(events, run.meta)
         except (KeyError, TypeError, ValueError, StopIteration) as ex:          # 사건 형식이 다른 이전 버전 로그

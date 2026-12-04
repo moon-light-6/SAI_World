@@ -63,7 +63,7 @@ def test_per_agent_starting_resources_reach_world_and_replay(client):
     values = {aid: dict(meta["defaults"]) for aid in meta["agent_ids"]}
     values["A"].update(berry=0, fish=20, water=0, wood=7, stone=20)
     values["B"].update(berry=20, fish=0, water=20, wood=0, stone=0)
-    assert start(client, turns=1, initial_resources=values).status_code == 201
+    assert start(client, turns=1, additional_agents=0, initial_resources=values).status_code == 201
     status = wait_done(client)
     assert status["error"] is None
     records, _ = all_records(client, status["run_id"])

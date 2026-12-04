@@ -50,7 +50,7 @@ class MockBackend:
         if self.system_fail_left > 0:
             self.system_fail_left -= 1
             raise PolicyError("mock outage")
-        kind = {id(P.PLAN_SCHEMA): "plan", id(P.CHOOSE_SCHEMA): "choose", id(P.OFFER_SCHEMA): "offer",
+        kind = {id(P.PLAN_SCHEMA): "plan", id(P.PLAN_SCHEMA_PLUNDER): "plan", id(P.CHOOSE_SCHEMA): "choose", id(P.OFFER_SCHEMA): "offer",
                 id(P.RESPOND_SCHEMA): "respond", id(P.REPLY_SCHEMA): "reply",
                 id(P.DECIDE_USER_SCHEMA): "decide_user", id(P.REFLECT_SCHEMA): "reflect", id(P.KO_SCHEMA): "ko_fill", id(P.SPEAK_SCHEMA): "speak"}[id(schema)]
         self.prompts.append((kind, user))

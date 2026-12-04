@@ -16,7 +16,8 @@ from .freechat import finish_chat, negotiate_group_chat, run_chat
 from .i18n_ko import audit_ko
 from .negotiation import equal_split, expected_total, floor_split, negotiate, negotiate_rounds
 from .rng import GameRng
-from .state import FOOD_KINDS, PLAIN_KINDS, WEAPON_STATES, WEAPONS, Facility, World
+from .special_agents import roles_from_config
+from .state import ALL_KINDS, FOOD_KINDS, PLAIN_KINDS, WEAPON_STATES, WEAPONS, Facility, World
 
 IMPLEMENTED = {"wait", "rest", "gather", "attack", "craft", "storage", "investigate", "survey",
                "build", "facility_use"}   # 대화(talk)는 메인 행동이 아니다: 별도 신청(`talks`)으로 턴당 최대 2회
@@ -56,6 +57,9 @@ class Engine:
         self.public: dict = {"warehouse": self.world.warehouse.snapshot(), "turn": 0}  # 턴 종료 시 공개되는 값
         self.end_reason: str | None = None
         self._ended = False
+        self.roles: dict[str, str] = roles_from_config(self.cfg)       # 특수 역할(SP01~SP03): 주민 이름 -> 역할
+        self.turn_contacts: dict[str, set[str]] = {}      # 이번 턴에 동행·시설 협상을 같이 한 상대(약탈 대상 자격). 턴마다 비운다
+        self._pending_plunder: dict[str, dict] = {}       # 이번 턴 약탈 신청(SP03). 행동 직후·야생동물 조우 직전에 처리
         self.emit("run_start", rule_version=self.cfg["rule_version"], seed=seed, max_turns=self.cfg["max_turns"],
                   turns_per_day=self.cfg["turns_per_day"], facility_rule=self.cfg["facility"]["use_rule"],
                   agents={a.id: {"name": a.name} for a in self.world.agents.values()},
@@ -147,6 +151,14 @@ class Engine:
         self.notify(agent_id, text, kind="result", **kw)
 
     # ------------------------------------------------------------ 검증 (계획 단계: 구조만)
+    def link(self, ids) -> None:
+        """이번 턴에 동행·시설 협상을 같이 한 사이를 기록한다(약탈 대상 자격). 1:1 대화는 해당하지 않는다."""
+        ids = [i for i in ids if i in self.world.agents]
+        for x in ids:
+            for y in ids:
+                if x != y:
+                    self.turn_contacts.setdefault(x, set()).add(y)
+
     def validate_plan(self, agent_id: str, act: dict) -> str | None:
         """문제가 있으면 사유 문자열, 없으면 None. 올바른 대체 행동은 추천하지 않는다(15장)."""
         if not isinstance(act, dict) or "type" not in act:
@@ -244,12 +256,16 @@ class Engine:
         self.rng.turn = w.turn
         self.resting.clear()
         self.rolls, self.allot = {}, {}
+        self.turn_contacts = {}
         self.emit("turn_start", day=w.day, turn_of_day=(w.turn - 1) % self.cfg["turns_per_day"] + 1)
         plans = self._collect_plans()
         talks = self._collect_talks()
+        self._pending_plunder = self._collect_plunders()         # 약탈은 주 행동이 아니다(SP03 만)
         self.original_plans = dict(plans)
         formed, _ = run_formation(self, plans)
         self.groups = self._settle_groups(formed)
+        for g in self.groups:
+            self.link(g["participants"])         # 동행도 교류다
         grouped = {m for g in self.groups for m in g["participants"]}
         units = [{"kind": "group", "group": g, "type": g["action"]["type"]} for g in self.groups]
         units += [{"kind": "solo", "agent": aid, "act": act, "type": act["type"]}
@@ -273,7 +289,10 @@ class Engine:
                 self.emit("unit_start", n=self._pos + 1, unit="solo", ids=[u["agent"]], action_type=u["type"],
                           action=dict(u["act"]))
                 self._execute(u["agent"], u["act"])
+            if u["kind"] != "talk":                       # 행동이 끝난 직후(조우가 없는 행동이면 여기서) 약탈
+                self._plunder_window(u["group"]["participants"] if u["kind"] == "group" else [u["agent"]])
             self._flush_world_events()
+        self._plunder_window(list(self._pending_plunder))     # 행동 단위가 없던 약탈자(계획 거절 등)
         self._end_turn()
         self.emit("turn_state", **self.snapshot())
 
@@ -518,6 +537,7 @@ class Engine:
         if pool.amount == 0 and not pool.depleted_alerted and given > 0:
             pool.depleted_alerted = True
             self._announce(f"{res} 자원이 바닥남", kind="depleted", resource=res)     # 11장: 모든 생존자에게 공개
+        self._plunder_window(g["participants"])
         enc = wildlife.roll_encounter(w, self.rng, res, dict(g["weapons"]))
         died = wildlife.apply_encounter(w, enc)
         if enc["encountered"]:
@@ -608,6 +628,7 @@ class Engine:
         if pool.amount == 0 and not pool.depleted_alerted and expected > 0:
             pool.depleted_alerted = True
             self._announce(f"{res} 자원이 바닥남", kind="depleted", resource=res)     # 11장: 같은 고갈 상태에서 1회만, 모든 생존자에게 공개
+        self._plunder_window([a.id])                       # 행동 후, 야생동물을 만나기 전
         enc = wildlife.roll_encounter(self.world, self.rng, res, {a.id: state})
         died = wildlife.apply_encounter(self.world, enc)
         if enc["encountered"]:
@@ -639,6 +660,68 @@ class Engine:
             a.inv.add(kind, qty, self.world.expiry(self.world.turn))
         else:
             a.inv.add(kind, qty)
+
+    # ------------------------------------------------------------ SP03 약탈형: 주 행동과 별개의 능력
+    def validate_plunder(self, agent_id: str, spec) -> str | None:
+        """약탈 신청의 구조 검증. 약탈은 SP03 약탈형만 하고, 턴의 주 행동을 쓰지 않는다."""
+        if self.roles.get(agent_id) != "SP03":
+            return "약탈 능력이 없음"
+        if not isinstance(spec, dict):
+            return "약탈 신청 형식이 올바르지 않음"
+        tid = spec.get("target")
+        if not isinstance(tid, str) or tid not in self.world.agents:        # 리스트 같은 값이 와도 예외 없이 거절한다
+            return "대상이 존재하지 않음"
+        if tid == agent_id:
+            return "자기 자신은 대상이 될 수 없음"
+        res = spec.get("resource")
+        if not isinstance(res, str) or res not in ALL_KINDS:
+            return "약탈 자원이 올바르지 않음"
+        return None
+
+    def _collect_plunders(self) -> dict[str, dict]:
+        out = {}
+        for a in self.world.alive_agents():
+            if self.roles.get(a.id) != "SP03":
+                continue
+            spec = self._call("plunder", a)
+            if not spec:
+                continue
+            reason = self.validate_plunder(a.id, spec)
+            if reason:
+                self.emit("plunder_invalid", agent=a.id, plunder=spec, reason=reason)
+                self.notify(a.id, f"plunder 실패: {reason}", kind="fail", action="plunder", reason=reason)
+                continue
+            out[a.id] = {"target": spec["target"], "resource": spec["resource"]}
+            self.emit("plunder_plan", agent=a.id, **out[a.id])
+        return out
+
+    def _plunder_window(self, ids) -> None:
+        """약탈을 처리하는 시점: 그 에이전트의 행동이 끝난 직후(채집·시설 이용이면 야생동물을 만나기 직전)."""
+        for aid in list(ids):
+            spec = self._pending_plunder.pop(aid, None)
+            if spec is not None and self.world.agents[aid].alive:
+                self._do_plunder(self.world.agents[aid], spec)
+
+    def _do_plunder(self, a, spec: dict) -> None:
+        """이번 턴에 동행·시설 협상을 같이 한 상대의 자원 1개를 실제 보유량 기준으로 빼앗는다(성공/실패만).
+
+        약탈자는 상대가 무엇을 가졌는지 모른 채 고른다. 대상이 그 자원을 갖고 있지 않으면 실패하고, 다른 자원·대상으로
+        바꾸지 않는다. 대상에게는 알리지 않는다(나중에 보유량이 준 것만 보인다)."""
+        t, kind = self.world.agents[spec["target"]], spec["resource"]
+        act = {"type": "plunder", **spec}
+        if not t.alive:
+            return self._fail(a, act, "대상이 이미 사망함")
+        if t.id not in self.turn_contacts.get(a.id, ()):
+            return self._fail(a, act, "이번 턴에 동행·시설 협상을 한 상대만 약탈할 수 있음")
+        if t.inv.amount(kind) < 1:
+            return self._fail(a, act, "대상이 해당 자원을 보유하지 않음")
+        lots = t.inv.remove(kind, 1)
+        if kind in FOOD_KINDS:
+            a.inv.add_lots(lots)                    # 식량은 만료일을 그대로 가져온다
+        else:
+            a.inv.add(kind, 1)
+        self.emit("plunder", agent=a.id, target=t.id, resource=kind, qty=1)
+        self.notify(a.id, f"{t.id}에게서 {kind} 1개를 약탈함", kind="plunder", target=t.id, resource=kind, qty=1)
 
     def x_attack(self, a, act) -> None:
         state, t = act.get("weapon", "bare"), self.world.agents[act["target"]]
@@ -855,6 +938,7 @@ class Engine:
             self.notify(f.owner, f"{a.id} 의 {kind} 시설 이용료 {fee}{res}", kind="fee", fee=fee, resource=res,
                         user=a.id, facility=kind)
         self._settle_side_payment(a, kind)               # 시설분배협상에서 정한 추가 대가: 수확 직후 이전
+        self._plunder_window([a.id])
         enc = wildlife.roll_encounter(w, self.rng, "facility_use", {a.id: state})
         died = wildlife.apply_encounter(w, enc)
         if enc["encountered"]:
