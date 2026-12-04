@@ -1,7 +1,7 @@
 """회귀(v2.4.1): 끝난 판의 기억을 들고 새 판을 시작한다.
 
 - 판이 끝나면 에이전트별로 소감(그 판의 사후 감상)과 사망 원인만 `memories.json` 에 저장한다(하루 요약·메모·조사 지식은 넘기지 않는다)(`save`, runlog.export_run 이 부른다).
-- 새 판은 원본의 주민(2~26명)·모델 배정·특수 목표를 유지한다. 시드와 시설 v1/v2 정책은 바꿀 수 있다.
+- 새 판은 원본의 주민(1~26명)·모델 배정·특수 목표를 유지한다. 시드와 시설 v1/v2 정책은 바꿀 수 있다.
   세계는 완전히 새로 만들고 모든 주민이 다시 시작한다(죽었던 주민 포함).
 - 에이전트는 프롬프트의 '이전 판 기억' 구역으로만 그 기억을 받는다(`apply`). 시스템 규칙에는 회귀 안내를 넣지 않고
   기억을 어떻게 쓰라는 문구도 없다.
@@ -138,7 +138,7 @@ def settings_from(folder, data: dict | None = None) -> dict:
         raise ValueError(f"이어받을 설정이 올바르지 않습니다(턴 수 {turns!r}, 시설 규칙 {rule!r})")
     config = load_config(cfg)
     ids = list(data["agents"])
-    if not 2 <= len(ids) <= 26 or set(agent_ids(config)) != set(ids):
+    if not 1 <= len(ids) <= 26 or set(agent_ids(config)) != set(ids):
         raise ValueError("저장된 기억과 원본 설정의 주민 구성이 일치하지 않습니다")
     # Snapshot the parent's roles and environment; do not let current .env
     # silently turn G back into an ordinary agent or change the resident count.

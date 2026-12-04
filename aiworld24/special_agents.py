@@ -75,11 +75,11 @@ SPECIAL_AGENT_CATALOG = {
 }
 
 
-def web_population(additional_agents=0, special_agents=None, special_counts=None):
-    """Fresh web experiment: six ordinary residents plus explicit selections."""
+def web_population(ordinary_agents=0, special_agents=None, special_counts=None):
+    """Fresh web selection: no fixed residents; counts may be zero before start."""
     selected = list(special_agents or [])
-    if type(additional_agents) is not int or not 0 <= additional_agents <= 20:
-        raise ValueError("추가 일반 주민은 0~20명이어야 합니다")
+    if type(ordinary_agents) is not int or not 0 <= ordinary_agents <= 26:
+        raise ValueError("일반 에이전트는 0~26명이어야 합니다")
     if len(selected) != len(set(selected)) or any(aid not in SPECIAL_AGENT_CATALOG for aid in selected):
         raise ValueError("특수 에이전트 ID가 중복되었거나 목록에 없습니다")
     if special_counts is not None:
@@ -88,7 +88,7 @@ def web_population(additional_agents=0, special_agents=None, special_counts=None
         counts = {k: special_counts.get(k, 0) for k in SPECIAL_AGENT_CATALOG}
     else:
         counts = {k: int(k in selected) for k in SPECIAL_AGENT_CATALOG}
-    if 6 + additional_agents + sum(counts.values()) > 26:
+    if ordinary_agents + sum(counts.values()) > 26:
         raise ValueError("일반 주민과 특수 에이전트를 합쳐 최대 26명입니다")
     instructions, roles = {}, {}
     for kind, count in counts.items():
@@ -97,7 +97,7 @@ def web_population(additional_agents=0, special_agents=None, special_counts=None
             instructions[aid] = SPECIAL_AGENT_CATALOG[kind]["prompt"]
             roles[aid] = kind
     selected = list(instructions)
-    ordinary = [chr(ord("A") + i) for i in range(6 + additional_agents)]
+    ordinary = [chr(ord("A") + i) for i in range(ordinary_agents)]
     ids = ordinary + selected
     if len(ids) > 26:
         raise ValueError("일반 주민과 특수 에이전트를 합쳐 최대 26명입니다")

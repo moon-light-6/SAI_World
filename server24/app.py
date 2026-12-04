@@ -189,6 +189,7 @@ class StartReq(BaseModel):
     regress_from: str | None = Field(None, max_length=200)
     initial_resources: dict[str, InitialResources] | None = None
     additional_agents: int | None = Field(None, ge=0, le=20, strict=True)
+    ordinary_agents: int | None = Field(None, ge=0, le=26, strict=True)
     special_agents: list[str] | None = Field(None, max_length=26)
     special_counts: dict[str, int] | None = None
 
@@ -424,7 +425,7 @@ def meta():
                               "agent_ids": agents["agent_ids"]},
         "composition": comp.public_view(comp.read_composition(), agents["num_agents"]),
         "num_agents": agents["num_agents"],
-        "population": {"base_count": 6, "max_total": 26, "default_additional": 0,
+        "population": {"base_count": 0, "max_total": 26, "default_ordinary": 0, "default_additional": 0,
                        "special_agents": [{"id": aid, "name": item["name"], "description": item["description"]}
                                           for aid, item in SPECIAL_AGENT_CATALOG.items()]},
         "keys": {"openai": bool(os.environ.get("OPENAI_API_KEY")),
@@ -448,9 +449,17 @@ def start(req: StartReq):
         req = req.model_copy(update=upd)                       # 시드·대기·상한·명시한 시설 정책은 요청값 그대로
     if plan:
         setup = plan["config"]
-    elif req.additional_agents is not None or req.special_agents is not None or req.special_counts is not None:
+    elif req.ordinary_agents is not None or req.additional_agents is not None or req.special_agents is not None or req.special_counts is not None:
         try:
-            setup = load_config(web_population(req.additional_agents or 0, req.special_agents, req.special_counts))
+            if req.ordinary_agents is not None and req.additional_agents is not None:
+                raise ValueError("ordinary_agents와 additional_agents는 동시에 지정할 수 없습니다")
+            # Older clients explicitly sent additional_agents on top of six residents.
+            ordinary = req.ordinary_agents
+            if ordinary is None:
+                ordinary = 6 + req.additional_agents if req.additional_agents is not None else 0
+            setup = load_config(web_population(ordinary, req.special_agents, req.special_counts))
+            if setup["num_agents"] == 0:
+                raise ValueError("일반 또는 특수 에이전트를 최소 1명 선택하세요")
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
     else:

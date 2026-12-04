@@ -41,7 +41,8 @@
 | `confirm_paid` | boolean | **유료 모드는 `true` 가 아니면 400** |
 | `initial_resources` | `{A:{berry,fish,water,wood,stone}, ...}` 또는 생략 | 모든 주민의 자원별 정수 0~20. 새 판에서 생략하면 기본값, 회귀에서 생략하면 부모 판의 초기 자원 유지. 명시하면 회귀에도 적용. `GET /meta`는 현재 ID·기본값·범위, `GET /regression`은 원본 ID·초기 자원 제공 |
 | `regress_from` | 로그 폴더 이름 또는 null | 이전 소감·사망 기록으로 새 판 시작. 주민·모델·특수 목표·환경은 원본 유지. `facility_rule`을 명시하면 v1/v2 변경, 생략하면 원본 정책 유지. 시드·대기·상한은 요청값 사용 |
-| `additional_agents` | 0~20 정수 또는 null | 새 웹 실행의 추가 일반 주민 수. 기본 6명 + 추가 인원 + 선택 특수 주민, 총 26명 이하 |
+| `ordinary_agents` | 0~26 정수 또는 null | 새 웹 실행의 일반 에이전트 총인원. 화면 기본값은 0명. 선택한 특수 인원을 합쳐 1~26명이어야 실행 가능. `additional_agents`와 동시 지정 불가 |
+| `additional_agents` | 0~20 정수 또는 null | 구형 클라이언트 호환 전용. 명시하면 기존처럼 일반 6명 + 추가 인원으로 계산. 새 웹 화면은 `ordinary_agents` 사용 |
 | `special_agents` | 특수 ID 목록 또는 null | 예: `["SP01"]`. 각 ID는 1명 추가. 중복·미등록 ID 거부. 둘 중 하나라도 명시하면 웹 구성을 사용하고, 모두 생략한 구형 API는 기존 환경 설정과 호환. 회귀에서는 원본 구성 유지 |
 | `special_counts` | 유형별 인원 또는 null | 예: `{"SP01": 2, "SP02": 1}`이면 참가자 ID는 `SP01_01`, `SP01_02`, `SP02`. SP01은 단독 생존형, SP02는 리더형. 전체 최대 26명. 기존 `special_agents`와 동시에 사용할 수 없음. 인원별 ID와 유형·프롬프트는 실행 설정에 저장하며 회귀 시 유지 |
 
