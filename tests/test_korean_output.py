@@ -184,6 +184,23 @@ def test_failed_translation_leaves_the_summary_empty_and_logs_a_warning_without_
     assert len(eng.events and [x for x in eng.events if x["type"] == "plan"]) == 6 and eng.end_reason == "max_turns"
 
 
+def test_korean_translation_retries_when_english_word_remains():
+    class MixedKo(KoPlan):
+        ko_value = "나무 2 wood 수수료를 받습니다."
+
+        def _ko_fill(self, user, bad):
+            if "previous translation" not in user:
+                return {"ko": "나무 2 wood 수수료를 받습니다."}
+            return {"ko": "나무 2개 수수료를 받습니다."}
+
+    eng, rt = llm_game(MixedKo(1), turns=1)
+    eng.run()
+    thoughts = [x for x in eng.events if x["type"] == "agent_thought"]
+    assert all(x["ko"] == "나무 2개 수수료를 받습니다." for x in thoughts)
+    assert rt.by_tag["ko_fill:plan_retry"]["calls"] == 6
+    assert not [x for x in eng.events if x["type"] == "ko_warning"]
+
+
 class BadKoFillJson(KoPlan):
     def complete(self, system, user, schema):
         if schema is P.KO_SCHEMA:

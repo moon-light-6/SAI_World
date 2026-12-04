@@ -150,5 +150,11 @@ details.orig .en{font-size:12px;color:var(--muted);font-style:italic;white-space
 .population-panel { padding: 10px 12px; border: 1px solid #dce3ed; border-radius: 8px; background: #f8faff; }
 .population-panel .row { gap: 12px; flex-wrap: wrap; }
 .population-panel #specialAgents { margin-top: 8px; }
+.population-panel #specialAgents { display: block; }
+.special-agent-list { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 6px; }
+.special-agent-item { display: flex; align-items: center; gap: 16px; }
+.special-agent-item label { display: inline-flex; align-items: center; gap: 5px; }
+.special-agent-count { color: var(--muted); font-size: 13px; }
+.special-agent-count input[type=number] { width: 56px; }
 .population-panel #populationIds { margin-top: 6px; overflow-wrap: anywhere; }
 .population-panel #populationTotal { color: #2454a4; }

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 
-PROMPT_VERSION = "v24-p6"      # p5(팀): 맨손 석재 채집·한국어 교정·개인 장기 기억·종료 소감 전체 기록. p4(조우 통지): 야생동물 조우 통지 기억·행동 목록 비용 은닉·일일 정산/사망 통지·대화 중 현재 보유량 표시·한국어 필드는 한글로만. p2: 게시판 제거·고갈 알람 전달, p3: 발견 규칙 영구. 이전 버전 체크포인트는 이어하기를 거절한다
+PROMPT_VERSION = "v24-p7"      # p7: 시설 행동의 kind 필수값과 한국어 교정 지침 명확화.
 
 # 시설 이용 규칙 두 버전의 설명(실험 조건). 나머지 프롬프트는 두 조건에서 동일하다.
 FACILITY_USE_RULES = {
@@ -145,7 +145,8 @@ REFLECT_SCHEMA = {"type": "object", "additionalProperties": False,
                                      "properties": {"agent": _S, "opinion": _S, "opinion_ko": _S}}}}}
 KO_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["ko"], "properties": {"ko": _S}}
 KO_SYSTEM = ("You translate or correct a game message into natural Korean for a human observer, preserving every detail. Reply with JSON only. "
-             "Use Hangul only: no Chinese characters (Hanja), no Japanese, no English words (keep 'HP' and the survivor names A-F as they are).")
+             "Translate all English words, even when the input is mostly Korean: wood=나무, fish=물고기, water=물, stone=석재, berry=열매. "
+             "Use Hangul only: no Chinese characters (Hanja), no Japanese, no English words. Keep HP and survivor IDs or names unchanged.")
 KO_RULE = ("Fields named `ko` or ending in `_ko` must be written in Korean using Hangul only: no Chinese characters (Hanja), "
            "no Japanese, and no English words (except 'HP' and the survivor names A-F). ")
 RESPOND_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["accept", "thought"],

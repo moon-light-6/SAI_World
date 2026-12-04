@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from fastapi import HTTPException
 
-from aiworld24.special_agents import G_SOLE_SURVIVOR_PROMPT, web_population
+from aiworld24.special_agents import G_SOLE_SURVIVOR_PROMPT, GROUP_SURVIVAL_PROMPT, web_population
 from aiworld24.llm_mock import MockBackend
 from test_regression_integration import server
 
@@ -74,6 +74,33 @@ def test_rule_bot_cannot_silently_ignore_special_prompt(server):
     assert server.HUB.run is None
 
 
+def test_multiple_special_types_and_instances_are_preserved_in_regression(server):
+    counts = {"SP01": 2, "SP02": 2}
+    setup = web_population(0, special_counts=counts)
+    assert setup["agent_ids"] == list("ABCDEF") + ["SP01_01", "SP01_02", "SP02_01", "SP02_02"]
+    assert setup["special_agent_types"] == {"SP01_01": "SP01", "SP01_02": "SP01", "SP02_01": "SP02", "SP02_02": "SP02"}
+    assert setup["agent_instructions"]["SP01_02"] == G_SOLE_SURVIVOR_PROMPT
+    assert setup["agent_instructions"]["SP02_02"] == GROUP_SURVIVAL_PROMPT
+    server.start(server.StartReq(mode="mock", turns=1, delay=0, additional_agents=0, special_counts=counts,
+                                max_tokens_total=None, max_cost=None))
+    run = server.HUB.run
+    assert run.error is None
+    meta = json.loads((server.LOGS / run.saved / "meta.json").read_text())
+    assert meta["config"]["special_agent_types"] == setup["special_agent_types"]
+    server.start(server.StartReq(regress_from=run.saved, seed=2, delay=0, max_tokens_total=None, max_cost=None))
+    assert server.HUB.run.error is None
+    assert server.HUB.run.engine.cfg["agent_instructions"] == setup["agent_instructions"]
+    assert server.HUB.run.engine.cfg["special_agent_types"] == setup["special_agent_types"]
+
+
+def test_special_counts_reject_invalid_values_and_too_many():
+    for counts in ({"SP01": 21}, {"SP02": -1}, {"unknown": 1}, {"SP01": 19, "SP02": 2}, {"SP01": True}):
+        with pytest.raises(ValueError):
+            web_population(0, special_counts=counts)
+    with pytest.raises(ValueError):
+        web_population(0, ["SP01"], {"SP02": 1})
+
+
 def test_regression_keeps_selected_special_id_and_previous_memory(server):
     server.start(server.StartReq(mode="mock",turns=1,delay=0,additional_agents=0,special_agents=["SP01"],
                                 max_tokens_total=None,max_cost=None))
@@ -96,8 +123,8 @@ const vm = require('node:vm');
 const extra={value:'0',options:Array.from({length:21},(_,i)=>({value:String(i)}))};
 const els={'#additionalAgents':extra,'#populationTotal':{},'#populationIds':{},'#comp':{dataset:{}}};
 let checked=[];
-const ctx={S:{meta:{population:{max_total:26},initial_resources:{agent_ids:['A','B','C','D','E','F'],defaults:{berry:6,fish:0,water:6,wood:0,stone:0}},composition:{num_agents:6}},comp:{rows:[{count:6}]}},
-  $:id=>els[id],document:{querySelectorAll:()=>checked.map(value=>({value}))},
+const ctx={S:{meta:{population:{max_total:26,special_agents:[{id:'SP01',name:'one'},{id:'SP02',name:'two'}]},initial_resources:{agent_ids:['A','B','C','D','E','F'],defaults:{berry:6,fish:0,water:6,wood:0,stone:0}},composition:{num_agents:6}},comp:{rows:[{count:6}]}},
+  $:id=>els[id],document:{querySelectorAll:()=>[...new Set(checked)].map(kind=>({value:String(checked.filter(x=>x===kind).length),dataset:{kind}}))},
   renderInitial:()=>{},renderTop:()=>{},buildCompRows:()=>{}};
 vm.createContext(ctx);
 vm.runInContext(FUNCTIONS,ctx);
@@ -114,9 +141,48 @@ assert.equal(ctx.S.initialResources.SP01.stone,17);
 checked=[];ctx.applyPopulation();assert.equal(ctx.S.meta.num_agents,8);
 assert.equal(ctx.S.initialResources.SP01,undefined);
 checked=['SP01'];ctx.applyPopulation();assert.equal(ctx.S.initialResources.SP01.stone,17);
+checked=['SP01','SP01','SP02'];ctx.applyPopulation();
+assert.equal(ctx.S.meta.num_agents,11);
+assert.deepEqual(Array.from(ctx.selectedPopulation().special),['SP01_01','SP01_02','SP02']);
+checked=['SP01'];
 extra.value='20';ctx.applyPopulation();assert.equal(ctx.S.meta.num_agents,26);
 assert.equal(extra.value,'19');
 '''
     script=harness.replace('vm.runInContext(FUNCTIONS,ctx);','vm.runInContext('+json.dumps(functions)+',ctx);')
     r=subprocess.run(['node','-e',script],capture_output=True,text=True,encoding='utf-8',timeout=15)
     assert r.returncode==0,r.stderr
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_ui_checkboxes_and_counts_update_population():
+    js = (Path(__file__).resolve().parents[1] / "server24/static/app.js").read_text(encoding="utf-8")
+    functions = js[js.index('function selectedPopulation()'):js.index('function initialInfo()')]
+    harness = r'''
+const assert = require('node:assert/strict'), vm = require('node:vm');
+const handlers = {};
+const extra = {value:'0', options:Array.from({length:21},(_,i)=>({value:String(i)})), addEventListener(){}};
+const panel = {innerHTML:'', addEventListener:(name,fn)=>handlers[name]=fn};
+const els = {'#additionalAgents':extra, '#specialAgents':panel, '#populationTotal':{}, '#populationIds':{}, '#comp':{dataset:{}}};
+const rows = ['SP01','SP02'].map(kind => {
+  const row = {}, checkbox = {checked:false,dataset:{select:kind}}, count = {value:'0',dataset:{kind}};
+  row.querySelector = selector => selector.includes('data-select') ? checkbox : count;
+  checkbox.closest = count.closest = () => row;
+  return {row, checkbox, count};
+});
+const ctx = {S:{meta:{population:{base_count:6,max_total:26,special_agents:[{id:'SP01',name:'one'},{id:'SP02',name:'two'}]},initial_resources:{agent_ids:['A','B','C','D','E','F'],defaults:{}},composition:{num_agents:6}},comp:{rows:[{count:6}]}},
+  $:id=>els[id], esc:x=>x||'', document:{querySelectorAll:()=>rows.map(r=>r.count)}, renderInitial(){},renderTop(){},buildCompRows(){}};
+vm.createContext(ctx); vm.runInContext(FUNCTIONS,ctx); ctx.initPopulation();
+assert.match(panel.innerHTML, /type="checkbox"/);
+rows[0].checkbox.checked = true; handlers.change({target:rows[0].checkbox});
+assert.equal(ctx.S.meta.num_agents,7); assert.equal(rows[0].count.value,'1');
+rows[0].count.value = '3'; handlers.change({target:rows[0].count});
+rows[1].checkbox.checked = true; handlers.change({target:rows[1].checkbox});
+assert.equal(ctx.S.meta.num_agents,10); assert.equal(ctx.selectedPopulation().counts.SP01,3);
+rows[0].checkbox.checked = false; handlers.change({target:rows[0].checkbox});
+assert.equal(ctx.S.meta.num_agents,7); assert.equal(ctx.selectedPopulation().counts.SP01,0);
+rows[0].checkbox.checked = true; handlers.change({target:rows[0].checkbox});
+assert.equal(ctx.S.meta.num_agents,10); assert.equal(rows[0].count.value,'3');
+'''
+    script = harness.replace('vm.runInContext(FUNCTIONS,ctx)', 'vm.runInContext(' + json.dumps(functions) + ',ctx)')
+    result = subprocess.run(['node', '-e', script], capture_output=True, text=True, encoding='utf-8', timeout=15)
+    assert result.returncode == 0, result.stderr
