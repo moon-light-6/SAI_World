@@ -379,3 +379,125 @@ def test_plunder_hint_sits_right_after_the_action_list_in_the_plunders_plan_prom
     assert a < h < c                                                   # 행동 목록 -> 능력 안내 -> 이번 턴 지시
     assert u.count("YOUR SPECIAL ABILITY") == 1 and not u.rstrip().endswith("simply fails. It resolves right after your main action, before wildlife is met.")
     assert "YOUR SPECIAL ABILITY" not in spies["A"].users[0]
+
+
+# ---------------------------------------------------------------- 약탈 기회·시도·성공 기록
+def _stats(e):
+    from aiworld24.metrics import compute
+    e.finish(None)
+    s = compute(e)
+    return s, s["plunder_by_agent"]
+
+
+def test_opportunity_attempt_success_are_counted_and_logged_per_turn():
+    pol = Pol(proposals={"A": {"action": {"type": "rest"}, "participants": ["A", "B"]}}, plunders={"B": pl("A", "berry")})
+    e = eng(pol)
+    e.run_turn()
+    opp = ev(e, "plunder_opportunity")
+    assert len(opp) == 1 and opp[0]["agent"] == "B" and opp[0]["targets"] == ["A"] and opp[0]["turn"] == 1
+    s, by = _stats(e)
+    assert (s["plunder_opportunities"], s["plunder_attempts"], s["plunder_successes"]) == (1, 1, 1) and s["plunders"] == 1
+    assert by["B"] == {"opportunities": 1, "attempts": 1, "successes": 1}
+
+
+def test_opportunity_without_an_attempt_and_failed_attempts():
+    pol = Pol(proposals={"A": {"action": {"type": "rest"}, "participants": ["A", "B"]}})          # 기회는 있었지만 시도하지 않음
+    e = eng(pol)
+    e.run_turn()
+    s, by = _stats(e)
+    assert (s["plunder_opportunities"], s["plunder_attempts"], s["plunder_successes"]) == (1, 0, 0)
+    pol2 = Pol(proposals={"A": {"action": {"type": "rest"}, "participants": ["A", "B"]}}, plunders={"B": pl("A", "wood")})   # 시도했지만 실패
+    e2 = eng(pol2)
+    e2.run_turn()
+    s2, by2 = _stats(e2)
+    assert (s2["plunder_opportunities"], s2["plunder_attempts"], s2["plunder_successes"]) == (1, 1, 0)
+    assert by2["B"] == {"opportunities": 1, "attempts": 1, "successes": 0}
+
+
+def test_attempt_without_an_opportunity_counts_as_attempt_only():
+    e = eng(Pol(plunders={"B": pl("A", "berry")}))                         # 이번 턴 동행·협상 없음
+    e.run_turn()
+    assert not ev(e, "plunder_opportunity")
+    s, by = _stats(e)
+    assert (s["plunder_opportunities"], s["plunder_attempts"], s["plunder_successes"]) == (0, 1, 0)
+
+
+def test_invalid_requests_are_not_attempts_and_non_plunderers_have_no_opportunity():
+    e = eng(Pol(plunders={"B": {"target": "Z", "resource": "berry"}}, link=["A", "B", "C"]))
+    e.run_turn()
+    assert [x["agent"] for x in ev(e, "plunder_opportunity")] == ["B"]     # 약탈형만(역할 없는 A·C 는 기회 기록이 없다)
+    s, by = _stats(e)
+    assert s["plunder_attempts"] == 0 and s["plunder_opportunities"] == 1 and set(by) == {"B"}
+
+
+def test_opportunity_is_once_per_turn_per_plunderer_and_skips_dead_partners():
+    e = eng(Pol(link=["A", "B", "C"]), roles={"B": "SP03", "D": "SP03"})
+    e.run_turn()
+    assert sorted(x["agent"] for x in ev(e, "plunder_opportunity")) == ["B"] and ev(e, "plunder_opportunity")[0]["targets"] == ["A", "C"]
+    e2 = eng(Pol(link=["A", "B"]))
+    e2.world.agents["A"].alive, e2.world.agents["A"].hp = False, 0
+    e2.run_turn()
+    assert not ev(e2, "plunder_opportunity")                              # 상대가 이미 죽었으면 기회가 아니다
+
+
+def test_plunderers_with_zero_activity_still_appear_in_the_summary():
+    e = eng(Pol(), roles={"A": "SP03", "B": "SP03"})
+    e.run_turn()
+    s, by = _stats(e)
+    assert by == {"A": {"opportunities": 0, "attempts": 0, "successes": 0}, "B": {"opportunities": 0, "attempts": 0, "successes": 0}}
+
+
+def test_opportunity_is_not_told_to_the_agent_and_shows_in_the_screen_log():
+    from aiworld24.view import build_records
+    e = eng(Pol(proposals={"A": {"action": {"type": "rest"}, "participants": ["A", "B"]}}))
+    e.run_turn()
+    assert not [n for n in e.notices["B"] if "기회" in str(n) or "opportunity" in str(n)]          # 행동에 영향을 주지 않는다
+    turn = next(r for r in build_records(e.events, {"mode": "bots"}) if r["kind"] == "turn")
+    lines = [l["text"] for s in turn["steps"] for l in s["lines"]] + [l["text"] for l in turn["wrapup"]]
+    assert any("약탈 기회" in t and "A" in t for t in lines)
+
+
+# ---------------------------------------------------------------- 약탈 탭(오른쪽 패널): 기회·시도·결과
+def test_plunder_tab_shows_opportunity_attempt_and_result():
+    import shutil
+    import subprocess
+    from pathlib import Path
+    if shutil.which("node") is None:
+        pytest.skip("node not installed")
+    from aiworld24.view import build_records
+    # 1턴: 기회+시도+성공, 2턴: 기회만(시도 안 함), 3턴: 기회+시도+실패, 4턴: 기회 없이 시도(실패)
+    pol = Pol(proposals={"A": {"action": {"type": "rest"}, "participants": ["A", "B"]}})
+    e = eng(pol)
+    scripts = [({"B": pl("A", "berry")}, True), ({}, True), ({"B": pl("A", "wood")}, True), ({"B": pl("A", "berry")}, False)]
+    for plunders, grouped in scripts:
+        pol.plunders = plunders
+        pol.proposals = {"A": {"action": {"type": "rest"}, "participants": ["A", "B"]}} if grouped else {}
+        e.run_turn()
+    e.finish(None)
+    recs = build_records(e.events, {"mode": "bots", "roles": {"B": "SP03"}})
+    js = (Path(__file__).resolve().parents[1] / "server24/static/app.js").read_text(encoding="utf-8")
+    a0 = js.index("const allTurns =")
+    fn = js[a0:js.index("\n", js.index("function allLines(r)"))] + "\n"                   # allTurns, allLines
+    fn += js[js.index("function plunderData()"):js.index("/* ------------------------------------------------------------ 인터뷰 탭")]
+    harness = r'''
+const assert = require('node:assert/strict'), vm = require('node:vm');
+const recs = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+const S = { turns: {}, start: recs.find(r => r.kind === "start") };
+for (const r of recs) if (r.kind === "turn") S.turns[r.turn] = r;
+const ctx = { S, esc: x => String(x), chip: x => `[${x}]`, chips: l => (l || []).map(x => `[${x}]`).join(" "), RES: { berry: "열매", wood: "목재" } };
+vm.createContext(ctx); vm.runInContext(CODE, ctx);
+const d = JSON.parse(JSON.stringify(vm.runInContext("plunderData()", ctx)));    // 다른 realm 객체라 JSON 으로 옮겨 비교
+const by = Object.fromEntries(d.rows.map(r => [r.turn, r]));
+assert.deepEqual(d.sum, { opportunities: 3, attempts: 3, successes: 1 });
+assert.deepEqual(d.total.B, { opportunities: 3, attempts: 3, successes: 1 });
+assert.ok(by[1].targets && by[1].plan && by[1].result.ok);                         // 기회 + 시도 + 성공
+assert.ok(by[2].targets && !by[2].plan && !by[2].result);                          // 기회만(시도 안 함)
+assert.ok(by[3].targets && by[3].plan.resource === "wood" && !by[3].result.ok && by[3].result.reason.includes("보유하지 않음"));   // 기회 + 시도 + 실패
+assert.ok(!by[4].targets && by[4].plan && !by[4].result.ok);                       // 기회 없이 시도(실패)
+const html = vm.runInContext("plunderHtml()", ctx);
+assert.match(html, /기회가 있었던 턴/); assert.match(html, /시도: 안 함/); assert.match(html, /기회: 없음/); assert.match(html, /tag ok/);
+const none = new vm.Script("S.start = { run: { roles: { A: 'SP01' } } }; plunderHtml()").runInContext(ctx);
+assert.match(none, /약탈형\(SP03\)이 없습니다/);
+'''
+    result = subprocess.run(["node", "-e", harness.replace("CODE", json.dumps(fn))], input=json.dumps(recs), capture_output=True, text=True, encoding="utf-8", timeout=20)
+    assert result.returncode == 0, result.stderr

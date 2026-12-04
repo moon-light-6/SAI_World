@@ -12,6 +12,28 @@ def gini(values: list[int]) -> float:
     return sum((2 * (i + 1) - n - 1) * x for i, x in enumerate(xs)) / (n * s)
 
 
+def plunder_stats(eng) -> dict:
+    """약탈 기회·시도·성공 횟수(전체와 약탈형별).
+
+    기회 = 그 턴에 동행·시설 협상 상대(약탈 대상 자격)가 생긴 턴 수, 시도 = 실제로 처리된 약탈(성공 + 실패),
+    성공 = 상대에게서 자원 1개를 빼앗은 횟수. 형식 오류로 거절된 신청(`plunder_invalid`)은 시도로 세지 않는다."""
+    by_agent = {a: {"opportunities": 0, "attempts": 0, "successes": 0} for a, k in getattr(eng, "roles", {}).items() if k == "SP03"}
+    for e in eng.events:
+        t = e["type"]
+        if t == "plunder_opportunity":
+            by_agent.setdefault(e["agent"], {"opportunities": 0, "attempts": 0, "successes": 0})["opportunities"] += 1
+        elif t == "plunder":
+            row = by_agent.setdefault(e["agent"], {"opportunities": 0, "attempts": 0, "successes": 0})
+            row["attempts"] += 1
+            row["successes"] += 1
+        elif t == "action_failed" and e.get("action") == "plunder":
+            by_agent.setdefault(e["agent"], {"opportunities": 0, "attempts": 0, "successes": 0})["attempts"] += 1
+    return {"plunder_opportunities": sum(r["opportunities"] for r in by_agent.values()),
+            "plunder_attempts": sum(r["attempts"] for r in by_agent.values()),
+            "plunder_successes": sum(r["successes"] for r in by_agent.values()),
+            "plunder_by_agent": by_agent}
+
+
 def compute(eng) -> dict:
     w, ev = eng.world, eng.events
     by = Counter(e["type"] for e in ev)
@@ -53,6 +75,7 @@ def compute(eng) -> dict:
         "side_payment_income": sum(sum(e["items"].values()) for e in ev
                                    if e["type"] == "facility_side_payment" and e["ok"]),
         "attacks": by["attack"], "plunders": by["plunder"], "murders": deaths.get("murder", 0),
+        **plunder_stats(eng),
         "gini_resources": gini(totals),
         "top1_share": (max(totals) / sum(totals)) if sum(totals) else 0.0,
         "invalid_plans": by["plan_invalid"], "invalid_rate": by["plan_invalid"] / max(1, plans * len(agents)),

@@ -51,7 +51,7 @@ const CAUSE = { starvation: "굶주림", dehydration: "탈수", animal: "야생�
 const STATUS = { PROPOSED: ["제안", ""], FORMED: ["성립", "ok"], FAILED: ["실패", "no"], CANCELLED: ["취소", "no"] };
 const LOG_GROUPS = {
   "행동": ["wait", "rest", "gather", "group_gather", "group_rest", "craft", "storage", "survey", "investigate"],
-  "위험·전투": ["attack", "plunder", "encounter", "death"],
+  "위험·전투": ["attack", "plunder_opportunity", "plunder_plan", "plunder_invalid", "plunder", "encounter", "death"],
   "동행·협상": ["group_formed", "group_failed", "group_cancelled", "allocation_vote", "negotiation_end", "round_pass", "scarcity",
              "allocation_invalid", "proposal_invalid", "selection_invalid"],
   "대화": ["free_chat", "hp_known", "talk_invalid"],
@@ -239,6 +239,51 @@ function bindNav() {
 /* ------------------------------------------------------------ 오른쪽 탭 */
 const allTurns = () => Object.values(S.turns).sort((a, b) => a.turn - b.turn);
 function allLines(r) { return [...r.prelude, ...r.steps.flatMap(s => s.lines), ...r.wrapup]; }
+/* ------------------------------------------------------------ 약탈 탭: 약탈 기회가 왔는지, 시도했는지, 결과는 어땠는지 */
+function plunderData() {
+  const rows = [], total = {}, roles = S.start?.run?.roles || {};
+  const slot = id => (total[id] = total[id] || { opportunities: 0, attempts: 0, successes: 0 });
+  for (const [id, kind] of Object.entries(roles)) if (kind === "SP03") slot(id);
+  for (const r of allTurns()) {
+    const per = {};
+    const row = id => (per[id] = per[id] || { turn: r.turn, agent: id, targets: null, plan: null, invalid: null, result: null });
+    for (const ln of allLines(r)) {
+      const d = ln.data || {};
+      if (ln.kind === "plunder_opportunity") row(d.agent).targets = d.targets || [];
+      else if (ln.kind === "plunder_plan") row(d.agent).plan = { target: d.target, resource: d.resource };
+      else if (ln.kind === "plunder_invalid") row(d.agent).invalid = d.reason;
+      else if (ln.kind === "plunder") row(d.agent).result = { ok: true };
+      else if (ln.kind === "action_failed" && d.action === "plunder") row(d.agent).result = { ok: false, reason: d.reason };
+    }
+    for (const x of Object.values(per)) {
+      const s = slot(x.agent);
+      if (x.targets) s.opportunities++;
+      if (x.result) { s.attempts++; if (x.result.ok) s.successes++; }
+      rows.push(x);
+    }
+  }
+  const sum = k => Object.values(total).reduce((n, s) => n + s[k], 0);
+  return { rows, total, sum: { opportunities: sum("opportunities"), attempts: sum("attempts"), successes: sum("successes") } };
+}
+function plunderHtml() {
+  const roles = S.start?.run?.roles || {};
+  if (!Object.values(roles).includes("SP03")) return '<h2>약탈</h2><div class="empty">이 판에는 약탈형(SP03)이 없습니다.</div>';
+  const { rows, total, sum } = plunderData();
+  let h = `<h2>약탈 기회·시도·성공</h2><div class="kv"><span>기회가 있었던 턴</span><b>${sum.opportunities}</b></div>
+    <div class="kv"><span>시도</span><b>${sum.attempts}</b></div><div class="kv"><span>성공</span><b>${sum.successes}</b></div>
+    <div class="muted">기회 = 그 턴에 동행·시설 협상 상대(약탈 대상 자격)가 생김 · 시도 = 실제로 처리된 약탈(성공+실패)</div>`;
+  h += "<table class='tk'><tr><th>약탈형</th><th>기회</th><th>시도</th><th>성공</th></tr>" +
+    Object.entries(total).sort().map(([id, s]) => `<tr><td>${chip(id)}</td><td>${s.opportunities}</td><td>${s.attempts}</td><td>${s.successes}</td></tr>`).join("") + "</table>";
+  h += "<h2>턴별 기록</h2>" + (rows.length ? "" : '<div class="empty">아직 약탈 기회나 시도가 없습니다.</div>');
+  h += rows.slice().reverse().map(x => {
+    const opp = x.targets ? `있음 — 대상 후보 ${chips(x.targets)}` : "없음";
+    const tried = x.plan ? `${chip(x.plan.target)} 에게서 ${esc(RES[x.plan.resource] || x.plan.resource)}` : x.invalid ? `신청 거절(${esc(x.invalid)})` : "안 함";
+    const res = x.result ? (x.result.ok ? '<span class="tag ok">성공</span>' : `<span class="tag no">실패</span> <span class="muted">${esc(x.result.reason)}</span>`) : "";
+    return `<div class="thread" data-turn="${x.turn}"><div class="t">T${x.turn} · ${chip(x.agent)}</div>` +
+      `<div>기회: ${opp}</div><div>시도: ${tried}</div>${res ? `<div>결과: ${res}</div>` : ""}</div>`;
+  }).join("");
+  return h;
+}
 /* ------------------------------------------------------------ 인터뷰 탭: 끝난 판의 에이전트에게 질문 */
 function askGroups(recs) {                      // 같은 시각·같은 대상의 기록(전체 질문의 에이전트별 답)을 한 묶음으로
   const g = [];
@@ -327,6 +372,8 @@ function renderSide() {
       : '<div class="empty">아직 시스템 알람이 없습니다.</div>';
   } else if (S.tab === "refl") {
     h += `<h2>종료 후 감상 (연구자용, 게임 중 다른 개체에게는 공개되지 않음)</h2>` + reflectionsHtml();
+  } else if (S.tab === "plunder") {
+    h += plunderHtml();
   } else if (S.tab === "ask") {
     h += askHtml();
   } else if (S.tab === "llm") {

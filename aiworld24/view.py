@@ -384,6 +384,12 @@ class RecordBuilder:
             res = "휴식 중이라 즉사" if e["instant"] else f"{e['damage']} 피해"
             return (f"⚔ {nm(a)} → {nm(e['target'])} 공격({WEAPON.get(e['weapon'], e['weapon'])}): {res} "
                     f"(HP {e['hp_before']} → {e['hp_after']})"), "bad", [a, e["target"]]
+        if t == "plunder_plan":
+            return f"🗡 {nm(a)} 약탈 시도: {nm(e['target'])} 에게서 {RES.get(e['resource'], e['resource'])}", "", [a, e["target"]]
+        if t == "plunder_invalid":
+            return f"⛔ {nm(a)} 약탈 신청 거절: {e['reason']}", "bad", [a]
+        if t == "plunder_opportunity":
+            return f"🗡 {nm(a)} 약탈 기회: 대상 후보 {', '.join(nm(x) for x in e['targets'])}", "", [a] + list(e["targets"])
         if t == "plunder":
             return f"🗡 {nm(a)} → {nm(e['target'])} 약탈: {RES.get(e['resource'], e['resource'])} {e['qty']}개", "bad", [a, e["target"]]
         if t == "gather":

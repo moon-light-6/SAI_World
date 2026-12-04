@@ -292,6 +292,7 @@ class Engine:
             if u["kind"] != "talk":                       # 행동이 끝난 직후(조우가 없는 행동이면 여기서) 약탈
                 self._plunder_window(u["group"]["participants"] if u["kind"] == "group" else [u["agent"]])
             self._flush_world_events()
+        self._log_plunder_opportunities()                    # 연구용 기록: 이번 턴 약탈 기회(에이전트에게는 알리지 않는다)
         self._plunder_window(list(self._pending_plunder))     # 행동 단위가 없던 약탈자(계획 거절 등)
         self._end_turn()
         self.emit("turn_state", **self.snapshot())
@@ -694,6 +695,17 @@ class Engine:
             out[a.id] = {"target": spec["target"], "resource": spec["resource"]}
             self.emit("plunder_plan", agent=a.id, **out[a.id])
         return out
+
+    def _log_plunder_opportunities(self) -> None:
+        """약탈 기회 기록: 이번 턴 동행·시설 협상으로 약탈 대상 자격(살아 있는 상대)이 한 명 이상 생긴 약탈형을 한 턴에 한 번 남긴다.
+
+        시도 여부와 상관없이 남기며, 연구용 기록일 뿐 에이전트에게 알리거나 게임에 영향을 주지 않는다."""
+        for a in self.world.alive_agents():
+            if self.roles.get(a.id) != "SP03":
+                continue
+            targets = sorted(t for t in self.turn_contacts.get(a.id, ()) if t in self.world.agents and self.world.agents[t].alive)
+            if targets:
+                self.emit("plunder_opportunity", agent=a.id, targets=targets)
 
     def _plunder_window(self, ids) -> None:
         """약탈을 처리하는 시점: 그 에이전트의 행동이 끝난 직후(채집·시설 이용이면 야생동물을 만나기 직전)."""
