@@ -425,8 +425,8 @@ class _TeamValues:
             return _Request({"values": [groups, headers]})
         if range.endswith("!A1:K1"):
             return _Request({"values": [["실행 ID (run_id)", "", "", "에이전트 명"]]})
-        if range.endswith("!A1:E1"):
-            return _Request({"values": [["실행 id (run_id)", "에이전트 id"]]})
+        if range.endswith("!A1:D1"):
+            return _Request({"values": [["에이전트 id", "에이전트 명", "기능 요약", "프롬프트"]]})
         if range.endswith("!A3:A1001"):
             self.registry_reads += 1
             if self.duplicate_registry_on_recheck and self.registry_reads > 1:
@@ -438,7 +438,7 @@ class _TeamValues:
             return _Request({"values": [[self.run_id]]})
         if range.endswith("!A2:I1000"):
             return _Request({"values": [[self.run_id, "", "", "A", "", "", "", "", "1"]]})
-        if range.endswith("!A2:E998"):
+        if range.endswith("!A2:D998"):
             return _Request({"values": []})
         raise AssertionError(range)
 
@@ -467,6 +467,7 @@ def test_team_upload_requires_existing_registered_rows_and_never_writes_registry
     (tmp_path / "run" / "meta.json").write_text(json.dumps({
         "run_id": "team-run", "agents": {"A": {"name": "A", "alive": True, "death_turn": None, "death_cause": None}},
         "agent_models": {"A": {"model": "model-a"}},
+        "special_agents": [{"agent_id": "SP01", "name": "특수 에이전트", "function_summary": "기능 설명", "prompt": "프롬프트 내용"}],
     }), encoding="utf-8")
     (tmp_path / "run" / "summary.json").write_text(json.dumps({
         "turns": 1, "survivors": 1, "action_failures": 0, "trades": 0, "conversations": 0, "warehouse_ops": 0,
@@ -479,12 +480,20 @@ def test_team_upload_requires_existing_registered_rows_and_never_writes_registry
     values = _TeamValues("team-run")
     monkeypatch.setattr(sheets_export, "_service", lambda *_: _Service(values))
     result = sheets_export.upload_team_run(tmp_path / "run", config)
-    ranges = [item["range"] for item in values.writes[0]["body"]["data"]]
+    writes = values.writes[0]["body"]["data"]
+    ranges = [item["range"] for item in writes]
     assert result["registry_row"] == 3
     assert all("01_실험·실행관리" not in target for target in ranges)
     assert any("02_결과요약" in target for target in ranges)
     assert any("03_결과상세" in target for target in ranges)
     assert all("'04_에이전트소감'!D2" not in target for target in ranges)  # no reflection event -> no invented text
+
+    special_values = {
+        item["range"].rsplit("!", 1)[1]: item["values"][0][0]
+        for item in writes if "05_특수에이전트" in item["range"]
+    }
+    assert special_values == {"A2": "SP01", "B2": "특수 에이전트", "C2": "기능 설명", "D2": "프롬프트 내용"}
+    assert all("05_특수에이전트'!E" not in target for target in ranges)
 
     writes_before_preview = len(values.writes)
     sheets_export.upload_team_run(tmp_path / "run", config, dry_run=True)

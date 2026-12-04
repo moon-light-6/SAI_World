@@ -840,9 +840,14 @@ def _team_preflight(service, spreadsheet_id: str, tabs: dict[str, str]) -> None:
     reflections = _values(service, spreadsheet_id, tabs["reflections"], "A1:K1")
     _require_team_header(reflections, 0, 0, "실행 ID (run_id)", "04 run ID")
     _require_team_header(reflections, 0, 3, "에이전트 명", "04 agent")
-    special = _values(service, spreadsheet_id, tabs["special"], "A1:E1")
-    _require_team_header(special, 0, 0, "실행 id (run_id)", "05 run ID")
-    _require_team_header(special, 0, 1, "에이전트 id", "05 agent ID")
+    special = _values(service, spreadsheet_id, tabs["special"], "A1:D1")
+    for column, expected, label in (
+        (0, "에이전트 id", "05 agent ID"),
+        (1, "에이전트 명", "05 agent name"),
+        (2, "기능 요약", "05 function summary"),
+        (3, "프롬프트", "05 prompt"),
+    ):
+        _require_team_header(special, 0, column, expected, label)
 
 
 def team_preview(run_dir: str | Path, config: dict[str, Any]) -> dict[str, Any]:
@@ -1007,10 +1012,10 @@ def upload_team_run(run_dir: str | Path, config_path: str | Path, *, dry_run: bo
         for column, key in ((4, "\uc5d0\uc774\uc804\ud2b8 \uba85"), (5, "\ubaa8\ub378\uba85"), (6, "\uac8c\uc784 \ubc38\ub7f0\uc2a4 \uc18c\uac10"), (7, "\ub2e4\ub978 \uc5d0\uc774\uc804\ud2b8\ub4e4\uacfc \uc0b4\uc544\uac00\uba70 \ub290\ub080 \uc18c\uac10")):
             plan(tabs["reflections"], row, column, values[key], _cell([old_row], 0, column - 1))
 
-    special_rows = _values(service, spreadsheet_id, tabs["special"], "A2:E998")
+    special_rows = _values(service, spreadsheet_id, tabs["special"], "A2:D998")
     for item in aggregate.special_agents:
         matches = [offset + 2 for offset, cells in enumerate(special_rows)
-                   if _cell(special_rows, offset, 0) == aggregate.run_id and _cell(special_rows, offset, 1) == item["agent_id"]]
+                   if _cell(special_rows, offset, 0) == item["agent_id"]]
         if len(matches) > 1:
             raise ExportError(f"Ambiguous special-agent row for {item['agent_id']}; no cells were written")
         if matches:
@@ -1019,13 +1024,12 @@ def upload_team_run(run_dir: str | Path, config_path: str | Path, *, dry_run: bo
             is_new = False
         else:
             row = next((offset + 2 for offset, cells in enumerate(special_rows)
-                        if all(not _cell(special_rows, offset, column).strip() for column in range(5))), len(special_rows) + 2)
+                        if all(not _cell(special_rows, offset, column).strip() for column in range(4))), len(special_rows) + 2)
             old_row = []
             is_new = True
             added_rows.append(tabs["special"])
-            plan(tabs["special"], row, 1, aggregate.run_id)
-            plan(tabs["special"], row, 2, item["agent_id"])
-        for column, key in ((3, "name"), (4, "function_summary"), (5, "prompt")):
+            plan(tabs["special"], row, 1, item["agent_id"])
+        for column, key in ((2, "name"), (3, "function_summary"), (4, "prompt")):
             if key in item:
                 plan(tabs["special"], row, column, item[key], _cell([old_row], 0, column - 1))
         special_row_guards.append((row, item["agent_id"], is_new))
@@ -1068,10 +1072,10 @@ def upload_team_run(run_dir: str | Path, config_path: str | Path, *, dry_run: bo
             if len(matches) > 1 or (matches and matches != [row]) or (not was_new and matches != [row]):
                 _raise_concurrent_conflict(f"{tabs['reflections']}에서 에이전트 {agent_id}의 대상 행이 변경됨")
 
-        latest_special = _values(service, spreadsheet_id, tabs["special"], "A2:E998", "UNFORMATTED_VALUE")
+        latest_special = _values(service, spreadsheet_id, tabs["special"], "A2:D998", "UNFORMATTED_VALUE")
         for row, agent_id, was_new in special_row_guards:
             matches = [offset + 2 for offset, cells in enumerate(latest_special)
-                       if _cell(latest_special, offset, 0) == aggregate.run_id and _cell(latest_special, offset, 1) == agent_id]
+                       if _cell(latest_special, offset, 0) == agent_id]
             if len(matches) > 1 or (matches and matches != [row]) or (not was_new and matches != [row]):
                 _raise_concurrent_conflict(f"{tabs['special']}에서 에이전트 {agent_id}의 대상 행이 변경됨")
 
