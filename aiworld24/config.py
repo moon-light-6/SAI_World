@@ -10,7 +10,7 @@ import os
 
 from .special_agents import configured_instructions
 
-RULE_VERSION = "3.0.0"
+RULE_VERSION = "3.2.0"
 
 DEFAULT_CONFIG: dict = {
     "rule_version": RULE_VERSION,
