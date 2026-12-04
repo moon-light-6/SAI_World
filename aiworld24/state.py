@@ -159,6 +159,7 @@ class Agent:
     death_turn: int | None = None
     death_cause: str | None = None
     killer: str | None = None
+    death_inventory: dict = field(default_factory=dict)   # 사망 순간의 소지품(조사로 알 수 있다). 사망 처리에서 인벤토리는 비워진다
 
 
 class World:

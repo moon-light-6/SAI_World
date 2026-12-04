@@ -746,10 +746,11 @@ class Engine:
         t = self.world.agents[act["target"]]
         if t.alive:
             return self._fail(a, act, "생존자는 조사 대상이 아님")  # 조사의 정의는 확정 대기
-        info = {"target": t.id, "dead": True, "death_turn": t.death_turn, "cause": t.death_cause,
-                "inventory": t.inv.snapshot()}  # 공격자 정체는 포함하지 않는다(14.2)
+        # 사용자 결정: 사망자의 소지품(사망 순간 기준)과 죽인 사람(타살일 때)을 알 수 있다. 타살이면 소지품은 가해자가 가져갔다.
+        info = {"target": t.id, "dead": True, "death_turn": t.death_turn, "cause": t.death_cause, "killer": t.killer,
+                "belongings": dict(t.death_inventory)}
         self.notify(a.id, f"{t.id} 사망 조사", kind="investigation", info=info)
-        self.emit("investigate", agent=a.id, target=t.id)
+        self.emit("investigate", agent=a.id, target=t.id, cause=t.death_cause, killer=t.killer, belongings=dict(t.death_inventory))
 
     # ------------------------------------------------------------ 시설 (13장)
     def _announce(self, text: str, **kw) -> None:

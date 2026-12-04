@@ -413,7 +413,13 @@ class RecordBuilder:
         if t == "survey":
             return f"🔎 {nm(a)} 현황 조사({SURVEY_FOCUS.get(e['focus'], e['focus'])})", "", [a]
         if t == "investigate":
-            return f"🔎 {nm(a)} {nm(e['target'])} 사망 조사", "", [a]
+            cause = CAUSE.get(e.get("cause"), e.get("cause") or "알 수 없음")
+            by = f", 가해자 {nm(e['killer'])}" if e.get("killer") else ""
+            bag = e.get("belongings") or {}
+            items = ", ".join(f"{RES.get(k, k)} {v}" for k, v in bag.items() if k in ("berry", "fish", "water", "wood", "stone") and v)
+            eq = ", ".join(f"{ITEM.get(k, k)}×{v}" for k, v in (bag.get("equipment") or {}).items())
+            have = " · ".join(x for x in (items, eq) if x) or "없음"
+            return f"🔎 {nm(a)} {nm(e['target'])} 사망 조사: 사인 {cause}{by} · 소지품 {have}", "", [a, e["target"]]
         if t == "encounter":
             who = e.get("agent") or e.get("group")
             ids = [e["agent"]] if e.get("agent") else self.groups.get(e.get("group"), [])

@@ -108,7 +108,7 @@ function renderAgents() {
     h += `<div class="agent ${a.alive ? "" : "dead"}" data-aid="${id}" title="누르면 오른쪽 '개체' 탭에서 자세히 봅니다"><div class="top">${chip(id)}<span class="hp">${a.alive ? `HP <b>${a.hp}</b>/100` : "☠ 사망 (T" + a.death.turn + ")"}</span></div>
       ${am ? `<div class="mrow"><span class="mdl" style="--pc:${PROV_COLOR[am.provider] || "#888"}" title="연구자 전용 표시 — 에이전트에게는 알려 주지 않습니다 (${esc(am.model)})">${PROV_ICON[am.provider] || ""} ${esc(am.model)}</span></div>` : ""}
       <div class="bar ${cls}"><i style="width:${pct}%"></i></div>
-      <div class="inv"><span title="식량">🍖${a.inv.food}</span><span title="식수">💧${a.inv.water}</span><span title="목재">🪵${a.inv.wood}</span><span title="석재">🪨${a.inv.stone}</span>${grp ? '<span class="tag">동행</span>' : ""}</div>
+      <div class="inv"><span title="열매(딸기)">🍓${a.inv.berry}</span><span title="어류(물고기)">🐟${a.inv.fish}</span><span title="식수">💧${a.inv.water}</span><span title="목재">🪵${a.inv.wood}</span><span title="석재">🪨${a.inv.stone}</span>${grp ? '<span class="tag">동행</span>' : ""}</div>
       ${eq ? `<div class="inv">🛠 ${esc(eq)}</div>` : ""}
       ${owned.length ? `<div class="inv">🏭 ${esc(owned.join(", "))}</div>` : ""}
       ${a.alive && (step || plan) ? `<div class="last">이번 턴: <b>${esc(step?.label || plan?.label)}</b></div>` : ""}
@@ -280,6 +280,12 @@ async function sendAsk() {
   try { await API.ask(S.askTarget || "all", q); S.askDraft = ""; S.ask = await API.interview(); } catch (e) { S.askErr = e.message; }
   S.askBusy = false; renderSide();
 }
+let lastSideHtml = "";
+function skipSideRender(h, activeId) {      // true 이면 오른쪽 패널을 다시 그리지 않는다
+  // 인터뷰 입력·대상 선택 중에는 주기적 갱신으로 요소를 새로 만들지 않는다(포커스·한글 조합이 끊기지 않게)
+  if (S.tab === "ask" && !S.askBusy && (activeId === "askText" || activeId === "askTarget")) return true;
+  return h === lastSideHtml;                 // 내용이 그대로면 DOM 도 그대로 둔다
+}
 function renderSide() {
   const el = $("#side"); let h = "";
   if (S.tab === "conv") {
@@ -346,6 +352,8 @@ function renderSide() {
       h += "<h2>턴별 토큰 (입력+출력)</h2>" + Object.entries(per).map(([t, v]) => `<div class="tbar" data-turn="${t}"><span>T${t}</span><div class="bar"><i style="width:${v / mx * 100}%"></i></div><span>${v.toLocaleString()}</span></div>`).join("");
     }
   }
+  if (skipSideRender(h, document.activeElement?.id)) return;
+  lastSideHtml = h;
   el.innerHTML = h;
   el.querySelectorAll(".agentpick button").forEach(b => b.addEventListener("click", () => { S.agentSel = b.dataset.aid; renderSide(); }));
   $("#loadPrompts")?.addEventListener("click", async e => {
@@ -569,6 +577,38 @@ async function loadLogs() {
   } catch (e) { /* 목록 실패는 치명적이지 않다 */ }
 }
 function fill(sel, items, def) { $(sel).innerHTML = items.map(i => `<option value="${i.id}" ${i.id === def ? "selected" : ""}>${esc(i.label)}</option>`).join(""); }
+/* ------------------------------------------------------------ 화면 안의 확인·알림·입력 창
+   브라우저 기본 alert/confirm/prompt 는 내장 브라우저(앱 안의 미리보기 등)에서 막혀 confirm 이 늘 취소로 돌아온다.
+   그러면 '시작' 같은 비용 확인이 영영 통과하지 못한다. 그래서 화면 안에 직접 그린다(사용자가 직접 누르는 확인이라는 성격은 그대로). */
+function uiDialog({ message, input = null, okText = "확인", cancelText = "취소", cancelable = true }) {
+  return new Promise(resolve => {
+    const wrap = document.createElement("div");
+    wrap.className = "ui-dialog-back";
+    wrap.innerHTML = `<div class="ui-dialog" role="dialog" aria-modal="true"><div class="ui-dialog-msg"></div>` +
+      (input !== null ? '<input class="ui-dialog-input" type="text">' : "") +
+      `<div class="ui-dialog-btns">${cancelable ? '<button type="button" data-v="cancel"></button>' : ""}<button type="button" class="primary" data-v="ok"></button></div></div>`;
+    wrap.querySelector(".ui-dialog-msg").textContent = String(message);          // 서버가 준 문구도 글자 그대로만 보여 준다
+    const field = wrap.querySelector(".ui-dialog-input"), okBtn = wrap.querySelector('[data-v="ok"]'), noBtn = wrap.querySelector('[data-v="cancel"]');
+    okBtn.textContent = okText;
+    if (noBtn) noBtn.textContent = cancelText;
+    if (field) field.value = String(input);
+    const done = v => { document.removeEventListener("keydown", onKey, true); wrap.remove(); resolve(v); };
+    const accept = () => done(field ? field.value : true), reject = () => done(field ? null : false);
+    function onKey(e) {
+      if (e.key === "Escape" && cancelable) { e.preventDefault(); reject(); }
+      else if (e.key === "Enter" && (field || document.activeElement === okBtn || document.activeElement === document.body)) { e.preventDefault(); accept(); }
+    }
+    okBtn.addEventListener("click", accept);
+    if (noBtn) noBtn.addEventListener("click", reject);
+    document.addEventListener("keydown", onKey, true);
+    document.body.appendChild(wrap);
+    (field || okBtn).focus();
+    if (field) field.select();
+  });
+}
+const uiConfirm = message => uiDialog({ message });
+const uiAlert = message => uiDialog({ message, cancelable: false });
+const uiPrompt = (message, value = "") => uiDialog({ message, input: value });
 function fitCompRows(rows, total) {            // .env 개수 합이 최종 인원보다 작으면(기본 7명) 부족분을 마지막 행에 채운다
   const need = total - rows.reduce((n, r) => n + (r.count || 0), 0);
   if (rows.length && need > 0) rows[rows.length - 1].count = (rows[rows.length - 1].count || 0) + need;
@@ -583,6 +623,11 @@ async function init() {
  }
   fill("#mode", S.meta.modes, d.mode); fill("#team", S.meta.teams, d.team); fill("#rule", S.meta.facility_rules, d.facility_rule);
   initPopulation();
+  const setupBtn = $("#btnSetup"), setupBox = $("#setup");       // 실험 설정 영역(위쪽)은 접어 둘 수 있다. 상태는 기억한다
+  const applySetup = fold => { setupBox.hidden = fold; setupBtn.setAttribute("aria-expanded", String(!fold)); setupBtn.textContent = fold ? "▸ 설정 펼치기" : "▾ 설정 접기"; };
+  { let fold = false; try { fold = localStorage.getItem("aiworld.setupFolded") === "1"; } catch (e) { /* 저장소를 못 쓰면 펼친 채로 */ }
+    applySetup(fold);
+    setupBtn.addEventListener("click", () => { fold = !setupBox.hidden; applySetup(fold); try { localStorage.setItem("aiworld.setupFolded", fold ? "1" : "0"); } catch (e) { /* 무시 */ } }); }
   $("#turns").value = d.turns; $("#seed").value = d.seed; $("#delay").value = d.delay;
   $("#tokunl").checked = d.max_tokens_total == null;            // .env 에 상한이 없으면 무제한이 기본
   $("#tokcap").value = d.max_tokens_total ?? 3000000; $("#tokcap").disabled = $("#tokunl").checked;
@@ -596,16 +641,16 @@ async function init() {
       initial_resources: S.initialResources };
     const population = selectedPopulation();
     body.ordinary_agents = population.ordinaryCount; body.roles = population.roles;
-    const init = initialInfo(); if (!init.ok) { alert(init.msg); $("#initialPanel").open = true; return; }
+    const init = initialInfo(); if (!init.ok) { uiAlert(init.msg); $("#initialPanel").open = true; return; }
     if (mi.id === "llm") {
-      const ci = compInfo(); if (!ci.ok) { alert(ci.msg); return; }
+      const ci = compInfo(); if (!ci.ok) { uiAlert(ci.msg); return; }
       body.models = S.comp.rows.filter(r => r.count > 0).map(r => ({ provider: r.provider, model: r.model.trim(), count: r.count }));
     }
     if (mi.paid) {
-      if (!$("#paid").checked) { alert("이 실행은 API 비용이 발생합니다. '비용 발생 확인'을 체크하세요."); return; }
-      if (!confirm(`${mi.label}\n최대 ${body.turns}턴, ${body.max_tokens_total == null ? "토큰 상한 없음(무제한)" : "토큰 상한 " + body.max_tokens_total.toLocaleString()}까지 사용합니다.\n시작할까요?`)) return;
+      if (!$("#paid").checked) { uiAlert("이 실행은 API 비용이 발생합니다. '비용 발생 확인'을 체크하세요."); return; }
+      if (!await uiConfirm(`${mi.label}\n최대 ${body.turns}턴, ${body.max_tokens_total == null ? "토큰 상한 없음(무제한)" : "토큰 상한 " + body.max_tokens_total.toLocaleString()}까지 사용합니다.\n시작할까요?`)) return;
     }
-    try { await API.start(body); setTimeout(loadLogs, 2000); } catch (e) { alert(e.message); }
+    try { await API.start(body); setTimeout(loadLogs, 2000); } catch (e) { uiAlert(e.message); }
   };
   const syncRegressLog = () => { const l = (S.logs || []).find(x => x.name === $("#logSel").value);
     $("#btnRegressLog").disabled = !l || !l.regressable || !!S.status?.running; };
@@ -621,32 +666,32 @@ async function init() {
       const useInitial = $("#regressInitial").checked;
       if (useInitial) {
         const init = initialInfo();
-        if (!init.ok) { alert(init.msg); $("#initialPanel").open = true; return; }
+        if (!init.ok) { uiAlert(init.msg); $("#initialPanel").open = true; return; }
         if (JSON.stringify(Object.keys(S.initialResources).sort()) !== JSON.stringify([...info.agent_ids].sort())) {
-          alert("화면의 주민 구성과 회귀 원본의 주민 구성이 다릅니다. 초기 자원 적용을 해제하면 원본 설정으로 회귀합니다."); return;
+          uiAlert("화면의 주민 구성과 회귀 원본의 주민 구성이 다릅니다. 초기 자원 적용을 해제하면 원본 설정으로 회귀합니다."); return;
         }
       }
-      const seedText = prompt(`${info.generation}회차를 시작합니다.
+      const seedText = await uiPrompt(`${info.generation}회차를 시작합니다.
 ${MODE_KO[info.mode] || info.mode}, ${info.turns}턴, 주민 ${info.agents}명, 시설 정책 ${info.facility_rule} → ${rule}.
 주민·모델·특수 역할(${Object.entries(info.special_agent_types || {}).map(([id, k]) => id + "=" + k).join(", ") || "없음"})은 유지하고, 이전 판의 소감·사망 기록을 들고 새 판을 시작합니다.
 초기 자원: ${useInitial ? "화면에서 지정한 값 적용" : "원본 실험 설정 유지"}.
 새 판의 시드를 정하세요(바꿀 수 있음):`, String(info.suggested_seed));
       if (seedText === null) return;
       const seed = Number(seedText);
-      if (!Number.isInteger(seed) || seed < 0) { alert("시드는 0 이상의 정수여야 합니다."); return; }
+      if (!Number.isInteger(seed) || seed < 0) { uiAlert("시드는 0 이상의 정수여야 합니다."); return; }
       const body = { regress_from: name, facility_rule: rule, seed, delay: +$("#delay").value, max_tokens_total: $("#tokunl").checked ? null : +$("#tokcap").value, confirm_paid: false };
       if (useInitial) body.initial_resources = S.initialResources;
       if (info.paid) {
-        if (!confirm(`이 실행은 API 비용이 발생합니다. ${info.generation}회차를 시작할까요?
+        if (!await uiConfirm(`이 실행은 API 비용이 발생합니다. ${info.generation}회차를 시작할까요?
 (${body.max_tokens_total == null ? "토큰 상한 없음(무제한)" : "토큰 상한 " + body.max_tokens_total.toLocaleString()})`)) return;
         body.confirm_paid = true;
       }
       await API.start(body); setTimeout(loadLogs, 2000);
-    } catch (e) { alert(e.message); }
+    } catch (e) { uiAlert(e.message); }
   }
   $("#showOrig").addEventListener("change", e => { S.showOrig = e.target.checked; render(); });
-  $("#btnStop").onclick = () => API.stop().catch(e => alert(e.message));
-  $("#btnLoad").onclick = async () => { const n = $("#logSel").value; if (n) try { await API.loadLog(n); } catch (e) { alert(e.message); } };
+  $("#btnStop").onclick = () => API.stop().catch(e => uiAlert(e.message));
+  $("#btnLoad").onclick = async () => { const n = $("#logSel").value; if (n) try { await API.loadLog(n); } catch (e) { uiAlert(e.message); } };
   $("#agents").addEventListener("click", e => {                      // 개체 카드를 누르면 '개체' 탭으로
     const c = e.target.closest(".agent[data-aid]"); if (!c) return;
     S.agentSel = c.dataset.aid; S.tab = "agent";

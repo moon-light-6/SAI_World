@@ -16,6 +16,8 @@
   <span class="stat muted" id="stMode"></span>
   <span class="stat err" id="stErr"></span>
   <span class="stat tok" id="stTok" hidden title="입력+출력 토큰 누적 (상한 대비)"></span>
+  <button id="btnSetup" type="button" aria-expanded="true" aria-controls="setup" title="실험 설정 영역을 접거나 펼칩니다">▾ 설정 접기</button>
+  <div id="setup" class="setup">
   <span class="sep"></span>
   <div class="row">
     <select id="mode" title="실행 방식"></select>
@@ -53,6 +55,7 @@
     <div class="initial-grid" id="initialGrid"></div>
     <span class="err" id="initialError"></span>
   </details>
+  </div>
 </header>
 
 <main>

@@ -332,13 +332,33 @@ def test_warehouse_not_auto_consumed():
 
 
 # ---------------------------------------------------------------- 조사 (14.2) / 게시판
-def test_investigate_dead_shows_cause_not_attacker():
+def test_investigate_dead_shows_cause_killer_and_belongings():
+    """사용자 결정: 사망자 조사로 죽인 사람(타살)과 사망 순간의 소지품을 알 수 있다."""
     e = make({"A1": {"type": "attack", "target": "A2"}, "A2": {"type": "rest"},
               "A3": [{"type": "wait"}, {"type": "investigate", "target": "A2"}]})
+    e.world.agents["A2"].inv.add("wood", 3)
+    e.world.agents["A2"].inv.equipment["pickaxe"] = 1
     e.run(2)
     info = [n for n in e.notices["A3"] if "info" in n][0]["info"]
     assert info["dead"] and info["cause"] == "murder" and info["death_turn"] == 1
-    assert "killer" not in info and "attacker" not in info
+    assert info["killer"] == "A1"                                                # 가해자
+    b = info["belongings"]
+    assert b["berry"] == 6 and b["water"] == 6 and b["wood"] == 3 and b["equipment"] == {"pickaxe": 1}   # 사망 순간의 소지품(시작 6·6 + 추가)
+    assert e.world.agents["A2"].inv.amount("wood") == 0 and e.world.agents["A1"].inv.amount("wood") == 3    # 실제로는 가해자가 가져갔다
+    ev_ = ev(e, "investigate")[0]
+    assert ev_["killer"] == "A1" and ev_["belongings"]["wood"] == 3
+
+
+def test_investigate_non_murder_shows_no_killer_but_belongings():
+    e = make({"A3": {"type": "investigate", "target": "A2"}})
+    e.world.agents["A2"].inv.add("stone", 2)
+    e._die(e.world.agents["A2"], "animal")                                       # 야생동물로 사망(가해자 없음, 소지품은 사라짐)
+    e.run_turn()
+    info = [n for n in e.notices["A3"] if n.get("kind") == "investigation"][0]["info"]
+    assert info["cause"] == "animal" and info["killer"] is None
+    assert info["belongings"]["stone"] == 2 and info["belongings"]["berry"] == 6
+    assert e.world.agents["A2"].inv.amount("stone") == 0                         # 사망 처리로 인벤토리는 비워진다
+
 
 
 def test_investigate_living_fails():

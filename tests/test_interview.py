@@ -301,3 +301,30 @@ def test_interview_uses_the_games_real_system_prompt_with_the_agents_role(client
     assert "with 7 other survivors" in sys_b and "with 7 other survivors" in sys_c
     assert sys_b.endswith(G_SOLE_SURVIVOR_PROMPT) and G_SOLE_SURVIVOR_PROMPT not in sys_c
     assert sys_c == system_prompt("v2", 8)
+
+
+def test_ui_side_panel_is_not_redrawn_while_typing_in_the_interview_form():
+    """주기적 갱신(0.5~1.5초)이 입력칸을 새로 만들면 포커스·한글 조합이 끊긴다: 입력 중이거나 내용이 같으면 다시 그리지 않는다."""
+    import json
+    import shutil
+    import subprocess
+    from pathlib import Path
+    if shutil.which("node") is None:
+        pytest.skip("node not installed")
+    js = (Path(__file__).resolve().parents[1] / "server24/static/app.js").read_text(encoding="utf-8")
+    fn = js[js.index("let lastSideHtml"):js.index("function renderSide()")]
+    harness = r'''
+const assert = require('node:assert/strict'), vm = require('node:vm');
+const ctx = {S: {tab: "ask", askBusy: false}}; vm.createContext(ctx); vm.runInContext(CODE, ctx);
+const skip = (h, id) => vm.runInContext("skipSideRender", ctx)(h, id);
+const setLast = h => vm.runInContext("lastSideHtml = " + JSON.stringify(h), ctx);
+assert.equal(skip("<a>", "askText"), true);                 // 질문 입력 중
+assert.equal(skip("<a>", "askTarget"), true);               // 대상 선택 중
+assert.equal(skip("<a>", "other"), false);                  // 다른 곳에 포커스가 있으면 평소처럼 그린다
+ctx.S.askBusy = true; assert.equal(skip("<a>", "askText"), false);   // 전송 중에는 그려야 한다(입력칸 잠금·결과)
+ctx.S.askBusy = false; ctx.S.tab = "log"; assert.equal(skip("<a>", "askText"), false);   // 다른 탭에서는 해당 없음
+setLast("<same>"); assert.equal(skip("<same>", ""), true);  // 내용이 그대로면 그리지 않는다
+assert.equal(skip("<changed>", ""), false);
+'''
+    result = subprocess.run(["node", "-e", harness.replace("CODE", json.dumps(fn))], capture_output=True, text=True, encoding="utf-8", timeout=15)
+    assert result.returncode == 0, result.stderr

@@ -242,7 +242,8 @@ class LLMPolicy:
         self._obs = obs
         new_notes = [P.describe_notice(n)[1] for n in obs["alarms"] + obs["notices"]]
         user = (self._head(obs, new_notes) + "\n\nAVAILABLE ACTIONS (JSON; choose only from these):\n"
-                + P.render_actions(obs["actions"]) +
+                + P.render_actions(obs["actions"])
+                + (P.PLUNDER_HINT if eng.roles.get(a.id) == "SP03" else "") +      # 약탈형의 능력 안내는 행동 목록 바로 뒤에
                 "\n\nChoose your main action for this turn. You may also propose ONE companion action (gather a "
                 "resource together or rest together) with 1-5 others; set propose.make=false if you do not want to. "
                 "You may ALSO start up to 2 conversations (field `talks`, different survivors, they cost no action; "
@@ -252,8 +253,7 @@ class LLMPolicy:
                 "set action.type=facility_use and action.kind=fish. For storage you MUST set mode (deposit or withdraw) and items "
                 "[{item, qty}]. "
                 "`note` is an optional short memory note for yourself. " + P.KO_RULE + "`ko` is ONE short Korean sentence for the human "
-                "observer summarising what you will do and why; no other survivor sees it."
-                + (P.PLUNDER_HINT if eng.roles.get(a.id) == "SP03" else ""))
+                "observer summarising what you will do and why; no other survivor sees it.")
         me = a.id
 
         def check(d):

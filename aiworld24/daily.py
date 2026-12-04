@@ -38,6 +38,7 @@ def kill(world: World, a, cause: str, killer_id: str | None = None) -> None:
     a.death_turn = world.turn
     a.death_cause = cause
     a.killer = killer_id
+    a.death_inventory = a.inv.snapshot()               # 조사로 알 수 있게 사망 순간의 소지품을 남긴다
     for kind, f in list(world.facilities.items()):   # 13.4: 소유자가 죽으면 소유권 해제, 시설 삭제
         if f.owner == a.id:
             del world.facilities[kind]

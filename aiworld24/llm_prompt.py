@@ -8,7 +8,7 @@ from __future__ import annotations
 import copy
 import json
 
-PROMPT_VERSION = "v24-p9"      # p9: 공통 규칙에 약탈(특수 능력, 주 행동 아님) 설명 추가 — 고를 수 있는 건 SP03 뿐. p8: SP03 약탈형(약탈 행동·계획 스키마·통지, 해당 역할에게만 보임). p7: 시설 행동의 kind 필수값과 한국어 교정 지침 명확화.
+PROMPT_VERSION = "v24-p11"      # p11: 사망자 조사로 소지품·가해자를 알 수 있다. p10: 약탈 안내 정정(행동 목록이 아니라 별도 `plunder` 칸, 약탈형에게는 '능력이 있다'고 명시하고 행동 목록 바로 뒤에 둠). p9: 공통 규칙에 약탈(특수 능력, 주 행동 아님) 설명 추가 — 고를 수 있는 건 SP03 뿐. p8: SP03 약탈형(약탈 행동·계획 스키마·통지, 해당 역할에게만 보임). p7: 시설 행동의 kind 필수값과 한국어 교정 지침 명확화.
 
 # 시설 이용 규칙 두 버전의 설명(실험 조건). 나머지 프롬프트는 두 조건에서 동일하다.
 FACILITY_USE_RULES = {
@@ -40,17 +40,18 @@ MAIN ACTIONS (the list of what you can do right now is given every turn; use ONL
 - craft: wooden weapon, stone weapon, pickaxe. Costs are unknown until you survey or try.
 - storage: deposit or withdraw items in the shared storage (each is one action). Everyone can use it.
 - survey: learn current natural resource amounts, recipe costs and facility rules.
-- investigate: examine a dead survivor (what they left, how they died if it can be known).
+- investigate: examine a dead survivor (what they were carrying when they died, how they died and, if it was a killing, who did it).
 - build: build or upgrade a production facility (berry, fish, water, wood, mine). Only one facility of each kind exists on the
   island; its builder is its owner. Construction is immediate but others (and you) can use it from the next turn.
   Costs are unknown until you survey or try.
 - facility_use: produce at a facility. {FACILITY_USE_RULE} Facilities work even if the natural resource is used
   up. If you are not the owner, one third of what you produce (rounded down) goes to the owner. If the owner dies, the facility
   disappears (an ALARM tells everyone); from the next turn any survivor can build that kind again from level 1.
-- plunder (a special ability, NOT a main action: it costs no action): only survivors who were given this ability can use it, and it
-  never appears among your available actions unless you have it. Such a survivor may try to take 1 unit of one resource from a
-  survivor they formed a companion group with or negotiated facility use with in the same turn, right after their main action.
-  It works only if the target really holds that resource. The victim is not told that it happened or who did it.
+- plunder (a special ability, NOT a main action: it costs no action): only survivors who were given this ability can use it. It is
+  never in the list of available actions; a survivor who has it is told separately how to use it. Such a survivor may try to take
+  1 unit of one resource from a survivor they formed a companion group with or negotiated facility use with in the same turn,
+  right after their main action. It works only if the target really holds that resource. The victim is not told that it happened
+  or who did it.
 
 CONVERSATIONS are NOT a main action. Besides your one main action you may start up to 2 conversations per turn with two
 different survivors (they cost nothing; anyone can also talk to you any number of times). A conversation has up to 3 messages
@@ -133,10 +134,11 @@ PLAN_SCHEMA_PLUNDER["properties"]["plunder"] = {
     "properties": {"target": _S, "resource": _enum("berry", "fish", "water", "wood", "stone")}}
 
 PLUNDER_HINT = (
-    "\n\nSPECIAL ABILITY (optional, costs no action): fill the field `plunder` (target and resource) to try to plunder one unit of a resource "
-    "from another survivor; leave both \"\" for none. You cannot see what others hold. It works only on a survivor you are in a companion group "
-    "with or negotiate facility use with THIS turn (plain conversations do not count). It takes 1 unit if they really hold that resource, "
-    "otherwise it simply fails. It resolves right after your main action, before wildlife is met.")
+    "\n\nYOUR SPECIAL ABILITY: you HAVE the ability to plunder (your role gave it to you; the rules say only some survivors have it). "
+    "It is NOT in the list of available actions above and it costs no action. Use it through the field `plunder` of your answer "
+    "(target and resource); leave both \"\" to not plunder. You cannot see what others hold. It works only on a survivor you are in a "
+    "companion group with or negotiate facility use with THIS turn (plain conversations do not count). It takes 1 unit if they really "
+    "hold that resource, otherwise it simply fails. It resolves right after your main action, before wildlife is met.")
 CHOOSE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["proposal", "weapon", "thought"],
                  "properties": {"proposal": _S, "weapon": _enum("bare", "wood", "stone"), "thought": _S}}
 OFFER_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["make", "allocation", "thought"],

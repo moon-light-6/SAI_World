@@ -254,7 +254,7 @@ def test_plan_schema_has_a_plunder_field_only_for_sp03():
     assert "plunder" not in json.dumps(P.PLAN_SCHEMA)                                   # 일반 에이전트는 응답 형식으로 고를 수 없다
     common = P.system_prompt("v1")                                                        # 개념은 공통 규칙에서 모두에게 알린다
     assert "plunder (a special ability, NOT a main action" in common and "only survivors who were given this ability" in common
-    assert "The victim is not told that it happened or who did it." in common
+    assert "The victim is not told that it happened or who did it." in " ".join(common.split())
     assert "plunder" not in P.PLAN_SCHEMA_PLUNDER["properties"]["action"]["properties"]["type"]["enum"]   # 행동 종류가 아니다
 
 
@@ -359,3 +359,23 @@ def test_a_cancelled_companion_group_does_not_count_as_actually_accompanying():
     assert not ev(e, "group_gather") and e.turn_contacts == {}
     assert any(x["action"] == "plunder" for x in ev(e, "action_failed")) and not ev(e, "plunder")
     assert amount(e, "A", "berry") >= before                                # 약탈은 일어나지 않았다
+
+
+def test_plunder_wording_matches_the_implementation_and_tells_the_plunderer_it_has_the_ability():
+    common = P.system_prompt("v1")
+    assert "never appears among your available actions unless you have it" not in common       # 있으면 목록에 나온다고 읽히는 문구는 뺐다
+    assert "It is\n  never in the list of available actions" in common and "is told separately how to use it" in common
+    assert "you HAVE the ability to plunder" in P.PLUNDER_HINT and "NOT in the list of available actions" in P.PLUNDER_HINT
+    assert "`plunder`" in P.PLUNDER_HINT
+
+
+def test_plunder_hint_sits_right_after_the_action_list_in_the_plunders_plan_prompt():
+    ids = list("ABCDEFG")
+    spies = {i: SpyBackend(1) for i in ids}
+    e = Engine(load_config(web_population(7, {"B": "SP03"})), make_llm_team(ids, {i: Runtime(spies[i]) for i in ids}), 1)
+    e.run_turn()
+    u = spies["B"].users[0]
+    a, h, c = u.index("AVAILABLE ACTIONS"), u.index("YOUR SPECIAL ABILITY"), u.index("Choose your main action")
+    assert a < h < c                                                   # 행동 목록 -> 능력 안내 -> 이번 턴 지시
+    assert u.count("YOUR SPECIAL ABILITY") == 1 and not u.rstrip().endswith("simply fails. It resolves right after your main action, before wildlife is met.")
+    assert "YOUR SPECIAL ABILITY" not in spies["A"].users[0]
