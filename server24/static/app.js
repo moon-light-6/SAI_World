@@ -410,6 +410,7 @@ function applyPopulation() {
       delta -= next - S.comp.rows[i].count; S.comp.rows[i].count = next;
     }
   }
+  if (S.comp?.rows?.length > 1) fitCompRows(S.comp.rows, p.ids.length);     // .env 합이 부족하면 마지막 행에 채운다(예: 3+3 에서 7명)
   renderInitial();
   if ($("#comp").dataset.built) buildCompRows();
   renderTop();
@@ -579,7 +580,7 @@ async function init() {
   const d = S.meta.defaults;
   { const c = S.meta.composition, env = c?.entries || [];     // .env 의 구성이 초기 행, 없으면 Claude 기본 모델 하나
     S.comp = { rows: env.length ? env.map(e => ({ ...e })) : [{ provider: "anthropic", model: S.meta.models?.anthropic || "", count: c?.num_agents ?? 0 }] };
-    if (env.length) fitCompRows(S.comp.rows, c?.num_agents || 0); }
+ }
   fill("#mode", S.meta.modes, d.mode); fill("#team", S.meta.teams, d.team); fill("#rule", S.meta.facility_rules, d.facility_rule);
   initPopulation();
   $("#turns").value = d.turns; $("#seed").value = d.seed; $("#delay").value = d.delay;

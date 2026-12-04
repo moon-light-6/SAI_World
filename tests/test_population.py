@@ -245,3 +245,29 @@ const html = () => vm.runInContext("askHtml()", ctx);
 '''
     result = subprocess.run(['node', '-e', harness.replace("CODE", json.dumps(fn))], capture_output=True, text=True, encoding='utf-8', timeout=15)
     assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_ui_model_counts_follow_the_selected_population_when_env_total_differs():
+    js = (Path(__file__).resolve().parents[1] / "server24/static/app.js").read_text(encoding="utf-8")
+    functions = js[js.index('function selectedPopulation()'):js.index('function initialInfo()')]
+    fit = js[js.index("function fitCompRows("):js.index("async function init()")]
+    harness = r'''
+const assert = require('node:assert/strict'), vm = require('node:vm');
+const extra = {value:'0', options:Array.from({length:27},(_,i)=>({value:String(i)})), addEventListener(){}};
+const els = {'#additionalAgents':extra, '#specialAgents':{innerHTML:'', addEventListener(){}}, '#roleGrid':{dataset:{}, innerHTML:'', querySelectorAll:()=>[]},
+  '#populationTotal':{}, '#populationIds':{}, '#comp':{dataset:{}}};
+const ctx = {S:{meta:{population:{max_total:26,default_ordinary:0,special_agents:[]}, initial_resources:{agent_ids:[],defaults:{berry:6}}, composition:{num_agents:0}},
+  comp:{rows:[{count:3},{count:3}]}}, $:id=>els[id], esc:x=>x||'', renderInitial(){}, renderTop(){}, buildCompRows(){}};
+vm.createContext(ctx); vm.runInContext(FIT + FUNCTIONS, ctx);
+const counts = () => ctx.S.comp.rows.map(r => r.count);
+ctx.initPopulation();  assert.deepEqual(counts(), [3,3]);              // 0명으로 시작: 건드리지 않는다
+extra.value = '7';  ctx.applyPopulation(); assert.deepEqual(counts(), [3,4]);   // .env 3+3 에서 7명 -> 마지막 행에 부족분
+extra.value = '10'; ctx.applyPopulation(); assert.deepEqual(counts(), [3,7]);
+extra.value = '5';  ctx.applyPopulation(); assert.deepEqual(counts(), [3,2]);   // 합이 이전 인원과 같으면 기존처럼 변화량만큼 줄인다
+ctx.S.comp.rows[0].count = 9; extra.value = '8'; ctx.applyPopulation();         // 합(11)이 더 크면 건드리지 않는다(화면이 오류 안내)
+assert.deepEqual(counts(), [9,2]);
+'''
+    script = harness.replace("FIT + FUNCTIONS", json.dumps(fit) + " + " + json.dumps(functions))
+    result = subprocess.run(['node', '-e', script], capture_output=True, text=True, encoding='utf-8', timeout=15)
+    assert result.returncode == 0, result.stderr
