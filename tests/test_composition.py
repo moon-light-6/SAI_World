@@ -270,7 +270,8 @@ def test_meta_exposes_the_env_composition_without_secrets(client):
     m = r.json()
     assert "k1" not in r.text and "k3" not in r.text
     c = m["composition"]
-    assert c["total"] == 6 and c["error"] is None and c["num_agents"] == 6
+    # 웹 기본 인원은 0명이다. .env 의 모델 개수 합(6)이 선택한 인원과 다르면 화면이 오류를 보여 주고 사용자가 개수를 맞춘다
+    assert c["total"] == 6 and c["num_agents"] == 0 and c["error"]
     assert [(s["slot"], s["model"], s["count"], s["key_ok"]) for s in c["slots"][:2]] == [
         ("A", "claude-haiku-5-5", 3, True), ("B", "gemini-2.5-flash", 3, True)]
     assert m["keys"]["google"] is True and m["keys"]["xai"] is True
@@ -551,9 +552,9 @@ def test_ten_agents_can_be_assigned_from_frontend_without_env_models(client, mon
         for key in (f"agent_{s}", f"AGENT_{s}", f"{s}_count", f"{s}_COUNT"):
             monkeypatch.delenv(key, raising=False)
     meta = client.get("/api/v1/meta").json()
-    assert meta["num_agents"] == meta["composition"]["num_agents"] == 6  # fresh web selection defaults to six
+    assert meta["num_agents"] == meta["composition"]["num_agents"] == 0  # fresh web selection starts with no agents
     assert meta["composition"]["entries"] == []
-    assert start(client, additional_agents=4, special_agents=[], models=[E("anthropic", "claude-typed", 6), E("openai", "gpt-typed", 4)]).status_code == 201
+    assert start(client, ordinary_agents=10, roles={}, models=[E("anthropic", "claude-typed", 6), E("openai", "gpt-typed", 4)]).status_code == 201
     status = wait(client)
     assert status["error"] is None
     assert list(status["meta"]["agent_models"]) == list("ABCDEFGHIJ")
@@ -566,7 +567,7 @@ def test_max_count_accepts_ten_and_rejects_invalid_values(client, monkeypatch):
                                                     "agent_names": list("ABCDEFGHIJ")}
     for value in ("abc", "1", "27"):
         monkeypatch.setenv("max_count", value)
-        assert client.get("/api/v1/meta").json()["num_agents"] == 6  # legacy env cannot change web defaults
+        assert client.get("/api/v1/meta").json()["num_agents"] == 0  # legacy env cannot change web defaults
         assert start(client, models=[E("anthropic", "m", 6)]).status_code == 400
 
 

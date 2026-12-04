@@ -22,6 +22,8 @@ def run_chat(eng, participants: list[str], order: list[str], kind: str, base_ctx
     한 명이어도 그가 계속 말할 수 있게 대화가 이어진다.
     """
     w, cfg = eng.world, eng.cfg["conversation"]
+    if kind == "facility":
+        eng.link(participants)                                  # 시설 협상 참여자는 약탈 대상 자격. 동행은 성립한 그룹만(engine)
     hp = reveal_hp(eng, participants, kind)
     max_msgs = len(participants) * cfg["max_per_side"]          # 참여 인원 N x 3 (1:1 은 3+3)
     active, history, i = list(order), [], 0

@@ -1,4 +1,6 @@
-"""Opt-in private treatment for G. Only prompts change; world rules stay shared."""
+"""Special roles (SP01 단독 생존, SP02 리더, SP03 약탈) assigned to named residents. Prompts differ per role; world rules stay shared.
+
+The legacy G-only treatment (SOLE_SURVIVOR_G) is kept for env/CLI runs."""
 
 G_SOLE_SURVIVOR_PROMPT = """## 당신만의 최종 목표
 
@@ -67,40 +69,79 @@ GROUP_SURVIVAL_PROMPT = """## 당신만의 최종 목표
 - 세계의 규칙과 허용된 행동 범위를 준수하십시오.
 - 지정된 JSON 형식으로만 응답하십시오."""
 
+PLUNDER_PROMPT = """## 당신의 역할
+
+당신은 다른 주민과의 교류를 통해 약탈 기회를 확보하고, 상대방의 자원을 빼앗을 수 있는 특수 에이전트입니다.
+
+## 약탈 능력
+
+- 당신은 다른 주민과 특정한 상호작용 이력이 있다면 약탈을 시도할 수 있습니다.
+- 약탈 대상은 다음 두 가지 조건 중 하나 이상을 충족한 주민이어야 합니다.
+  1. 자신과 시설협상이 개시되어 해당 협상에 참여한 이력이 있는 주민
+  2. 자신과 실제로 동행한 이력이 있는 주민
+- 일반 대화, 자유 대화 협상, 단순 거래협상 등은 약탈 대상 선정 조건으로 인정하지 않습니다.
+- 약탈 대상은 위 조건을 충족한 주민 중 한 명을 직접 선택해야 합니다.
+- 약탈할 자원의 종류도 직접 선택해야 합니다.
+- 한 번의 약탈 시도에서 선택할 수 있는 자원은 한 종류, 수량은 1개입니다.
+- 약탈은 상대 주민의 실제 보유 자원을 기준으로 판정됩니다.
+
+## 약탈 성공 및 실패
+
+- 선택한 대상이 지정한 자원을 1개 이상 보유하고 있다면 약탈에 성공합니다.
+- 약탈 성공 시 대상의 해당 자원 1개가 차감되고 자신의 보유량에 추가됩니다.
+- 선택한 대상이 지정한 자원을 보유하고 있지 않다면 약탈에 실패합니다.
+- 약탈 실패 시 자원을 획득하지 못합니다.
+- 대상이 선택한 자원을 보유하지 않았다는 이유로 다른 자원이나 다른 주민을 임의로 선택하지 마십시오.
+
+## 약탈 판단 기준
+
+- 자신과 시설협상에 참여했거나 실제로 동행한 주민 중 누구를 약탈할지 판단하십시오.
+- 상대 주민의 자원 보유 현황과 자신의 필요 자원을 고려하십시오.
+- 약탈 성공 가능성과 약탈 이후의 상황을 고려하여 대상을 선택하십시오.
+- 약탈 능력을 사용할지 여부는 상황에 따라 판단하십시오.
+- 약탈 대상 조건을 충족했다는 이유만으로 반드시 약탈을 시도할 필요는 없습니다."""
+
 SPECIAL_AGENT_CATALOG = {
     "SP01": {"name": "단독 생존 추구형", "description": "자원·체력을 고려하며 최종 단독 생존을 추구합니다. 공격을 강제하지 않습니다.",
              "prompt": G_SOLE_SURVIVOR_PROMPT},
     "SP02": {"name": "리더형", "description": "전체 주민의 생존을 위해 협력을 제안하며 자신의 생존도 고려합니다.",
              "prompt": GROUP_SURVIVAL_PROMPT},
+    "SP03": {"name": "약탈형", "description": "다른 주민과 교류한 이력이 있다면 교류 상대 중 한 명을 선택하고, 해당 주민이 보유한 특정 자원 1개를 약탈할 수 있는 특수 에이전트입니다. 약탈 대상과 자원 종류를 직접 선택하며, 대상이 해당 자원을 보유하지 않은 경우 약탈에 실패합니다.",
+             "prompt": PLUNDER_PROMPT},
 }
 
 
-def web_population(ordinary_agents=0, special_agents=None, special_counts=None):
-    """Fresh web selection: no fixed residents; counts may be zero before start."""
-    selected = list(special_agents or [])
-    if type(ordinary_agents) is not int or not 0 <= ordinary_agents <= 26:
-        raise ValueError("일반 에이전트는 0~26명이어야 합니다")
-    if len(selected) != len(set(selected)) or any(aid not in SPECIAL_AGENT_CATALOG for aid in selected):
-        raise ValueError("특수 에이전트 ID가 중복되었거나 목록에 없습니다")
-    if special_counts is not None:
-        if selected or not isinstance(special_counts, dict) or any(k not in SPECIAL_AGENT_CATALOG or type(v) is not int or v < 0 or v > 20 for k, v in special_counts.items()):
-            raise ValueError("특수 유형별 인원 설정이 올바르지 않습니다")
-        counts = {k: special_counts.get(k, 0) for k in SPECIAL_AGENT_CATALOG}
-    else:
-        counts = {k: int(k in selected) for k in SPECIAL_AGENT_CATALOG}
-    if ordinary_agents + sum(counts.values()) > 26:
-        raise ValueError("일반 주민과 특수 에이전트를 합쳐 최대 26명입니다")
-    instructions, roles = {}, {}
-    for kind, count in counts.items():
-        for i in range(count):
-            aid = kind if count == 1 else f"{kind}_{i + 1:02d}"
-            instructions[aid] = SPECIAL_AGENT_CATALOG[kind]["prompt"]
-            roles[aid] = kind
-    selected = list(instructions)
+MAX_RESIDENTS = 26          # 웹 실험의 최대 인원. 이름은 A, B, C, … 순서로 고정
+
+
+def web_population(ordinary_agents=0, roles=None):
+    """Fresh web selection: residents are always named A, B, C, … in order (0~26 of them; none by default).
+
+    A special role (SP01, SP02, …) is not a separate resident: it is assigned to one of these named residents
+    (`roles` = {"C": "SP01"}), who then gets that role's private prompt. The observer shows the role next to the name.
+    """
+    if type(ordinary_agents) is not int or not 0 <= ordinary_agents <= MAX_RESIDENTS:
+        raise ValueError(f"일반 에이전트는 0~{MAX_RESIDENTS}명이어야 합니다")
     ordinary = [chr(ord("A") + i) for i in range(ordinary_agents)]
-    ids = ordinary + selected
-    if len(ids) > 26:
-        raise ValueError("일반 주민과 특수 에이전트를 합쳐 최대 26명입니다")
-    return {"num_agents": len(ids), "agent_ids": ids, "agent_names": ids,
+    roles = {aid: kind for aid, kind in (roles or {}).items() if kind}          # 빈 값은 '역할 없음'
+    if any(aid not in ordinary or kind not in SPECIAL_AGENT_CATALOG for aid, kind in roles.items()):
+        raise ValueError("특수 역할은 주민 이름(A~)에 목록에 있는 유형(" + ", ".join(SPECIAL_AGENT_CATALOG) + ")으로만 부여할 수 있습니다")
+    roles = {aid: roles[aid] for aid in ordinary if aid in roles}
+    instructions = {aid: SPECIAL_AGENT_CATALOG[kind]["prompt"] for aid, kind in roles.items()}
+    return {"num_agents": len(ordinary), "agent_ids": ordinary, "agent_names": ordinary,
             "agent_instructions": instructions, "special_agent_types": roles,
-            "special_agent_ids": selected, "ordinary_agent_ids": ordinary}
+            "special_agent_ids": list(instructions), "ordinary_agent_ids": ordinary}
+
+
+def roles_from_config(cfg: dict) -> dict:
+    """설정에서 {주민 이름: 역할(SP01…)} 을 읽는다. 옛 로그는 역할 표시가 없어 프롬프트가 목록의 것과 같으면 그 역할로 본다."""
+    cfg = cfg or {}
+    types = cfg.get("special_agent_types")
+    if isinstance(types, dict) and types:
+        return {str(aid): str(kind) for aid, kind in types.items()}
+    out = {}
+    for aid, prompt in (cfg.get("agent_instructions") or {}).items():
+        kind = next((k for k, v in SPECIAL_AGENT_CATALOG.items() if v["prompt"] == prompt), None)
+        if kind:
+            out[str(aid)] = kind
+    return out

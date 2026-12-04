@@ -9,6 +9,7 @@ run_dir/
   summary.json  지표
   prompts.jsonl LLM 에이전트에게 실제로 보낸 프롬프트 원문(첫 줄은 시스템 프롬프트). LLM 판에만 있고 토큰 소모와 무관하다.
                 이어하기(resume)로 이어 쓴 판에는 이어하기 이후의 호출만 들어 있다.
+  interviews.jsonl 종료 후 인터뷰(v2.4.2)의 질문·답. 서버가 판이 끝난 뒤 질문을 받을 때만 생기며 회귀 기억(memories.json)과는 무관하다.
   memories.json 회귀(v2.4.1)용 에이전트별 압축 기억(이전 판들 + 이 판). LLM 판에만 있다. meta.json 에 generation(회차)·parent_run.
 """
 from __future__ import annotations

@@ -384,6 +384,8 @@ class RecordBuilder:
             res = "휴식 중이라 즉사" if e["instant"] else f"{e['damage']} 피해"
             return (f"⚔ {nm(a)} → {nm(e['target'])} 공격({WEAPON.get(e['weapon'], e['weapon'])}): {res} "
                     f"(HP {e['hp_before']} → {e['hp_after']})"), "bad", [a, e["target"]]
+        if t == "plunder":
+            return f"🗡 {nm(a)} → {nm(e['target'])} 약탈: {RES.get(e['resource'], e['resource'])} {e['qty']}개", "bad", [a, e["target"]]
         if t == "gather":
             return (f"{nm(a)} {RES.get(e['resource'])} 채집: {e['actual']}개 획득 (예상 {e['expected']}, "
                     f"남은 양 {e['pool_after']})"), "", [a]

@@ -403,6 +403,11 @@ class TeamPolicy:
     def talks(self, eng, a):
         return self.bots[a.id].talks(eng, a)
 
+    def plunder(self, eng, a):
+        """SP03 약탈형의 약탈 신청(주 행동과 별개). 규칙 봇에는 없어 신청하지 않는다."""
+        fn = getattr(self.bots[a.id], "plunder", None)
+        return fn(eng, a) if fn else None
+
     def choose(self, eng, a, options):
         return self.bots[a.id].choose(eng, a, options)
 

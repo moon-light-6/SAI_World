@@ -60,10 +60,10 @@ def test_per_agent_starting_resources_reach_world_and_replay(client):
     meta = client.get("/api/v1/meta").json()["initial_resources"]
     assert meta["kinds"] == ["berry", "fish", "water", "wood", "stone"]
     assert (meta["minimum"], meta["maximum"]) == (0, 20)
-    values = {aid: dict(meta["defaults"]) for aid in meta["agent_ids"]}
+    values = {aid: dict(meta["defaults"]) for aid in "ABCDEFG"}               # 웹 기본은 0명이라 인원을 직접 고른다(7명)
     values["A"].update(berry=0, fish=20, water=0, wood=7, stone=20)
     values["B"].update(berry=20, fish=0, water=20, wood=0, stone=0)
-    assert start(client, turns=1, initial_resources=values).status_code == 201
+    assert start(client, turns=1, ordinary_agents=7, initial_resources=values).status_code == 201
     status = wait_done(client)
     assert status["error"] is None
     records, _ = all_records(client, status["run_id"])
@@ -84,13 +84,13 @@ def test_per_agent_starting_resources_reach_world_and_replay(client):
 
 def test_starting_resources_reject_missing_agents_and_out_of_range(client):
     meta = client.get("/api/v1/meta").json()["initial_resources"]
-    values = {aid: dict(meta["defaults"]) for aid in meta["agent_ids"]}
+    values = {aid: dict(meta["defaults"]) for aid in "ABCDEF"}
     values.pop("F")
-    assert start(client, initial_resources=values).status_code == 400
+    assert start(client, ordinary_agents=6, initial_resources=values).status_code == 400
     values["F"] = dict(meta["defaults"])
     for bad in (-1, 21, 1.5, "2"):
         values["A"]["berry"] = bad
-        assert start(client, initial_resources=values).status_code == 422
+        assert start(client, ordinary_agents=6, initial_resources=values).status_code == 422
     assert srv.HUB.run is None
 
 
