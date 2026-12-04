@@ -18,6 +18,8 @@ const API = {
   stop() { return this.post("/runs/current/stop"); },
   logs() { return this.get("/logs"); },
   loadLog(name) { return this.post("/logs/load", { name }); },
+  interview() { return this.get("/interview"); },
+  ask(target, question) { return this.post("/interview", { target, question }); },
   regression(name) { return this.get(`/regression?name=${encodeURIComponent(name)}`); },
   prompts(runId, agent, turn) { return this.get(`/prompts?run_id=${runId}&agent=${encodeURIComponent(agent)}&turn=${turn}`); },
 };
@@ -42,14 +44,14 @@ function origBlock(lines, lang, force) {
   if (!body) return "";
   return `<details class="orig" ${force || S.showOrig ? "open" : ""}><summary>원문${lang ? ` <span class="tag no" title="영어가 아닌 언어로 쓰였습니다">외국어(${esc(lang)})</span>` : ""}</summary>${body}</details>`;
 }
-const COLORS = ["var(--c0)", "var(--c1)", "var(--c2)", "var(--c3)", "var(--c4)", "var(--c5)"];
+const COLORS = ["var(--c0)", "var(--c1)", "var(--c2)", "var(--c3)", "var(--c4)", "var(--c5)", "var(--c6)"];
 const RES = { berry: "열매", fish: "어류", water: "식수", wood: "목재", stone: "석재", food: "식량" };
 const FAC = { berry: "열매", fish: "어업", water: "식수", wood: "목재", mine: "광산" };
 const CAUSE = { starvation: "굶주림", dehydration: "탈수", animal: "야생동물", murder: "살해" };
 const STATUS = { PROPOSED: ["제안", ""], FORMED: ["성립", "ok"], FAILED: ["실패", "no"], CANCELLED: ["취소", "no"] };
 const LOG_GROUPS = {
   "행동": ["wait", "rest", "gather", "group_gather", "group_rest", "craft", "storage", "survey", "investigate"],
-  "위험·전투": ["attack", "encounter", "death"],
+  "위험·전투": ["attack", "plunder", "encounter", "death"],
   "동행·협상": ["group_formed", "group_failed", "group_cancelled", "allocation_vote", "negotiation_end", "round_pass", "scarcity",
              "allocation_invalid", "proposal_invalid", "selection_invalid"],
   "대화": ["free_chat", "hp_known", "talk_invalid"],
@@ -80,7 +82,8 @@ function ingest(recs) {
 const names = () => Object.fromEntries(Object.entries(S.start?.agents || {}).map(([id, a]) => [id, a.name]));
 const nm = id => names()[id] || id;
 const idx = id => S.start?.agents?.[id]?.index ?? 0;
-const chip = id => `<span class="chip" style="background:${COLORS[idx(id) % 6]}">${esc(nm(id))}</span>`;
+const roleOf = id => S.start?.run?.roles?.[id];                           // 특수 역할(SP01…)은 이름 옆에 작게 붙인다
+const chip = id => { const r = roleOf(id); return `<span class="chip" style="background:${COLORS[idx(id) % COLORS.length]}"${r ? ` title="${esc(r + " · " + roleName(r))}"` : ""}>${esc(nm(id))}${r ? `<em class="rtag">${esc(r)}</em>` : ""}</span>`; };
 const chips = ids => (ids || []).map(chip).join(" ");
 const itemsText = o => Object.entries(o || {}).filter(([, v]) => v).map(([k, v]) => `${RES[k] || k} ${v}`).join(", ") || "없음";
 function stateAt(t) {
@@ -236,6 +239,47 @@ function bindNav() {
 /* ------------------------------------------------------------ 오른쪽 탭 */
 const allTurns = () => Object.values(S.turns).sort((a, b) => a.turn - b.turn);
 function allLines(r) { return [...r.prelude, ...r.steps.flatMap(s => s.lines), ...r.wrapup]; }
+/* ------------------------------------------------------------ 인터뷰 탭: 끝난 판의 에이전트에게 질문 */
+function askGroups(recs) {                      // 같은 시각·같은 대상의 기록(전체 질문의 에이전트별 답)을 한 묶음으로
+  const g = [];
+  for (const r of recs) { const k = g[g.length - 1]; if (k && k.time === r.time && k.target === r.target) k.rs.push(r); else g.push({ time: r.time, target: r.target, question: r.question, rs: [r] }); }
+  return g;
+}
+async function loadAsk() {
+  S.askLoading = true; S.askLoadErr = "";
+  try { S.ask = await API.interview(); } catch (e) { S.ask = null; S.askLoadErr = e.message || "불러오지 못했습니다"; }
+  S.askLoading = false; renderSide();
+}
+function askHtml() {
+  const st = S.status || {};
+  if (!st.interview) return '<h2>인터뷰</h2><div class="empty">판이 끝난 뒤, 방금 끝낸 LLM 판에서만 에이전트에게 질문할 수 있습니다. 불러온 옛 로그에서는 쓸 수 없습니다.</div>';
+  if (S.askRun !== st.run_id) { S.askRun = st.run_id; S.ask = null; S.askDraft = ""; S.askTarget = "all"; S.askErr = ""; S.askLoadErr = ""; }
+  if (!S.ask && !S.askLoading && !S.askLoadErr) loadAsk();
+  const d = S.ask;
+  if (!d && S.askLoadErr) return `<h2>인터뷰</h2><div class="err">${esc(S.askLoadErr)}</div><button id="askRetry">다시 불러오기</button>`;
+  if (!d) return '<h2>인터뷰</h2><div class="empty">불러오는 중…</div>';
+  const u = d.usage || {};
+  let h = `<h2>인터뷰 (종료 후 질문)</h2><div class="muted">질문과 답은 에이전트의 기억에 넣지 않으며 회귀로 넘어가지 않습니다. 호출은 유료이고 판의 토큰·비용 집계와는 따로 셉니다.</div>
+    <div class="askform"><select id="askTarget"><option value="all" ${S.askTarget === "all" ? "selected" : ""}>전체 (각자 따로 답)</option>` +
+    d.agents.map(a => `<option value="${esc(a.id)}" ${S.askTarget === a.id ? "selected" : ""}>${esc(a.id)} ${a.alive ? "" : "(사망) "}· ${esc(a.model)}</option>`).join("") +
+    `</select><textarea id="askText" rows="3" maxlength="1000" placeholder="게임에 대해 묻고 싶은 것을 쓰세요 (Ctrl+Enter 전송)" ${S.askBusy ? "disabled" : ""}>${esc(S.askDraft || "")}</textarea>
+    <button id="askSend" ${S.askBusy ? "disabled" : ""}>${S.askBusy ? "답변 기다리는 중…" : "질문하기"}</button></div>`;
+  if (S.askErr) h += `<div class="err">${esc(S.askErr)}</div>`;
+  if (d.save_error) h += `<div class="err">인터뷰 기록 저장 실패: ${esc(d.save_error)}</div>`;
+  if (u.calls) h += `<div class="muted">인터뷰 사용량: 호출 ${u.calls} · 입력 ${(u.input || 0).toLocaleString()} · 출력 ${(u.output || 0).toLocaleString()}${u.cost ? ` · $${u.cost}` : ""}</div>`;
+  const gs = askGroups(d.records || []).reverse();
+  h += gs.length ? gs.map(g => `<div class="card"><div class="t">질문 → ${g.target === "all" ? "전체" : chip(g.target)}</div><div class="askq">${esc(g.question)}</div>` +
+    g.rs.map(r => `<div class="aska">${chip(r.agent)} ${r.error ? `<span class="err">${esc(r.error)}</span>` : esc(r.answer)}</div>`).join("") + "</div>").join("")
+    : '<div class="empty">아직 질문이 없습니다.</div>';
+  return h;
+}
+async function sendAsk() {
+  const q = ($("#askText")?.value || "").trim();
+  if (!q || S.askBusy) return;
+  S.askBusy = true; S.askErr = ""; S.askDraft = q; renderSide();
+  try { await API.ask(S.askTarget || "all", q); S.askDraft = ""; S.ask = await API.interview(); } catch (e) { S.askErr = e.message; }
+  S.askBusy = false; renderSide();
+}
 function renderSide() {
   const el = $("#side"); let h = "";
   if (S.tab === "conv") {
@@ -277,6 +321,8 @@ function renderSide() {
       : '<div class="empty">아직 시스템 알람이 없습니다.</div>';
   } else if (S.tab === "refl") {
     h += `<h2>종료 후 감상 (연구자용, 게임 중 다른 개체에게는 공개되지 않음)</h2>` + reflectionsHtml();
+  } else if (S.tab === "ask") {
+    h += askHtml();
   } else if (S.tab === "llm") {
     const live = S.status.llm, last = allTurns().slice(-1)[0], u = S.end?.usage || last?.usage;      // 종료 후엔 감상 호출까지 포함한 총합
     if (!live && !(u && u.calls)) h = '<div class="empty">LLM을 쓰지 않는 실행이거나 아직 시작 전입니다.</div>';
@@ -309,6 +355,13 @@ function renderSide() {
   });
   el.querySelectorAll(".thread,.logline,.tbar").forEach(n => n.addEventListener("click", () => { S.sel = +n.dataset.turn; S.live = false; render(); }));
   el.querySelectorAll(".filters label").forEach(n => n.addEventListener("click", () => { const k = n.dataset.k; S.logFilter.has(k) ? S.logFilter.delete(k) : S.logFilter.add(k); renderSide(); }));
+  if (S.tab === "ask") {
+    $("#askTarget")?.addEventListener("change", e => { S.askTarget = e.target.value; });
+    $("#askText")?.addEventListener("input", e => { S.askDraft = e.target.value; });
+    $("#askText")?.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) sendAsk(); });
+    $("#askSend")?.addEventListener("click", sendAsk);
+    $("#askRetry")?.addEventListener("click", () => { S.askLoadErr = ""; loadAsk(); });
+  }
   $("#q")?.addEventListener("input", e => { S.logQuery = e.target.value; renderSide(); const q = $("#q"); q.focus(); q.setSelectionRange(S.logQuery.length, S.logQuery.length); });
 }
 
@@ -319,32 +372,36 @@ const PROV_COLOR = { anthropic: "#d97757", openai: "#19a37f", google: "#4285f4",
 const MODEL_RE = /^[A-Za-z0-9._:\/-]{1,80}$/;
 function selectedPopulation() {
   const ordinaryCount = Number($("#additionalAgents").value || 0);
-  const counts = Object.fromEntries([...document.querySelectorAll("#specialAgents input[data-kind]")]
-    .map(el => [el.dataset.kind, Number(el.value || 0)]));
-  const kinds = (S.meta.population.special_agents || []).map(x => x.id);
-  const special = [], roles = {};
-  for (const kind of kinds) for (let i = 0; i < (counts[kind] || 0); i++) {
-    const id = counts[kind] === 1 ? kind : `${kind}_${String(i + 1).padStart(2, "0")}`;
-    special.push(id); roles[id] = kind;
+  const ordinary = Array.from({ length: ordinaryCount }, (_, i) => String.fromCharCode(65 + i));      // 이름은 A, B, C… 로 고정
+  const roles = {};
+  for (const id of ordinary) if (S.roleSel?.[id]) roles[id] = S.roleSel[id];                       // 특수 역할은 이름에 붙는다
+  return { ordinaryCount, special: Object.keys(roles), roles, ordinary, ids: ordinary };
+}
+const roleName = kind => S.meta?.population?.special_agents?.find(x => x.id === kind)?.name || kind;
+function renderRoleGrid(p) {
+  const el = $("#roleGrid");
+  if (!el) return;
+  const key = p.ordinary.join("");
+  if (el.dataset.ids !== key) {                                                                      // 이름 목록이 바뀔 때만 다시 그린다
+    el.dataset.ids = key;
+    const kinds = S.meta.population.special_agents;
+    el.innerHTML = p.ordinary.map(id => `<label class="role-item"><span>${esc(id)}</span><select data-aid="${esc(id)}" aria-label="${esc(id)}의 특수 역할"><option value="">없음</option>` +
+      kinds.map(k => `<option value="${esc(k.id)}" title="${esc(k.description)}">${esc(k.id)} · ${esc(k.name)}</option>`).join("") + "</select></label>").join("");
   }
-  const ordinary = Array.from({ length: ordinaryCount }, (_, i) => String.fromCharCode(65 + i));
-  return { ordinaryCount, special, counts, roles, ordinary, ids: [...ordinary, ...special] };
+  el.querySelectorAll("select[data-aid]").forEach(s => { s.value = S.roleSel?.[s.dataset.aid] || ""; });
 }
 function applyPopulation() {
-  const p = selectedPopulation(), max = S.meta.population.max_total;
-  if (p.ids.length > max) {
-    $("#additionalAgents").value = String(Math.max(0, max - p.special.length));
-    return applyPopulation();
-  }
+  const p = selectedPopulation();
   const previousCount = S.meta.initial_resources.agent_ids.length;
   S.resourceCache = { ...(S.resourceCache || {}), ...(S.initialResources || {}) };
   S.meta.initial_resources.agent_ids = p.ids;
   S.meta.composition.num_agents = p.ids.length;
   S.meta.num_agents = p.ids.length;
   S.initialResources = Object.fromEntries(p.ids.map(id => [id, { ...(S.resourceCache[id] || S.meta.initial_resources.defaults) }]));
-  $("#populationTotal").textContent = `최종 인원 ${p.ids.length}명 (일반 ${p.ordinary.length} + 특수 ${p.special.length})`;
-  $("#populationIds").textContent = `일반 ID: ${p.ordinary.join(", ")}${p.special.length ? " · 특수: " + p.special.map(id => id + " (" + (S.meta.population.special_agents.find(x => x.id === p.roles[id])?.name || p.roles[id]) + ")").join(", ") : ""}`;
-  [...$("#additionalAgents").options].forEach(o => { o.disabled = Number(o.value) + p.special.length > max; });
+  $("#populationTotal").textContent = `최종 인원 ${p.ids.length}명 (특수 역할 ${p.special.length}명)`;
+  $("#populationIds").textContent = `이름: ${p.ordinary.join(", ")}` +
+    (p.special.length ? " · 역할: " + p.special.map(id => `${id}=${p.roles[id]} (${roleName(p.roles[id])})`).join(", ") : "");
+  renderRoleGrid(p);
   if (S.comp?.rows?.length === 1) S.comp.rows[0].count = p.ids.length;
   else if (S.comp?.rows?.reduce((n, r) => n + r.count, 0) === previousCount) {
     let delta = p.ids.length - previousCount;
@@ -359,30 +416,15 @@ function applyPopulation() {
 }
 function initPopulation() {
   const cfg = S.meta.population;
+  S.roleSel = {};
   $("#additionalAgents").innerHTML = Array.from({ length: cfg.max_total + 1 }, (_, i) => `<option value="${i}">${i}명</option>`).join("");
   $("#additionalAgents").value = String(cfg.default_ordinary ?? 0);
-  $("#specialAgents").innerHTML = '<b>특수 에이전트</b><div class="special-agent-list">' + cfg.special_agents.map(a =>
-    `<div class="special-agent-item" title="${esc(a.description)}"><label><input type="checkbox" data-select="${esc(a.id)}"> <span>${esc(a.id)} · ${esc(a.name)}</span></label><label class="special-agent-count">인원 <input type="number" data-kind="${esc(a.id)}" min="1" max="20" step="1" value="0" disabled aria-label="${esc(a.name)} 인원">명</label></div>`).join("") + '</div>';
+  $("#specialAgents").innerHTML = '<b>특수 역할 부여</b> <span class="muted">이름은 A~로 고정 · 역할은 이름 옆에 표시됩니다</span><div class="role-grid" id="roleGrid"></div>';
   $("#additionalAgents").addEventListener("change", applyPopulation);
   $("#specialAgents").addEventListener("change", e => {
-    const target = e.target;
-    const row = target.closest(".special-agent-item");
-    if (!row) return;
-    const checkbox = row.querySelector("input[data-select]");
-    const input = row.querySelector("input[data-kind]");
-    if (target === checkbox && !checkbox.checked) {
-      input.dataset.previous = input.value;
-      input.value = "0";
-      applyPopulation();
-      return;
-    }
-    if (target !== checkbox && target !== input) return;
-    const others = [...document.querySelectorAll("#specialAgents input[data-kind]")].filter(el => el !== input)
-      .reduce((sum, el) => sum + (Number(el.value) || 0), 0);
-    const max = Math.min(20, Math.max(0, S.meta.population.max_total - Number($("#additionalAgents").value || 0) - others));
-    if (!max) { checkbox.checked = false; input.value = "0"; applyPopulation(); return; }
-    const requested = target === checkbox ? Number(input.dataset.previous || 1) : Number(input.value);
-    input.value = String(Math.max(1, Math.min(max, Math.floor(requested || 1))));
+    const s = e.target.closest("select[data-aid]");
+    if (!s) return;
+    if (s.value) S.roleSel[s.dataset.aid] = s.value; else delete S.roleSel[s.dataset.aid];
     applyPopulation();
   });
   applyPopulation();
@@ -390,7 +432,7 @@ function initPopulation() {
 function initialInfo() {
   const cfg = S.meta?.initial_resources;
   if (!cfg || !S.initialResources) return { ok: false, msg: "초기 자원 설정을 불러오지 못했습니다" };
-  if (!cfg.agent_ids.length) return { ok: false, msg: "일반 또는 특수 에이전트를 최소 1명 선택하세요" };
+  if (!cfg.agent_ids.length) return { ok: false, msg: "일반 에이전트를 최소 1명 선택하세요" };
   for (const id of cfg.agent_ids) for (const kind of cfg.kinds) {
     const value = S.initialResources[id]?.[kind];
     if (!Number.isInteger(value) || value < cfg.minimum || value > cfg.maximum)
@@ -468,9 +510,7 @@ function modeInfo() { return S.meta?.modes.find(m => m.id === $("#mode").value);
 function renderTop() {
   const s = S.status || {}, r = rec(S.maxTurn);
   $("#additionalAgents").disabled = !!s.running;
-  document.querySelectorAll("#specialAgents input").forEach(el => {
-    el.disabled = !!s.running || (!!el.dataset.kind && !el.closest(".special-agent-item").querySelector("input[data-select]").checked);
-  });
+  document.querySelectorAll("#specialAgents select").forEach(el => { el.disabled = !!s.running; });
   // 재생(replay)에는 엔진이 없어 status.turn 이 0 이다. 레코드의 마지막 턴과 비교해 큰 쪽을 쓴다.
   $("#stTurn").innerHTML = S.start ? `<b>${r?.day ?? "-"}</b>일차 · <b>${Math.max(s.turn || 0, S.maxTurn)}</b> / ${s.max_turns || S.start.run.max_turns}턴` : "대기 중";
   const agents = S.start ? Object.keys(S.start.agents || {}).length : 0;
@@ -528,12 +568,18 @@ async function loadLogs() {
   } catch (e) { /* 목록 실패는 치명적이지 않다 */ }
 }
 function fill(sel, items, def) { $(sel).innerHTML = items.map(i => `<option value="${i.id}" ${i.id === def ? "selected" : ""}>${esc(i.label)}</option>`).join(""); }
+function fitCompRows(rows, total) {            // .env 개수 합이 최종 인원보다 작으면(기본 7명) 부족분을 마지막 행에 채운다
+  const need = total - rows.reduce((n, r) => n + (r.count || 0), 0);
+  if (rows.length && need > 0) rows[rows.length - 1].count = (rows[rows.length - 1].count || 0) + need;
+  return rows;
+}
 async function init() {
   S.meta = await API.meta();
   if (S.meta.api_version !== API_VERSION) { const w = $("#verWarn"); w.hidden = false; w.textContent = `API 버전 불일치: 서버 v${S.meta.api_version}, 화면 v${API_VERSION}`; }
   const d = S.meta.defaults;
   { const c = S.meta.composition, env = c?.entries || [];     // .env 의 구성이 초기 행, 없으면 Claude 기본 모델 하나
-    S.comp = { rows: env.length ? env.map(e => ({ ...e })) : [{ provider: "anthropic", model: S.meta.models?.anthropic || "", count: c?.num_agents ?? 0 }] }; }
+    S.comp = { rows: env.length ? env.map(e => ({ ...e })) : [{ provider: "anthropic", model: S.meta.models?.anthropic || "", count: c?.num_agents ?? 0 }] };
+    if (env.length) fitCompRows(S.comp.rows, c?.num_agents || 0); }
   fill("#mode", S.meta.modes, d.mode); fill("#team", S.meta.teams, d.team); fill("#rule", S.meta.facility_rules, d.facility_rule);
   initPopulation();
   $("#turns").value = d.turns; $("#seed").value = d.seed; $("#delay").value = d.delay;
@@ -548,7 +594,7 @@ async function init() {
       facility_rule: $("#rule").value, delay: +$("#delay").value, max_tokens_total: $("#tokunl").checked ? null : +$("#tokcap").value, confirm_paid: $("#paid").checked,
       initial_resources: S.initialResources };
     const population = selectedPopulation();
-    body.ordinary_agents = population.ordinaryCount; body.special_counts = population.counts;
+    body.ordinary_agents = population.ordinaryCount; body.roles = population.roles;
     const init = initialInfo(); if (!init.ok) { alert(init.msg); $("#initialPanel").open = true; return; }
     if (mi.id === "llm") {
       const ci = compInfo(); if (!ci.ok) { alert(ci.msg); return; }
@@ -581,7 +627,7 @@ async function init() {
       }
       const seedText = prompt(`${info.generation}회차를 시작합니다.
 ${MODE_KO[info.mode] || info.mode}, ${info.turns}턴, 주민 ${info.agents}명, 시설 정책 ${info.facility_rule} → ${rule}.
-주민·모델·특수 목표(${(info.special_agents || []).join(", ") || "없음"})는 유지하고, 이전 판의 소감·사망 기록을 들고 새 판을 시작합니다.
+주민·모델·특수 역할(${Object.entries(info.special_agent_types || {}).map(([id, k]) => id + "=" + k).join(", ") || "없음"})은 유지하고, 이전 판의 소감·사망 기록을 들고 새 판을 시작합니다.
 초기 자원: ${useInitial ? "화면에서 지정한 값 적용" : "원본 실험 설정 유지"}.
 새 판의 시드를 정하세요(바꿀 수 있음):`, String(info.suggested_seed));
       if (seedText === null) return;

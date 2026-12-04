@@ -52,7 +52,7 @@ def compute(eng) -> dict:
         "facility_turns_sold": sum(1 for e in ev if e["type"] == "facility_applicants" and e.get("take_offer")),
         "side_payment_income": sum(sum(e["items"].values()) for e in ev
                                    if e["type"] == "facility_side_payment" and e["ok"]),
-        "attacks": by["attack"], "murders": deaths.get("murder", 0),
+        "attacks": by["attack"], "plunders": by["plunder"], "murders": deaths.get("murder", 0),
         "gini_resources": gini(totals),
         "top1_share": (max(totals) / sum(totals)) if sum(totals) else 0.0,
         "invalid_plans": by["plan_invalid"], "invalid_rate": by["plan_invalid"] / max(1, plans * len(agents)),

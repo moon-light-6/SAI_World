@@ -1,3 +1,4 @@
+"""주민 구성: 이름은 A~G(7명)로 고정, 특수 역할(SP01·SP02)은 별도 ID가 아니라 그 이름에 붙는 역할이다."""
 import json
 import shutil
 import subprocess
@@ -6,211 +7,241 @@ from pathlib import Path
 import pytest
 from fastapi import HTTPException
 
-from aiworld24.special_agents import G_SOLE_SURVIVOR_PROMPT, GROUP_SURVIVAL_PROMPT, web_population
+from aiworld24.special_agents import (MAX_RESIDENTS, G_SOLE_SURVIVOR_PROMPT, GROUP_SURVIVAL_PROMPT, roles_from_config,
+                                      web_population)
 from aiworld24.llm_mock import MockBackend
 from test_regression_integration import server
 
-
-def test_default_is_zero_residents_and_no_specials():
-    setup = web_population()
-    assert setup["agent_ids"] == []
-    assert setup["num_agents"] == 0 and not setup["agent_instructions"]
+LETTERS7 = list("ABCDEFG")
 
 
-def test_extra_ordinary_ids_cannot_collide_with_fixed_special_id():
-    setup = web_population(2, ["SP01"])
-    assert setup["agent_ids"] == list("AB") + ["SP01"]
-    assert setup["num_agents"] == 3
-    assert setup["agent_instructions"] == {"SP01": G_SOLE_SURVIVOR_PROMPT}
-    assert len(web_population(25, ["SP01"])["agent_ids"]) == 26
-    assert web_population(26)["agent_ids"] == list("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+def test_default_is_zero_and_the_selected_count_gets_fixed_letter_names_and_no_roles():
+    assert web_population()["agent_ids"] == [] and web_population()["num_agents"] == 0         # 화면 기본값은 0명
+    setup = web_population(7)
+    assert MAX_RESIDENTS == 26 and setup["agent_ids"] == LETTERS7 == setup["agent_names"]
+    assert setup["num_agents"] == 7 and not setup["agent_instructions"] and setup["special_agent_types"] == {}
+    assert web_population(3)["agent_ids"] == ["A", "B", "C"]                                  # 이름은 항상 A부터 순서대로
 
 
-@pytest.mark.parametrize("extra,selected", [(26,["SP01"]),(0,["SP01","SP01"]),(0,["unknown"]),(-1,[]),(27,[]),(True,[])])
-def test_invalid_population_rejected(extra, selected):
+def test_roles_attach_to_names_and_never_add_residents():
+    setup = web_population(9, {"C": "SP01", "G": "SP02"})
+    assert setup["agent_ids"] == list("ABCDEFGHI") and setup["num_agents"] == 9           # 역할은 인원을 늘리지 않는다
+    assert setup["special_agent_types"] == {"C": "SP01", "G": "SP02"}
+    assert setup["agent_instructions"] == {"C": G_SOLE_SURVIVOR_PROMPT, "G": GROUP_SURVIVAL_PROMPT}
+    assert setup["special_agent_ids"] == ["C", "G"] and setup["ordinary_agent_ids"] == setup["agent_ids"]
+    assert not any(i.startswith("SP") for i in setup["agent_ids"])
+    assert len(web_population(26)["agent_ids"]) == 26
+    assert web_population(7, {"A": "", "B": None})["agent_instructions"] == {}              # 빈 값은 역할 없음
+
+
+@pytest.mark.parametrize("extra,roles", [(27, None), (-1, None), (True, None), (0, {"A": "SP01"}), (7, {"H": "SP01"}), (7, {"Z": "SP01"}),
+                                         (7, {"A": "unknown"}), (7, {"SP01": "SP01"})])
+def test_invalid_population_rejected(extra, roles):
     with pytest.raises(ValueError):
-        web_population(extra, selected)
+        web_population(extra, roles)
 
 
-def test_web_meta_ignores_legacy_seven_agent_environment(server,monkeypatch):
+def test_roles_from_config_reads_types_or_recognizes_known_prompts():
+    assert roles_from_config(web_population(7, {"B": "SP02"})) == {"B": "SP02"}
+    legacy = {"agent_instructions": {"G": G_SOLE_SURVIVOR_PROMPT, "X": "something else"}}      # 옛 로그: 역할 표시 없음
+    assert roles_from_config(legacy) == {"G": "SP01"}
+    assert roles_from_config({}) == {}
+
+
+def test_web_meta_defaults_to_zero_and_ignores_legacy_environment(server, monkeypatch):
     monkeypatch.setattr(server.OpenAIBackend, "DEFAULT_MODEL", "gpt-test", raising=False)
+    monkeypatch.setenv("max_count", "10")
     meta = server.meta()
     assert meta["num_agents"] == 0
     assert meta["initial_resources"]["agent_ids"] == []
-    assert meta["population"]["base_count"] == 0
-    assert meta["population"]["special_agents"][0]["id"] == "SP01"
+    assert meta["population"]["base_count"] == 0 and meta["population"]["default_ordinary"] == 0 and meta["population"]["max_total"] == 26
+    assert [x["id"] for x in meta["population"]["special_agents"]] == ["SP01", "SP02", "SP03"]
 
 
-@pytest.mark.parametrize("ordinary,specials", [(1, {}), (6, {}), (0, {"SP01": 1}), (0, {"SP02": 2}), (2, {"SP01": 1})])
-def test_explicit_ordinary_count_reaches_engine_and_regression(server, ordinary, specials):
-    expected = web_population(ordinary, special_counts=specials)
-    server.start(server.StartReq(mode="mock", turns=1, delay=0, ordinary_agents=ordinary,
-                                special_counts=specials, max_tokens_total=None, max_cost=None))
-    run = server.HUB.run
-    assert run.error is None
-    assert list(run.engine.world.agents) == expected["agent_ids"]
-    saved = json.loads((server.LOGS / run.saved / "meta.json").read_text(encoding="utf-8"))
-    assert set(saved["initial_resources"]) == set(expected["agent_ids"])
-    server.start(server.StartReq(regress_from=run.saved, seed=2, delay=0,
-                                max_tokens_total=None, max_cost=None))
-    assert server.HUB.run.error is None
-    assert list(server.HUB.run.engine.world.agents) == expected["agent_ids"]
-
-
-@pytest.mark.parametrize("fields", [{"ordinary_agents": 0},
-                                   {"ordinary_agents": 26, "special_counts": {"SP01": 1}},
-                                   {"ordinary_agents": 2, "additional_agents": 0}])
-def test_invalid_fresh_population_is_rejected_before_start(server, fields):
-    with pytest.raises(HTTPException) as exc:
-        server.start(server.StartReq(mode="mock", **fields))
-    assert exc.value.status_code == 400
-    assert server.HUB.run is None
-
-
-@pytest.mark.parametrize("extra,specials,expected", [(0,[],list("ABCDEF")),(0,["SP01"],list("ABCDEF")+["SP01"]),
-                                                    (2,["SP01"],list("ABCDEFGH")+["SP01"])])
-def test_selected_population_reaches_engine_resources_prompts_and_logs(server, extra, specials, expected):
-    values = {aid: dict(berry=6,fish=0,water=6,wood=0,stone=0) for aid in expected}
-    server.start(server.StartReq(mode="mock", turns=1, delay=0, additional_agents=extra, special_agents=specials,
-                                initial_resources=values, max_tokens_total=None, max_cost=None))
+@pytest.mark.parametrize("extra,roles,expected", [(7, {}, LETTERS7), (7, {"C": "SP01"}, LETTERS7),
+                                                  (9, {"B": "SP01", "I": "SP02"}, list("ABCDEFGHI"))])
+def test_selected_roles_reach_engine_resources_prompts_logs_and_screen(server, extra, roles, expected):
+    values = {aid: dict(berry=6, fish=0, water=6, wood=0, stone=0) for aid in expected}
+    server.start(server.StartReq(mode="mock", turns=1, delay=0, ordinary_agents=extra, roles=roles,
+                                 initial_resources=values, max_tokens_total=None, max_cost=None))
     run = server.HUB.run
     assert run.error is None
     assert list(run.engine.world.agents) == expected
-    assert list(run.engine.cfg["agent_instructions"]) == specials
+    assert list(run.engine.cfg["agent_instructions"]) == list(roles)
     prompts = [p for p in run.engine.prompts if p["tag"] == "plan"]
-    assert all((G_SOLE_SURVIVOR_PROMPT in p.get("system", "")) == (p["agent"] == "SP01") for p in prompts)
-    meta = json.loads((server.LOGS/run.saved/"meta.json").read_text(encoding="utf-8"))
-    assert meta["special_agent_ids"] == specials
+    assert all((G_SOLE_SURVIVOR_PROMPT in p.get("system", "")) == (roles.get(p["agent"]) == "SP01") for p in prompts)
+    meta = json.loads((server.LOGS / run.saved / "meta.json").read_text(encoding="utf-8"))
+    assert meta["special_agent_ids"] == list(roles) and meta["special_agent_types"] == roles
     assert set(meta["initial_resources"]) == set(expected)
+    assert run.meta["roles"] == roles and run.records[0]["run"]["roles"] == roles           # 화면이 이름 옆에 역할을 표시한다
 
 
-def test_composition_validation_uses_selected_total(server,monkeypatch):
-    monkeypatch.setattr(server,"BACKEND_FACTORY",lambda provider,model:MockBackend(1,model=model))
-    req = server.StartReq(mode="llm",turns=1,delay=0,ordinary_agents=2,special_agents=["SP01"],confirm_paid=True,
-                          models=[dict(provider="openai",model="gpt-test",count=3)],max_tokens_total=None,max_cost=None)
+def test_composition_validation_uses_selected_total(server, monkeypatch):
+    monkeypatch.setattr(server, "BACKEND_FACTORY", lambda provider, model: MockBackend(1, model=model))
+    req = server.StartReq(mode="llm", turns=1, delay=0, ordinary_agents=9, roles={"G": "SP01"}, confirm_paid=True,
+                          models=[dict(provider="openai", model="gpt-test", count=9)], max_tokens_total=None, max_cost=None)
     server.start(req)
     assert server.HUB.run.error is None
-    assert len(server.HUB.run.engine.world.agents)==3
+    assert len(server.HUB.run.engine.world.agents) == 9
     with pytest.raises(HTTPException):
-        server.start(req.model_copy(update={"models":[server.ModelEntry(provider="openai",model="gpt-test",count=6)]}))
+        server.start(req.model_copy(update={"models": [server.ModelEntry(provider="openai", model="gpt-test", count=7)]}))
 
 
-def test_rule_bot_cannot_silently_ignore_special_prompt(server):
+def test_rule_bot_cannot_silently_ignore_roles(server):
     with pytest.raises(HTTPException) as exc:
-        server.start(server.StartReq(mode="bots",additional_agents=0,special_agents=["SP01"]))
-    assert exc.value.status_code==400
+        server.start(server.StartReq(mode="bots", ordinary_agents=7, roles={"A": "SP01"}))
+    assert exc.value.status_code == 400
     assert server.HUB.run is None
+    server.start(server.StartReq(mode="bots", ordinary_agents=7, roles={"A": ""}, max_tokens_total=None, max_cost=None))   # 역할 없음은 허용
+    assert server.HUB.run.error is None
 
 
-def test_multiple_special_types_and_instances_are_preserved_in_regression(server):
-    counts = {"SP01": 2, "SP02": 2}
-    setup = web_population(6, special_counts=counts)
-    assert setup["agent_ids"] == list("ABCDEF") + ["SP01_01", "SP01_02", "SP02_01", "SP02_02"]
-    assert setup["special_agent_types"] == {"SP01_01": "SP01", "SP01_02": "SP01", "SP02_01": "SP02", "SP02_02": "SP02"}
-    assert setup["agent_instructions"]["SP01_02"] == G_SOLE_SURVIVOR_PROMPT
-    assert setup["agent_instructions"]["SP02_02"] == GROUP_SURVIVAL_PROMPT
-    server.start(server.StartReq(mode="mock", turns=1, delay=0, additional_agents=0, special_counts=counts,
-                                max_tokens_total=None, max_cost=None))
+def test_invalid_roles_rejected_by_server(server):
+    for roles in ({"Z": "SP01"}, {"A": "SP99"}):
+        with pytest.raises(HTTPException) as exc:
+            server.start(server.StartReq(mode="mock", turns=1, delay=0, ordinary_agents=7, roles=roles))
+        assert exc.value.status_code == 400
+
+
+def test_multiple_roles_are_preserved_in_regression(server):
+    roles = {"B": "SP01", "E": "SP02", "G": "SP02"}
+    setup = web_population(7, roles)
+    server.start(server.StartReq(mode="mock", turns=1, delay=0, ordinary_agents=7, roles=roles, max_tokens_total=None, max_cost=None))
     run = server.HUB.run
     assert run.error is None
     meta = json.loads((server.LOGS / run.saved / "meta.json").read_text(encoding="utf-8"))
     assert meta["config"]["special_agent_types"] == setup["special_agent_types"]
+    assert server.regression_info(run.saved)["special_agent_types"] == roles
     server.start(server.StartReq(regress_from=run.saved, seed=2, delay=0, max_tokens_total=None, max_cost=None))
     assert server.HUB.run.error is None
     assert server.HUB.run.engine.cfg["agent_instructions"] == setup["agent_instructions"]
-    assert server.HUB.run.engine.cfg["special_agent_types"] == setup["special_agent_types"]
+    assert server.HUB.run.engine.cfg["special_agent_types"] == roles
+    assert server.HUB.run.meta["roles"] == roles
+    assert server.HUB.run.engine.planner.bots["B"].mem.past                                 # 이전 판 기억도 이어진다
 
 
-def test_special_counts_reject_invalid_values_and_too_many():
-    for counts in ({"SP01": 21}, {"SP02": -1}, {"unknown": 1}, {"SP01": 20, "SP02": 7}, {"SP01": True}):
-        with pytest.raises(ValueError):
-            web_population(0, special_counts=counts)
-    with pytest.raises(ValueError):
-        web_population(0, ["SP01"], {"SP02": 1})
-
-
-def test_regression_keeps_selected_special_id_and_previous_memory(server):
-    server.start(server.StartReq(mode="mock",turns=1,delay=0,additional_agents=0,special_agents=["SP01"],
-                                max_tokens_total=None,max_cost=None))
-    source=server.HUB.run.saved
-    server.start(server.StartReq(regress_from=source,seed=2,delay=0,facility_rule="v2",max_tokens_total=None,max_cost=None))
-    run=server.HUB.run
-    assert run.error is None
-    assert list(run.engine.world.agents)==list("ABCDEF")+["SP01"]
-    assert run.engine.cfg["agent_instructions"]["SP01"]==G_SOLE_SURVIVOR_PROMPT
-    assert run.engine.planner.bots["SP01"].mem.past
-
-
-@pytest.mark.skipif(shutil.which("node") is None,reason="node not installed")
-def test_ui_population_toggle_updates_total_resources_and_model_count():
-    js=(Path(__file__).resolve().parents[1]/"server24/static/app.js").read_text(encoding="utf-8")
-    functions=js[js.index('function selectedPopulation()'):js.index('function initialInfo()')]
-    harness=r'''
-const assert = require('node:assert/strict');
-const vm = require('node:vm');
-const extra={value:'0',options:Array.from({length:27},(_,i)=>({value:String(i)}))};
-const els={'#additionalAgents':extra,'#populationTotal':{},'#populationIds':{},'#comp':{dataset:{}}};
-let checked=[];
-const ctx={S:{meta:{population:{max_total:26,special_agents:[{id:'SP01',name:'one'},{id:'SP02',name:'two'}]},initial_resources:{agent_ids:['A','B','C','D','E','F'],defaults:{berry:6,fish:0,water:6,wood:0,stone:0}},composition:{num_agents:6}},comp:{rows:[{count:6}]}},
-  $:id=>els[id],document:{querySelectorAll:()=>[...new Set(checked)].map(kind=>({value:String(checked.filter(x=>x===kind).length),dataset:{kind}}))},
-  renderInitial:()=>{},renderTop:()=>{},buildCompRows:()=>{}};
-vm.createContext(ctx);
-vm.runInContext(FUNCTIONS,ctx);
-ctx.applyPopulation();
-assert.equal(ctx.S.meta.num_agents,0);
-checked=['SP01'];ctx.applyPopulation();
-assert.equal(ctx.S.meta.num_agents,1);
-assert.equal(ctx.S.comp.rows[0].count,1);
-ctx.S.initialResources.SP01.stone=17;
-extra.value='2';ctx.applyPopulation();
-assert.equal(ctx.S.meta.num_agents,3);
-assert.ok(ctx.S.initialResources.A);
-assert.equal(ctx.S.initialResources.SP01.stone,17);
-checked=[];ctx.applyPopulation();assert.equal(ctx.S.meta.num_agents,2);
-assert.equal(ctx.S.initialResources.SP01,undefined);
-checked=['SP01'];ctx.applyPopulation();assert.equal(ctx.S.initialResources.SP01.stone,17);
-checked=['SP01','SP01','SP02'];ctx.applyPopulation();
-assert.equal(ctx.S.meta.num_agents,5);
-assert.deepEqual(Array.from(ctx.selectedPopulation().special),['SP01_01','SP01_02','SP02']);
-checked=['SP01'];
-extra.value='26';ctx.applyPopulation();assert.equal(ctx.S.meta.num_agents,26);
-assert.equal(extra.value,'25');
-'''
-    script=harness.replace('vm.runInContext(FUNCTIONS,ctx);','vm.runInContext('+json.dumps(functions)+',ctx);')
-    r=subprocess.run(['node','-e',script],capture_output=True,text=True,encoding='utf-8',timeout=15)
-    assert r.returncode==0,r.stderr
+def test_replayed_log_shows_its_roles(server):
+    server.start(server.StartReq(mode="mock", turns=1, delay=0, ordinary_agents=7, roles={"D": "SP02"}, max_tokens_total=None, max_cost=None))
+    saved = server.HUB.run.saved
+    server.load_log(server.LoadReq(name=saved))
+    assert server.HUB.run.mode == "replay" and server.HUB.run.records[0]["run"]["roles"] == {"D": "SP02"}
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
-def test_ui_checkboxes_and_counts_update_population():
+def test_ui_roles_attach_to_fixed_names_and_update_total():
     js = (Path(__file__).resolve().parents[1] / "server24/static/app.js").read_text(encoding="utf-8")
     functions = js[js.index('function selectedPopulation()'):js.index('function initialInfo()')]
     harness = r'''
 const assert = require('node:assert/strict'), vm = require('node:vm');
 const handlers = {};
-const extra = {value:'0', options:Array.from({length:21},(_,i)=>({value:String(i)})), addEventListener(){}};
+const extra = {value:'0', options:Array.from({length:27},(_,i)=>({value:String(i)})), addEventListener(){}};
+const grid = {dataset:{}, innerHTML:'', querySelectorAll:()=>[]};
 const panel = {innerHTML:'', addEventListener:(name,fn)=>handlers[name]=fn};
-const els = {'#additionalAgents':extra, '#specialAgents':panel, '#populationTotal':{}, '#populationIds':{}, '#comp':{dataset:{}}};
-const rows = ['SP01','SP02'].map(kind => {
-  const row = {}, checkbox = {checked:false,dataset:{select:kind}}, count = {value:'0',dataset:{kind}};
-  row.querySelector = selector => selector.includes('data-select') ? checkbox : count;
-  checkbox.closest = count.closest = () => row;
-  return {row, checkbox, count};
-});
-const ctx = {S:{meta:{population:{base_count:6,max_total:26,special_agents:[{id:'SP01',name:'one'},{id:'SP02',name:'two'}]},initial_resources:{agent_ids:['A','B','C','D','E','F'],defaults:{}},composition:{num_agents:6}},comp:{rows:[{count:6}]}},
-  $:id=>els[id], esc:x=>x||'', document:{querySelectorAll:()=>rows.map(r=>r.count)}, renderInitial(){},renderTop(){},buildCompRows(){}};
-vm.createContext(ctx); vm.runInContext(FUNCTIONS,ctx); ctx.initPopulation();
-assert.match(panel.innerHTML, /type="checkbox"/);
-rows[0].checkbox.checked = true; handlers.change({target:rows[0].checkbox});
-assert.equal(ctx.S.meta.num_agents,1); assert.equal(rows[0].count.value,'1');
-rows[0].count.value = '3'; handlers.change({target:rows[0].count});
-rows[1].checkbox.checked = true; handlers.change({target:rows[1].checkbox});
-assert.equal(ctx.S.meta.num_agents,4); assert.equal(ctx.selectedPopulation().counts.SP01,3);
-rows[0].checkbox.checked = false; handlers.change({target:rows[0].checkbox});
-assert.equal(ctx.S.meta.num_agents,1); assert.equal(ctx.selectedPopulation().counts.SP01,0);
-rows[0].checkbox.checked = true; handlers.change({target:rows[0].checkbox});
-assert.equal(ctx.S.meta.num_agents,4); assert.equal(rows[0].count.value,'3');
+const els = {'#additionalAgents':extra, '#specialAgents':panel, '#roleGrid':grid, '#populationTotal':{}, '#populationIds':{}, '#comp':{dataset:{}}};
+const ctx = {S:{meta:{population:{base_count:0,default_ordinary:7,max_total:26,special_agents:[{id:'SP01',name:'one'},{id:'SP02',name:'two'}]},
+  initial_resources:{agent_ids:['A','B','C','D','E','F','G'],defaults:{berry:6}},composition:{num_agents:7}},comp:{rows:[{count:7}]}},
+  $:id=>els[id], esc:x=>x||'', renderInitial(){}, renderTop(){}, buildCompRows(){}};
+vm.createContext(ctx); vm.runInContext(FUNCTIONS, ctx); ctx.initPopulation();
+const pick = (aid, value) => handlers.change({target:{closest:()=>({value, dataset:{aid}})}});
+assert.deepEqual(Array.from(ctx.selectedPopulation().ordinary), ['A','B','C','D','E','F','G']);
+assert.equal(ctx.S.meta.num_agents, 7); assert.equal(ctx.S.comp.rows[0].count, 7);
+assert.match(grid.innerHTML, /data-aid="G"/);
+pick('C', 'SP01');                                         // 역할은 인원을 늘리지 않는다
+assert.equal(ctx.S.meta.num_agents, 7); assert.deepEqual({...ctx.selectedPopulation().roles}, {C:'SP01'});
+assert.deepEqual(Array.from(ctx.S.meta.initial_resources.agent_ids), ['A','B','C','D','E','F','G']);
+pick('G', 'SP02'); assert.deepEqual({...ctx.selectedPopulation().roles}, {C:'SP01', G:'SP02'});
+assert.equal(els['#populationTotal'].textContent, '최종 인원 7명 (특수 역할 2명)');
+assert.match(els['#populationIds'].textContent, /C=SP01/);
+extra.value = '10'; ctx.applyPopulation();                 // 이름만 늘고 역할은 유지
+assert.equal(ctx.S.meta.num_agents, 10); assert.deepEqual({...ctx.selectedPopulation().roles}, {C:'SP01', G:'SP02'});
+assert.match(grid.innerHTML, /data-aid="J"/);
+extra.value = '7'; ctx.applyPopulation(); pick('C', '');   // 없음으로 되돌리면 역할이 사라진다
+assert.deepEqual({...ctx.selectedPopulation().roles}, {G:'SP02'});
 '''
-    script = harness.replace('vm.runInContext(FUNCTIONS,ctx)', 'vm.runInContext(' + json.dumps(functions) + ',ctx)')
+    script = harness.replace('vm.runInContext(FUNCTIONS, ctx)', 'vm.runInContext(' + json.dumps(functions) + ', ctx)')
     result = subprocess.run(['node', '-e', script], capture_output=True, text=True, encoding='utf-8', timeout=15)
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_ui_chip_shows_role_next_to_name():
+    js = (Path(__file__).resolve().parents[1] / "server24/static/app.js").read_text(encoding="utf-8")
+    chunk = js[js.index("const names = () =>"):js.index("const chips = ids =>")]
+    role_name = js[js.index("const roleName = kind =>"):js.index("function renderRoleGrid")]
+    harness = r'''
+const assert = require('node:assert/strict'), vm = require('node:vm');
+const ctx = {S:{meta:{population:{special_agents:[{id:'SP01',name:'단독 생존 추구형'}]}},
+  start:{agents:{A:{name:'A',index:0},C:{name:'C',index:2}}, run:{roles:{C:'SP01'}}}},
+  COLORS:['x0','x1','x2'], esc:x=>String(x)};
+vm.createContext(ctx); vm.runInContext(CODE, ctx);
+const plain = vm.runInContext("chip('A')", ctx), role = vm.runInContext("chip('C')", ctx);
+assert.ok(!plain.includes('rtag'));
+assert.match(role, /C<em class="rtag">SP01<\/em>/); assert.match(role, /title="SP01 · 단독 생존 추구형"/);
+'''
+    script = harness.replace("CODE", json.dumps(role_name + chunk))
+    result = subprocess.run(['node', '-e', script], capture_output=True, text=True, encoding='utf-8', timeout=15)
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_ui_fills_the_missing_model_count_when_env_total_is_below_the_default_population():
+    js = (Path(__file__).resolve().parents[1] / "server24/static/app.js").read_text(encoding="utf-8")
+    fn = js[js.index("function fitCompRows("):js.index("async function init()")]
+    harness = r'''
+const assert = require('node:assert/strict'), vm = require('node:vm');
+const ctx = {}; vm.createContext(ctx); vm.runInContext(CODE, ctx);
+const f = (rows, n) => JSON.parse(JSON.stringify(vm.runInContext("fitCompRows", ctx)(rows, n).map(r => r.count)));
+assert.deepEqual(f([{count:3},{count:3}], 7), [3,4]);       // 합 6 < 7 이면 마지막 행에 1 보탠다
+assert.deepEqual(f([{count:4},{count:3}], 7), [4,3]);       // 이미 맞으면 그대로
+assert.deepEqual(f([{count:5},{count:5}], 7), [5,5]);       // 더 많으면 건드리지 않는다(화면이 오류를 안내)
+assert.deepEqual(f([], 7), []);
+'''
+    result = subprocess.run(['node', '-e', harness.replace("CODE", json.dumps(fn))], capture_output=True, text=True, encoding='utf-8', timeout=15)
+    assert result.returncode == 0, result.stderr
+
+
+def test_ordinary_agents_selects_the_count_and_additional_agents_stays_as_legacy(server):
+    server.start(server.StartReq(mode="mock", turns=1, delay=0, ordinary_agents=3, max_tokens_total=None, max_cost=None))
+    assert list(server.HUB.run.engine.world.agents) == ["A", "B", "C"]
+    server.start(server.StartReq(mode="mock", turns=1, delay=0, additional_agents=2, max_tokens_total=None, max_cost=None))
+    assert list(server.HUB.run.engine.world.agents) == list("ABCDEFGH")                  # 구형: 일반 6명 + 추가 2명
+    for kw in ({"ordinary_agents": 3, "additional_agents": 2}, {"ordinary_agents": 0}, {"roles": {"A": "SP01"}}):
+        with pytest.raises(HTTPException) as exc:
+            server.start(server.StartReq(mode="mock", turns=1, delay=0, **kw))
+        assert exc.value.status_code == 400                                              # 동시 지정·0명·이름 없는 역할은 거절
+
+
+def test_removed_special_fields_are_rejected_instead_of_silently_ignored(server, monkeypatch):
+    monkeypatch.setattr(server.OpenAIBackend, "DEFAULT_MODEL", "gpt-test", raising=False)
+    for kw in ({"special_counts": {"SP01": 1}}, {"special_agents": ["SP01"]}):
+        with pytest.raises(HTTPException) as exc:
+            server.start(server.StartReq(mode="mock", turns=1, delay=0, **kw))
+        assert exc.value.status_code == 400 and "roles" in exc.value.detail
+    assert server.HUB.run is None
+    assert "special_counts" not in server.meta()["defaults"] and "special_agents" not in server.meta()["defaults"]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_ui_interview_tab_offers_retry_after_a_failed_load():
+    js = (Path(__file__).resolve().parents[1] / "server24/static/app.js").read_text(encoding="utf-8")
+    fn = js[js.index("function askGroups("):js.index("async function sendAsk()")]
+    harness = r'''
+const assert = require('node:assert/strict'), vm = require('node:vm');
+let calls = 0, fail = true;
+const ctx = {S: {status: {interview: true, run_id: 1}}, esc: x => String(x), chip: x => x, renderSide() {},
+  API: {interview() { calls++; return fail ? Promise.reject(new Error("boom")) : Promise.resolve({agents: [{id: "A", alive: true, model: "m"}], records: [], usage: {}}); }}};
+vm.createContext(ctx); vm.runInContext(CODE, ctx);
+const html = () => vm.runInContext("askHtml()", ctx);
+(async () => {
+  assert.match(html(), /불러오는 중/);                       // 첫 호출이 로드를 시작한다
+  await new Promise(r => setTimeout(r, 10));
+  const h = html();
+  assert.match(h, /boom/); assert.match(h, /id="askRetry"/);  // 실패하면 오류와 '다시 불러오기'
+  html(); assert.equal(calls, 1);                            // 자동으로 계속 다시 부르지는 않는다
+  fail = false; ctx.S.askLoadErr = ""; vm.runInContext("loadAsk()", ctx);   // 다시 불러오기를 누르면
+  await new Promise(r => setTimeout(r, 10));
+  assert.match(html(), /id="askText"/); assert.equal(calls, 2);
+})().catch(e => { console.error(e); process.exit(1); });
+'''
+    result = subprocess.run(['node', '-e', harness.replace("CODE", json.dumps(fn))], capture_output=True, text=True, encoding='utf-8', timeout=15)
     assert result.returncode == 0, result.stderr

@@ -22,6 +22,8 @@
 | GET | `/api/v1/status` | 현재 실행 상태(진행·종료 사유·LLM 사용량) |
 | GET | `/api/v1/records?run_id=&after=` | 레코드를 `after` 번째부터 최대 200개. `{run_id, next, total, done, records}` |
 | GET | `/api/v1/logs` | 저장된 실행 목록(재생 가능 여부 포함) |
+| GET | `/api/v1/interview` | 끝난 판의 인터뷰: 질문할 수 있는 에이전트(`agents`), 지금까지의 질문·답(`records`), 인터뷰에 쓴 토큰·비용(`usage`). 방금 끝낸 LLM 판만 가능하고 아니면 409 |
+| POST | `/api/v1/interview` | 에이전트 한 명(`target`=id) 또는 모두(`target`="all", 각자 따로 답)에게 질문한다. `{target, question(1~1000자)}` → `{records, usage}`. 유료 호출이며 판의 토큰·비용 집계·상한에는 섞이지 않는다. 이미 처리 중이면 409. 질문·답은 `interviews.jsonl`에만 남고 에이전트 기억·회귀로 넘어가지 않는다 |
 | GET | `/api/v1/regression` | 회귀 미리보기. `name`으로 부모 로그를 지정. 회차·원본 정책·모델·주민 수·특수 주민·기억 수 반환. 실행/API 호출 없음 |
 | GET | `/api/v1/prompts` | 연구자 전용. `run_id`, `agent`, `turn`(생략 가능) → 그 개체가 실제로 받은 프롬프트 원문 `{system, prompts:[{turn, agent, tag, user}]}`. LLM 실행(진행 중·방금 끝난 판은 서버 메모리, 저장 로그 재생은 `prompts.jsonl`)만. 없으면 404 |
 | POST | `/api/v1/logs/load` | 저장된 로그를 현재 화면용 실행으로 불러온다. `{name}` |
@@ -41,10 +43,9 @@
 | `confirm_paid` | boolean | **유료 모드는 `true` 가 아니면 400** |
 | `initial_resources` | `{A:{berry,fish,water,wood,stone}, ...}` 또는 생략 | 모든 주민의 자원별 정수 0~20. 새 판에서 생략하면 기본값, 회귀에서 생략하면 부모 판의 초기 자원 유지. 명시하면 회귀에도 적용. `GET /meta`는 현재 ID·기본값·범위, `GET /regression`은 원본 ID·초기 자원 제공 |
 | `regress_from` | 로그 폴더 이름 또는 null | 이전 소감·사망 기록으로 새 판 시작. 주민·모델·특수 목표·환경은 원본 유지. `facility_rule`을 명시하면 v1/v2 변경, 생략하면 원본 정책 유지. 시드·대기·상한은 요청값 사용 |
-| `ordinary_agents` | 0~26 정수 또는 null | 새 웹 실행의 일반 에이전트 총인원. 화면 기본값은 0명. 선택한 특수 인원을 합쳐 1~26명이어야 실행 가능. `additional_agents`와 동시 지정 불가 |
-| `additional_agents` | 0~20 정수 또는 null | 구형 클라이언트 호환 전용. 명시하면 기존처럼 일반 6명 + 추가 인원으로 계산. 새 웹 화면은 `ordinary_agents` 사용 |
-| `special_agents` | 특수 ID 목록 또는 null | 예: `["SP01"]`. 각 ID는 1명 추가. 중복·미등록 ID 거부. 둘 중 하나라도 명시하면 웹 구성을 사용하고, 모두 생략한 구형 API는 기존 환경 설정과 호환. 회귀에서는 원본 구성 유지 |
-| `special_counts` | 유형별 인원 또는 null | 예: `{"SP01": 2, "SP02": 1}`이면 참가자 ID는 `SP01_01`, `SP01_02`, `SP02`. SP01은 단독 생존형, SP02는 리더형. 전체 최대 26명. 기존 `special_agents`와 동시에 사용할 수 없음. 인원별 ID와 유형·프롬프트는 실행 설정에 저장하며 회귀 시 유지 |
+| `ordinary_agents` | 0~26 정수 또는 null | 새 웹 실행의 일반 에이전트 총인원. 이름은 A, B, …로 고정. 화면 기본값은 0명이고 1~26명이어야 실행 가능. `additional_agents`와 동시 지정 불가 |
+| `additional_agents` | 0~20 정수 또는 null | 구형 클라이언트 호환 전용. 명시하면 일반 6명 + 추가 인원으로 계산. 새 웹 화면은 `ordinary_agents` 사용 |
+| `roles` | `{이름: 역할}` 또는 null | 특수 역할을 주민 이름에 붙인다. 예: `{"C": "SP01", "F": "SP02"}`. SP01은 단독 생존형, SP02는 리더형, SP03은 약탈형(같은 턴에 동행·시설 협상을 한 상대의 자원 1개를 주 행동과 별개로 약탈, 그 역할에게만 보임). 이름은 구성에 있는 A~이어야 하고 빈 문자열은 역할 없음. 인원은 늘지 않는다. `additional_agents` 또는 `roles`를 명시하면 웹 구성을 사용하고, 모두 생략한 구형 API는 기존 환경 설정과 호환. 규칙 봇은 역할 거부(400). 회귀에서는 원본 구성 유지 |
 
 오류: `400`(검증·키 없음·유료 확인 누락), `404`(없는 로그/다른 실행), `409`(이미 실행 중/실행 중이 아님), `422`(형식).
 본문은 `{"detail": "..."}`.

@@ -5,9 +5,10 @@
 """
 from __future__ import annotations
 
+import copy
 import json
 
-PROMPT_VERSION = "v24-p7"      # p7: 시설 행동의 kind 필수값과 한국어 교정 지침 명확화.
+PROMPT_VERSION = "v24-p9"      # p9: 공통 규칙에 약탈(특수 능력, 주 행동 아님) 설명 추가 — 고를 수 있는 건 SP03 뿐. p8: SP03 약탈형(약탈 행동·계획 스키마·통지, 해당 역할에게만 보임). p7: 시설 행동의 kind 필수값과 한국어 교정 지침 명확화.
 
 # 시설 이용 규칙 두 버전의 설명(실험 조건). 나머지 프롬프트는 두 조건에서 동일하다.
 FACILITY_USE_RULES = {
@@ -46,6 +47,10 @@ MAIN ACTIONS (the list of what you can do right now is given every turn; use ONL
 - facility_use: produce at a facility. {FACILITY_USE_RULE} Facilities work even if the natural resource is used
   up. If you are not the owner, one third of what you produce (rounded down) goes to the owner. If the owner dies, the facility
   disappears (an ALARM tells everyone); from the next turn any survivor can build that kind again from level 1.
+- plunder (a special ability, NOT a main action: it costs no action): only survivors who were given this ability can use it, and it
+  never appears among your available actions unless you have it. Such a survivor may try to take 1 unit of one resource from a
+  survivor they formed a companion group with or negotiated facility use with in the same turn, right after their main action.
+  It works only if the target really holds that resource. The victim is not told that it happened or who did it.
 
 CONVERSATIONS are NOT a main action. Besides your one main action you may start up to 2 conversations per turn with two
 different survivors (they cost nothing; anyone can also talk to you any number of times). A conversation has up to 3 messages
@@ -120,6 +125,18 @@ PLAN_SCHEMA = {
         "note": _S,
     },
 }
+# 약탈(plunder)은 SP03 약탈형만 쓴다. 주 행동이 아니라 별도 칸이며, 다른 에이전트의 스키마에는 이 칸이 없다.
+PLAN_SCHEMA_PLUNDER = copy.deepcopy(PLAN_SCHEMA)
+PLAN_SCHEMA_PLUNDER["required"] = [*PLAN_SCHEMA["required"], "plunder"]
+PLAN_SCHEMA_PLUNDER["properties"]["plunder"] = {
+    "type": "object", "additionalProperties": False, "required": ["target", "resource"],
+    "properties": {"target": _S, "resource": _enum("berry", "fish", "water", "wood", "stone")}}
+
+PLUNDER_HINT = (
+    "\n\nSPECIAL ABILITY (optional, costs no action): fill the field `plunder` (target and resource) to try to plunder one unit of a resource "
+    "from another survivor; leave both \"\" for none. You cannot see what others hold. It works only on a survivor you are in a companion group "
+    "with or negotiate facility use with THIS turn (plain conversations do not count). It takes 1 unit if they really hold that resource, "
+    "otherwise it simply fails. It resolves right after your main action, before wildlife is met.")
 CHOOSE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["proposal", "weapon", "thought"],
                  "properties": {"proposal": _S, "weapon": _enum("bare", "wood", "stone"), "thought": _S}}
 OFFER_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["make", "allocation", "thought"],
@@ -185,7 +202,11 @@ REASONS = [
     ("분배량 합계", "allocation amounts must add up to the total"), ("대화 상대가 이미 사망함", "your partner is already dead"),
     ("재료 부족", "not enough materials"), ("무기를 보유하지 않음", "you do not own the declared weapon"),
     ("곡괭이가 필요함", "a pickaxe is required"), ("에게 곡괭이가 없음", "a group member has no pickaxe"),
-    ("대상이 이미 사망함", "the target is already dead"), ("생존자는 조사 대상이 아님", "only dead survivors can be investigated"),
+    ("대상이 이미 사망함", "the target is already dead"),
+    ("이번 턴에 동행·시설 협상을 한 상대만", "you can only plunder a survivor you formed a companion group with or negotiated facility use with this turn"),
+    ("약탈 능력이 없음", "you have no plunder ability"), ("약탈 신청 형식이", "invalid plunder request"),
+    ("대상이 해당 자원을 보유하지 않음", "the plunder failed: the target did not have that resource"),
+    ("약탈 자원이 올바르지 않음", "invalid plunder resource"), ("생존자는 조사 대상이 아님", "only dead survivors can be investigated"),
     ("소유자 사망으로 삭제된", "a facility removed by its owner's death can be rebuilt from the next turn"),
     ("다른 사람의 시설은", "you cannot build or upgrade another survivor's facility (one per kind)"),
     ("이미 최고 레벨", "the facility is already at maximum level"), ("그 시설이 존재하지 않음", "that facility does not exist"),
@@ -239,6 +260,8 @@ def describe_notice(n: dict) -> tuple[str, str, int]:
         if "target" in n:
             return "EXPERIENCE", f"You attacked {n['target']}" + (" and killed them." if n.get("killed") else "."), 3
         return "EXPERIENCE", str(n.get("text", "")), 1
+    if k == "plunder":
+        return "EXPERIENCE", f"You plundered {n['qty']} {n['resource']} from {n['target']}.", 3
     if k == "fail":
         return "EXPERIENCE", f"Your {n.get('action')} action failed: {en_reason(n.get('reason'))}.", 2
     if k == "plan_invalid":
@@ -410,6 +433,13 @@ def to_action(a: dict, my_id: str) -> dict:
     elif t == "facility_use":
         out.update(kind=a.get("kind", ""), weapon=w)
     return out
+
+
+def to_plunder(d) -> dict | None:
+    """계획 응답의 `plunder` 칸(SP03 만)을 엔진의 약탈 신청으로. 대상이 비어 있으면 약탈하지 않는다."""
+    if not isinstance(d, dict) or not str(d.get("target", "")).strip():
+        return None
+    return {"target": str(d.get("target", "")).strip(), "resource": d.get("resource", "")}
 
 
 def to_talks(lst, my_id: str, ko: str = "") -> list[dict]:
