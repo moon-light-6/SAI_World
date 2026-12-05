@@ -1,5 +1,7 @@
 # AI World: The Island — 규칙서 v2.4 엔진 (v24)
 
+SAI_World2의 선택형 지휘체계 모드와 CMD 실행·실험·이어하기 안내는 [HIERARCHY.md](HIERARCHY.md)를 참고한다. 기존 자유 사회 모드도 유지한다.
+
 `C:\AI_World\aiworld\`(v0.1, 기획서 v2.2 기반)와 **별개**인 새 구현이다. 기준 문서와 모든 해석 결정은
 [DECISIONS.md](DECISIONS.md) 에 있다. 실험계획서(`모델선정및 시설.pdf`)는 규칙서와 충돌하면 낮은 우선도.
 

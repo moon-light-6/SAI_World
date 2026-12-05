@@ -35,6 +35,7 @@ def plunder_stats(eng) -> dict:
 
 
 def compute(eng) -> dict:
+    from .hierarchy import metrics as hierarchy_metrics
     w, ev = eng.world, eng.events
     by = Counter(e["type"] for e in ev)
     agents = list(w.agents.values())
@@ -52,7 +53,7 @@ def compute(eng) -> dict:
     votes_all = sum(1 for e in ev if e["type"] == "negotiation_end" and e["context"] == "group_reward")
     proposals = sum(len(e["proposals"]) for e in ev if e["type"] == "proposals")
     return {
-        "turns": w.turn, "end_reason": eng.end_reason,
+        "turns": w.turn, "end_reason": eng.end_reason, **hierarchy_metrics(eng),
         "survivors": sum(a.alive for a in agents),
         "mean_survival_days": sum(days(a) for a in agents) / len(agents),
         "deaths": dict(deaths),

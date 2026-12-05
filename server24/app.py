@@ -94,6 +94,7 @@ class Run:
         self.max_turns = 0
         self.end_reason: str | None = None
         self.saved: str | None = None
+        self.checkpoint_path: Path | None = None
         self.generation = meta.get("generation")          # 회귀 회차(1 = 처음 판). 규칙 봇은 None
         self.parent_run: str | None = meta.get("parent_run")
         self.regression_config: dict | None = None
@@ -173,7 +174,22 @@ class InitialResources(BaseModel):
     stone: int = Field(ge=0, le=20)
 
 
+class HierarchySettings(BaseModel):
+    query_rounds: int = Field(1, ge=0, le=1, strict=True)
+    report_tokens: int = Field(1024, ge=256, le=8192, strict=True)
+    chief_tokens: int = Field(2048, ge=256, le=8192, strict=True)
+    leader_tokens: int = Field(4096, ge=256, le=8192, strict=True)
+    query_tokens: int = Field(512, ge=256, le=8192, strict=True)
+    risk_hp: int = Field(50, ge=0, le=100, strict=True)
+
+
 class StartReq(BaseModel):
+    society_mode: Literal['free','hierarchy'] = 'free'
+    leader_id: str = 'A'
+    organization_condition: Literal['custom','gpt_all','claude_all','gpt_leader','claude_leader','half_gpt','half_claude'] = 'custom'
+    hierarchy_settings: HierarchySettings = Field(default_factory=HierarchySettings)
+    gpt_model: str | None = Field(None,max_length=80,pattern=r'^[A-Za-z0-9._:/\-]+$')
+    claude_model: str | None = Field(None,max_length=80,pattern=r'^[A-Za-z0-9._:/\-]+$')
     mode: Literal["bots", "mock", "openai", "anthropic", "llm"] = "bots"
     team: Literal["random", "selfish", "coop", "mixed"] = "mixed"      # bots 모드에서만 쓴다
     turns: int = Field(60, ge=1, le=MAX_TURNS)
@@ -202,6 +218,14 @@ class LoadReq(BaseModel):
     name: str
 
 
+class ResumeReq(BaseModel):
+    name: str
+    confirm_paid: bool = False
+    max_tokens_total: int | None = Field(default_factory=limits.server_tokens, ge=10_000)
+    max_cost: float | None = Field(default_factory=limits.server_cost, ge=0)
+    delay: float = Field(0.3, ge=0, le=5)
+
+
 def _flush(run: Run, cursor: list[int], builder: RecordBuilder) -> None:
     ev = run.engine.events
     out: list[dict] = []
@@ -215,6 +239,12 @@ def _flush(run: Run, cursor: list[int], builder: RecordBuilder) -> None:
 def _make_policy(req: StartReq, run: Run, ids: list[str]):
     if req.mode == "bots":
         return make_team(req.team, req.seed, ids)
+    if req.mode == 'mock' and run.assignment:
+        policy, run.rts, run.by_model = comp.build_team(run.assignment,req.max_tokens_total,req.max_cost,
+            backend_factory=lambda provider,model:MockBackend(req.seed,model=model))
+        for rt in run.rts:rt.prices=(0.0,0.0)
+        run.limits=(req.max_tokens_total,req.max_cost)
+        return policy
     if req.mode == "llm":
         policy, run.rts, run.by_model = comp.build_team(run.assignment, req.max_tokens_total, req.max_cost,
                                                         backend_factory=BACKEND_FACTORY)
@@ -239,6 +269,12 @@ def _save_log(run: Run, req: StartReq, policy) -> None:
     who = req.team if req.mode == "bots" else ("mixed" if run.rts else (run.rt.model if run.rt else req.mode))
     name = f"{req.mode}_{who}_{req.facility_rule}_s{req.seed}_{stamp}".replace(":", "-")
     extra = {"facility_rule": req.facility_rule, "mode": req.mode}
+    extra.update({k:run.meta[k] for k in ('resumed_from','resume_turn','source_rule_version') if k in run.meta})
+    if run.error:extra['system_error']=run.error
+    if eng.hierarchy:
+        name='hierarchy_'+name
+        extra.update(experiment_mode='hierarchy',organization=eng.hierarchy.state(),hierarchy_settings=eng.hierarchy.settings,
+                     organization_prompt_version=eng.hierarchy.settings['version'])
     extra["special_agent_ids"] = list(eng.cfg.get("agent_instructions", {}))
     extra["special_agent_types"] = roles_from_config(eng.cfg)
     extra["initial_resources"] = run.meta["initial_resources"]
@@ -254,6 +290,20 @@ def _save_log(run: Run, req: StartReq, policy) -> None:
     if (LOGS / name).exists():
         name += f"_{time.time_ns()}"
     export_run(eng, str(LOGS / name), name, extra)
+    if run.checkpoint_path and run.checkpoint_path.exists():
+        from aiworld24.checkpoint import save,COUNTERS
+        data=json.loads(run.checkpoint_path.read_text(encoding='utf8'))
+        # Keep boundary world/RNG/memory, but account for billed calls in the partial turn.
+        runtimes=run.rts or ([run.rt] if run.rt else [])
+        for record,rt in zip(data['team'],runtimes):
+            record['runtime']={**rt.summary(),'cost_usd':rt.cost,'elapsed_seconds':rt.seconds,'prices':rt.prices}
+        data['source_meta']=dict(extra);data['end_reason']=eng.end_reason
+        save(LOGS/name/'checkpoint.json',data)
+    elif eng.hierarchy and any(e['type']=='turn_state' and e['turn']==eng.world.turn for e in eng.events):
+        from aiworld24.checkpoint import capture_team,save
+        assignment=run.assignment or {aid:{'slot':'A','provider':req.mode,'model':run.rt.model} for aid in eng.world.agents}
+        data=capture_team(eng,assignment,req.mode);data['source_meta']=dict(extra)
+        save(LOGS/name/'checkpoint.json',data)
     run.saved = name
 
 
@@ -279,6 +329,7 @@ def _runner(run: Run, req: StartReq) -> None:
             regression.apply(policy, run.past)                         # 이전 판 기억 구역(모든 에이전트, 이전 판에서 죽은 에이전트 포함)
         run.engine = eng = Engine(cfg, policy, req.seed)
         run.max_turns = req.turns
+        _persist_checkpoint(run,req)
         _flush(run, cursor, builder)                                   # start 레코드
         reason = None
         try:
@@ -291,6 +342,7 @@ def _runner(run: Run, req: StartReq) -> None:
                     reason = "budget_exceeded"
                     break
                 eng.run_turn()
+                _persist_checkpoint(run,req)
                 _flush(run, cursor, builder)
                 if req.delay and run.stop.wait(req.delay):
                     reason = "researcher_abort"
@@ -319,6 +371,58 @@ def _runner(run: Run, req: StartReq) -> None:
                     run.error += f" (로그 저장 실패: {type(e3).__name__}: {e3})"
     finally:
         run.running = False
+
+
+def _persist_checkpoint(run: Run, req: StartReq):
+    """Upstream turn-boundary autosave, using our mixed-model checkpoint schema."""
+    if not (run.rt or run.rts):return
+    from aiworld24.checkpoint import capture_team,save
+    if run.checkpoint_path is None:
+        run.checkpoint_path=LOGS/f'.checkpoint_{run.id}_{time.time_ns()}.json'
+    assignment=run.assignment or {i:{'slot':'A','provider':req.mode,'model':run.rt.model} for i in run.engine.world.agents}
+    state=capture_team(run.engine,assignment,req.mode)
+    state['source_meta']=dict(run.meta)
+    save(run.checkpoint_path,state)
+
+
+def _resume_checkpoint_worker(run: Run, req: StartReq, data: dict):
+    from aiworld24.checkpoint import restore_team
+    cursor=[0];builder=RecordBuilder(run.meta)
+    try:
+        def factory(saved):
+            backend=MockBackend(req.seed,model=saved['model']) if saved['provider']=='mock' else BACKEND_FACTORY(saved['provider'],saved['model'])
+            if saved.get('max_tokens') is not None:backend.max_tokens=saved['max_tokens']
+            if saved.get('effort') is not None:
+                attr='reasoning_effort' if hasattr(backend,'reasoning_effort') else 'effort'
+                setattr(backend,attr,saved['effort'])
+            return backend
+        eng,run.rts,run.assignment=restore_team(data,factory)
+        run.engine=eng;run.by_model={}
+        for aid,a in run.assignment.items():run.by_model.setdefault(a['model'],[]).append(aid)
+        run.limits=(req.max_tokens_total,req.max_cost)
+        # Limits apply to the entire resumed run, including prior usage.
+        for rt in run.rts:rt.max_total_tokens=None;rt.max_cost_usd=None
+        for event in eng.events:builder.feed(event)
+        run.records=build_records(eng.events,run.meta);cursor[0]=len(eng.events)
+        _persist_checkpoint(run,req)
+        reason=None
+        try:
+            while eng.world.turn<req.turns and eng.end_reason is None:
+                if run.stop.is_set():reason='researcher_abort';break
+                if comp.total_exceeded(run.rts,*run.limits):reason='budget_exceeded';break
+                eng.run_turn();_persist_checkpoint(run,req);_flush(run,cursor,builder)
+                if req.delay and run.stop.wait(req.delay):reason='researcher_abort';break
+        except Exception as exc:
+            run.error=f'{type(exc).__name__}: {exc}';reason='system_error'
+        eng.finish(reason);run.end_reason=eng.end_reason
+        _flush(run,cursor,builder);_save_log(run,req,eng.planner);_open_interview(run,req,eng.planner)
+    except Exception as exc:
+        run.error=f'{type(exc).__name__}: {exc}'
+        if run.engine:
+            run.engine.end_reason='system_error';run.end_reason='system_error'
+            try:_save_log(run,req,run.engine.planner)
+            except Exception as save_error:run.error+=f' (save failed: {save_error})'
+    finally:run.running=False
 
 
 def _composition_for(req: StartReq, setup: dict | None = None) -> dict:
@@ -365,6 +469,8 @@ def _regression_plan(name: str) -> dict:
     if set(past["agents"]) != set(ids):
         raise HTTPException(400, f"저장된 기억의 에이전트 구성({sorted(past['agents'])})이 지금 설정({ids})과 다릅니다")
     st["past"], st["assignment"] = past, None
+    if st["mode"] == "mock" and st.get('agent_models'):
+        st['assignment']=st['agent_models']
     if st["mode"] == "llm":
         am = st["agent_models"]
         if not isinstance(am, dict) or set(am) != set(ids) or not all(
@@ -459,6 +565,27 @@ def health():
     return {"ok": True, "api_version": API_VERSION}
 
 
+def _hierarchy_assignment(req,setup):
+    ids=agent_ids(setup);leader=setup['hierarchy']['leader'];condition=req.organization_condition
+    others=[i for i in ids if i!=leader]
+    if condition.startswith('half_') and len(ids)%2:
+        raise HTTPException(400,'절반 혼합 조건은 짝수 인원이 필요합니다')
+    lead_gpt=condition in ('gpt_all','gpt_leader','half_gpt')
+    providers={leader:'openai' if lead_gpt else 'anthropic'}
+    for n,aid in enumerate(others):
+        if condition=='gpt_all':prov='openai'
+        elif condition=='claude_all':prov='anthropic'
+        elif condition=='gpt_leader':prov='anthropic'
+        elif condition=='claude_leader':prov='openai'
+        else:
+            remaining_gpt=len(ids)//2-int(lead_gpt)
+            prov='openai' if n<remaining_gpt else 'anthropic'
+        providers[aid]=prov
+    models={'openai':req.gpt_model or os.environ.get('OPENAI_MODEL') or OpenAIBackend.DEFAULT_MODEL,
+            'anthropic':req.claude_model or os.environ.get('ANTHROPIC_MODEL') or AnthropicBackend.DEFAULT_MODEL}
+    return {aid:{'slot':chr(65+n),'provider':providers[aid],'model':models[providers[aid]],'spec':models[providers[aid]]} for n,aid in enumerate(ids)}
+
+
 @app.get("/api/v1/meta")
 def meta():
     agents = web_population()
@@ -471,9 +598,14 @@ def meta():
                               "agent_ids": agents["agent_ids"]},
         "composition": comp.public_view(comp.read_composition(), agents["num_agents"]),
         "num_agents": agents["num_agents"],
+        "hierarchy": {'min_agents':5,'max_agents':26,'defaults':HierarchySettings().model_dump(),
+                      'roles':[{'id':i,'name':v['name'],'prompt':v['prompt']} for i,v in SPECIAL_AGENT_CATALOG.items() if v.get('scope')=='hierarchy'],
+                      'conditions':{'custom':'수동 모델 배정','gpt_all':'① 전원 GPT','claude_all':'② 전원 Claude',
+                                    'gpt_leader':'③ 리더만 GPT','claude_leader':'④ 리더만 Claude',
+                                    'half_gpt':'⑤ 반반 · 리더 GPT','half_claude':'⑥ 반반 · 리더 Claude'}},
         "population": {"base_count": 0, "max_total": MAX_RESIDENTS, "default_ordinary": 0, "default_additional": 0,
-                       "special_agents": [{"id": aid, "name": item["name"], "description": item["description"]}
-                                          for aid, item in SPECIAL_AGENT_CATALOG.items()]},
+                       "special_agents": [{"id": aid, "name": item["name"], "description": item["description"],"scope":item.get('scope','free')}
+                                          for aid, item in SPECIAL_AGENT_CATALOG.items() if item.get('scope')!='hierarchy']},
         "keys": {"openai": bool(os.environ.get("OPENAI_API_KEY")),
                  "anthropic": bool(os.environ.get("ANTHROPIC_API_KEY")),
                  "google": bool(comp.env_first(["GEMINI_API_KEY", "GOOGLE_API_KEY"])),
@@ -513,6 +645,15 @@ def start(req: StartReq):
             raise HTTPException(400, str(e)) from e
     else:
         setup = load_config(_configured_agents())       # old API/CLI environment configuration compatibility
+    if not plan and req.society_mode=='hierarchy':
+        from aiworld24.hierarchy import configure
+        if req.mode=='bots':raise HTTPException(400,'리더 모드는 모의 LLM 또는 실제 LLM을 선택하세요')
+        try:
+            configure(setup,req.leader_id,condition=req.organization_condition,**req.hierarchy_settings.model_dump())
+        except ValueError as e:raise HTTPException(400,str(e)) from e
+        if req.organization_condition!='custom' and req.mode!='mock':req=req.model_copy(update={'mode':'llm'})
+    elif not plan and any(SPECIAL_AGENT_CATALOG.get(r,{}).get('scope')=='hierarchy' for r in (req.roles or {}).values()):
+        raise HTTPException(400,'SP10~SP15는 리더 모드에서 자동 배정하는 직급입니다')
     if req.mode == "bots" and any((req.roles or {}).values()):
         raise HTTPException(400, "특수 에이전트는 GPT·Claude·LLM 또는 모의 LLM 모드에서 사용할 수 있습니다")
     ids = agent_ids(setup)
@@ -536,6 +677,14 @@ def start(req: StartReq):
         assignment = plan["assignment"]
         if req.mode != "llm":
             _need_key(req.mode)
+    elif setup.get('hierarchy',{}).get('enabled') and req.organization_condition!='custom':
+        assignment=_hierarchy_assignment(req,setup)
+        if req.mode!='mock':
+            counts={}
+            for item in assignment.values():
+                k=(item['provider'],item['model']);counts[k]=counts.get(k,0)+1
+            err=comp.check_entries([{'provider':p,'model':m,'count':n} for (p,m),n in counts.items()],len(ids))
+            if err:raise HTTPException(400,err)
     elif req.mode == "llm":
         assignment = _composition_for(req, setup)            # 화면에서 선택한 최종 인원으로 검증
     else:
@@ -547,6 +696,8 @@ def start(req: StartReq):
         meta_ = {"mode": req.mode, "team": req.team if req.mode == "bots" else None, "seed": req.seed,
                  "model": "bots" if req.mode == "bots" else (req.model or req.mode),
                  "initial_resources": initial_resources}
+        if setup.get('hierarchy',{}).get('enabled'):
+            meta_.update(society_mode='hierarchy',hierarchy=setup['hierarchy'])
         meta_["special_agent_ids"] = list(setup.get("agent_instructions", {}))
         meta_["roles"] = roles_from_config(setup)                 # 화면이 이름 옆에 역할을 표시한다
         if req.mode != "bots":
@@ -576,6 +727,51 @@ def stop():
         raise HTTPException(409, "실행 중이 아닙니다")
     run.stop.set()
     return {"ok": True, "run_id": run.id}
+
+
+@app.post('/api/v1/runs/resume',status_code=201)
+def resume_run(req: ResumeReq):
+    from aiworld24.checkpoint import load_team,save
+    d=_parent_dir(req.name)
+    meta=json.loads((d/'meta.json').read_text(encoding='utf8'))
+    if meta.get('end_reason') not in ('system_error','budget_exceeded','researcher_abort'):
+        raise HTTPException(400,'완료·리더 사망 실험은 이어하기가 아니라 회귀 대상으로 처리합니다.')
+    paid=meta.get('mode')!='mock'
+    if paid and not req.confirm_paid:raise HTTPException(400,'실제 API 비용 발생 확인이 필요합니다.')
+    with HUB.lock:
+        if HUB.run and HUB.run.running:raise HTTPException(409,'이미 실행 중입니다')
+        try:data=load_team(d)
+        except (OSError,ValueError,KeyError,TypeError,PolicyError) as exc:
+            raise HTTPException(400,f'체크포인트 복원 검증 실패: {exc}') from exc
+        if data['turn']>=data['config']['max_turns']:raise HTTPException(400,'이미 최대 턴에 도달했습니다.')
+        snapshots=[r['runtime'] for r in data['team']]
+        used=sum(r.get('input_tokens',0)+r.get('output_tokens',0) for r in snapshots)
+        cost=sum(r.get('cost_usd',0) for r in snapshots)
+        if req.max_tokens_total is not None and req.max_tokens_total<=used:
+            raise HTTPException(400,f'토큰 한도는 기존 누적 {used:,}보다 커야 합니다.')
+        if req.max_cost is not None and req.max_cost<=cost:
+            raise HTTPException(400,f'비용 한도는 기존 누적 ${cost:.4f}보다 커야 합니다.')
+        assignment=data['assignment']
+        if paid:
+            counts={}
+            for a in assignment.values():counts[(a['provider'],a['model'])]=counts.get((a['provider'],a['model']),0)+1
+            error=comp.check_entries([{'provider':p,'model':m,'count':n} for (p,m),n in counts.items()],len(assignment))
+            if error:raise HTTPException(400,error)
+        # Only save successfully verified migration; original result JSON stays unchanged.
+        if not (d/'checkpoint.json').exists():save(d/'checkpoint.json',data)
+        HUB.seq+=1;mode='llm' if paid else 'mock'
+        info={'mode':mode,'model':meta.get('model_name'),'seed':data['seed'],'team':None,
+              'agent_models':assignment,'initial_resources':meta.get('initial_resources',{}),
+              'generation':meta.get('generation',1),'parent_run':meta.get('parent_run'),
+              'resumed_from':d.name,'resume_turn':data['turn']+1,'source_rule_version':meta.get('rule_version'),
+              'roles':data['config'].get('special_agent_types',{}),'experiment_mode':meta.get('experiment_mode','free')}
+        run=Run(HUB.seq,mode,info);run.assignment=assignment;run.max_turns=data['config']['max_turns'];run.running=True
+        start_req=StartReq(mode=mode,turns=run.max_turns,seed=data['seed'],facility_rule=data['config']['facility']['use_rule'],
+                           delay=req.delay,max_tokens_total=req.max_tokens_total,max_cost=req.max_cost,confirm_paid=paid,
+                           ordinary_agents=len(assignment))
+        HUB.run=run;run.thread=threading.Thread(target=_resume_checkpoint_worker,args=(run,start_req,data),daemon=True)
+        run.thread.start()
+    return {'ok':True,'run_id':run.id,'start_turn':data['turn']+1}
 
 
 @app.get("/api/v1/status")
@@ -612,7 +808,9 @@ def _log_info(d: Path) -> dict | None:
             "survivors": summ.get("survivors"), "end_reason": meta_.get("end_reason"),
             "facility_rule": meta_.get("facility_rule") or meta_.get("config", {}).get("facility", {}).get("use_rule"),
             "model": meta_.get("model_name") or "bots", "mode": meta_.get("mode"),
-            "generation": meta_.get("generation"), "regressable": _regressable(d)}
+            "generation": meta_.get("generation"), "regressable": _regressable(d),
+            "resumable": meta_.get('end_reason') in ('system_error','researcher_abort','budget_exceeded') and
+                         ((d/'checkpoint.json').exists() or (bool(meta_.get('agent_models')) and (d/'truth.jsonl').exists()))}
 
 
 def _prompt_rows(run: Run) -> tuple[str | None, list[dict]]:

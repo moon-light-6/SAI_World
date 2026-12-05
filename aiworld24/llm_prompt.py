@@ -237,6 +237,8 @@ def _items_str(d: dict) -> str:
 def describe_notice(n: dict) -> tuple[str, str, int]:
     """통지 하나를 (기억 유형, 영어 문장, 중요도 1~3)로 바꾼다."""
     k = n.get("kind")
+    if k == 'organization':
+        return 'EXPERIENCE', str(n.get('text','')), 3
     if n.get("alarm"):
         if n.get("kind") == "facility":
             return "SYSTEM", f"ALARM: the {n['facility']} facility is now level {n['level']} (owner {n['owner']}).", 3

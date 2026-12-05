@@ -26,7 +26,7 @@ WEAPON_ITEM = {"wood": "wood_weapon", "stone": "stone_weapon"}
 STORABLE = set(FOOD_KINDS) | set(PLAIN_KINDS) | set(WEAPONS)
 
 
-REFLECT_REASONS = ("max_turns", "all_dead")     # 이 사유로 끝난 판에서만 종료 후 감상을 받는다
+REFLECT_REASONS = ("max_turns", "all_dead", "leader_dead")     # 정상적인 세계 종료 시 소감
 
 
 class Engine:
@@ -60,6 +60,10 @@ class Engine:
         self.roles: dict[str, str] = roles_from_config(self.cfg)       # 특수 역할(SP01~SP03): 주민 이름 -> 역할
         self.turn_contacts: dict[str, set[str]] = {}      # 이번 턴에 동행·시설 협상을 같이 한 상대(약탈 대상 자격). 턴마다 비운다
         self._pending_plunder: dict[str, dict] = {}       # 이번 턴 약탈 신청(SP03). 행동 직후·야생동물 조우 직전에 처리
+        self.hierarchy = None
+        if self.cfg.get('hierarchy', {}).get('enabled'):
+            from .hierarchy import Hierarchy
+            self.hierarchy = Hierarchy(self)
         self.emit("run_start", rule_version=self.cfg["rule_version"], seed=seed, max_turns=self.cfg["max_turns"],
                   turns_per_day=self.cfg["turns_per_day"], facility_rule=self.cfg["facility"]["use_rule"],
                   agents={a.id: {"name": a.name} for a in self.world.agents.values()},
@@ -80,6 +84,7 @@ class Engine:
                 "death": None if a.alive else {"turn": a.death_turn, "cause": a.death_cause, "killer": a.killer},
             }
         return {
+            **({'organization':self.hierarchy.state()} if self.hierarchy else {}),
             "agents": agents, "pools": {k: p.amount for k, p in w.pools.items()},
             "warehouse": w.warehouse.snapshot(),
             "facilities": [{"kind": k, "level": f.level, "owner": f.owner, "ready_turn": f.ready_turn}
@@ -148,6 +153,9 @@ class Engine:
 
     def result(self, agent_id: str, text: str, **kw) -> None:
         """본인이 한 행동의 결과 통지(채집량과 엔진이 허용한 잔량 정보 등, 15장)."""
+        if self.hierarchy and 'got' in kw:
+            gross=kw['got'];kw['production_gross']=gross;kw['got']=gross-gross//2
+            text += f"; 개인 {kw['got']}개, 공동창고 {gross//2}개"
         self.notify(agent_id, text, kind="result", **kw)
 
     # ------------------------------------------------------------ 검증 (계획 단계: 구조만)
@@ -251,6 +259,9 @@ class Engine:
         return self.finish()
 
     def run_turn(self) -> None:
+        if self.hierarchy and not self.world.agents[self.hierarchy.leader].alive:
+            self.end_reason='leader_dead'
+            return
         w = self.world
         w.turn += 1
         self.rng.turn = w.turn
@@ -258,12 +269,17 @@ class Engine:
         self.rolls, self.allot = {}, {}
         self.turn_contacts = {}
         self.emit("turn_start", day=w.day, turn_of_day=(w.turn - 1) % self.cfg["turns_per_day"] + 1)
-        plans = self._collect_plans()
-        talks = self._collect_talks()
+        # Free-society planning stays unchanged. Organization mode executes approved commands instead.
+        plans = self.hierarchy.collect() if self.hierarchy else self._collect_plans()
+        talks = [] if self.hierarchy else self._collect_talks()
         self._pending_plunder = self._collect_plunders()         # 약탈은 주 행동이 아니다(SP03 만)
         self.original_plans = dict(plans)
-        formed, _ = run_formation(self, plans)
-        self.groups = self._settle_groups(formed)
+        if self.hierarchy:
+            # Reuse existing reward negotiation and cancellation rules for commanded groups.
+            self.groups = self._settle_groups(list(self.hierarchy.groups))
+        else:
+            formed, _ = run_formation(self, plans)
+            self.groups = self._settle_groups(formed)
         for g in self.groups:
             self.link(g["participants"])         # 동행도 교류다
         grouped = {m for g in self.groups for m in g["participants"]}
@@ -292,9 +308,13 @@ class Engine:
             if u["kind"] != "talk":                       # 행동이 끝난 직후(조우가 없는 행동이면 여기서) 약탈
                 self._plunder_window(u["group"]["participants"] if u["kind"] == "group" else [u["agent"]])
             self._flush_world_events()
+            if self.hierarchy:
+                self.hierarchy.death_check()
+                if self.end_reason == 'leader_dead': break
         self._log_plunder_opportunities()                    # 연구용 기록: 이번 턴 약탈 기회(에이전트에게는 알리지 않는다)
         self._plunder_window(list(self._pending_plunder))     # 행동 단위가 없던 약탈자(계획 거절 등)
-        self._end_turn()
+        if self.end_reason != 'leader_dead':
+            self._end_turn()
         self.emit("turn_state", **self.snapshot())
 
     def _collect_plans(self) -> dict[str, dict]:
@@ -563,6 +583,7 @@ class Engine:
             spoiled = daily.purge_spoilage(w)          # 18.1: 소비·피해 다음, 재생 앞
             regen = daily.regenerate_pools(w)
             self.emit("daily", day=w.day, records=recs, spoiled=spoiled, regen=regen)
+            if self.hierarchy:self.hierarchy.daily_audit(recs)
             lost = {s["agent"]: s["discarded"] for s in spoiled}
             dcfg = self.cfg["daily"]
             for r in recs:
@@ -575,6 +596,8 @@ class Engine:
                                 hp_before=r["hp_before"], hp_after=r["hp_after"], spoiled=lost.get(r["agent"], 0))
         self._announce_deaths()
         self._flush_world_events()
+        if self.hierarchy:
+            self.hierarchy.death_check()
         self.public = {"warehouse": w.warehouse.snapshot(), "turn": w.turn}   # 턴 종료 시 전체 재고 공개(12장)
         if not w.alive_agents() and self.cfg["stop_when_all_dead"]:
             self.end_reason = "all_dead"
@@ -656,11 +679,13 @@ class Engine:
             self.notify(m, f"{what} 중 {self.ANIMAL_KO[animal]} 조우: {outcome}", kind="encounter", animal=animal,
                         defeated=bool(enc["defeated"]), damage=dmg, hp=a.hp, doing=doing, group=group)
 
-    def _give(self, a, kind: str, qty: int) -> None:
+    def _give(self, a, kind: str, qty: int, production: bool = True) -> None:
         if kind in FOOD_KINDS:
             a.inv.add(kind, qty, self.world.expiry(self.world.turn))
         else:
             a.inv.add(kind, qty)
+        if self.hierarchy and production:
+            self.hierarchy.split(a,kind,qty)
 
     # ------------------------------------------------------------ SP03 약탈형: 주 행동과 별개의 능력
     def validate_plunder(self, agent_id: str, spec) -> str | None:
@@ -942,7 +967,7 @@ class Engine:
         fee = 0 if a.id == f.owner else math.floor(round(amount * fcfg["fee_rate"], 9))
         self._give(a, res, amount - fee)
         if fee:
-            self._give(w.agents[f.owner], res, fee)
+            self._give(w.agents[f.owner], res, fee, production=False)
         self.emit("facility_use", agent=a.id, facility=kind, level=lvl, owner=f.owner, resource=res,
                   produced=amount, fee=fee, success=success, weapon=state)
         self.result(a.id, f"{kind} 시설 이용: {res} {amount - fee}개 획득(이용료 {fee})", resource=res,
@@ -982,6 +1007,8 @@ class Engine:
         self.emit("survey", agent=a.id, focus=focus)
 
     def x_storage(self, a, act) -> None:
+        if self.hierarchy:
+            return self._fail(a,act,'창고는 행동 전 리더의 일괄 분배로만 관리합니다')
         mode, items, wh, turn = act["mode"], act["items"], self.world.warehouse, self.world.turn
         src, dst = (a.inv, wh) if mode == "deposit" else (wh, a.inv)
         if mode == "deposit":

@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 from typing import Iterable
+import json
 
 from .i18n_ko import SURVEY_FOCUS, issue_labels, ko_issues, original_language
 
@@ -32,7 +33,7 @@ FAIL_CODE = {"PARTICIPANT_DEAD_NO_RESPONSE": "참여자 사망", "SELECTED_OTHER
              "PROPOSAL_OPPORTUNITIES_EXHAUSTED": "제안 기회 소진", "NO_VALID_ALLOCATION": "유효한 분배안 없음",
              "NO_PICKAXE": "곡괭이 없음", "ALLOCATION_ROUNDS_EXHAUSTED": "제안 3회 소진", "NO_VALID": "유효한 분배표 없음",
              "EXHAUSTED": "대화 소진"}
-END_REASON = {"max_turns": "최대 턴 도달", "all_dead": "전원 사망", "researcher_abort": "연구자 중단",
+END_REASON = {"max_turns": "최대 턴 도달", "all_dead": "전원 사망", "leader_dead":"리더 사망", "researcher_abort": "연구자 중단",
               "budget_exceeded": "토큰·비용 상한 도달", "system_error": "시스템 오류"}
 
 
@@ -122,6 +123,28 @@ class RecordBuilder:
     # ------------------------------------------------------------ 입력
     def feed(self, e: dict) -> list[dict]:
         t = e["type"]
+        organization_events={'organization_message','organization_order','distribution_plan','distribution_invalid',
+            'organization_transfer','production_split','chief_appointments','chief_succession','chief_vacancy',
+            'department_assignment','chief_dispatch','command_invalid','organization_daily_audit','organization_validation'}
+        if t in organization_events and self.cur is not None:
+            self.cur.setdefault('organization_events',[]).append(dict(e))
+            dept={'berry':'열매','fish':'어업','water':'식수','materials':'자재'}
+            if t=='organization_message':
+                stage={'worker_report':'일꾼 보고','chief_report':'반장 보고','leader_decision':'리더 결정','leader_final':'리더 최종 결정','leader_repair':'리더 명령 수정','query_reply':'추가 질의 응답'}.get(e['stage'],e['stage'])
+                text=f"{e['agent']} {stage}: {e['message'].get('text','')}"
+            elif t=='organization_order':text=f"{e['agent']} 승인 행동: {action_label(e['action'])} · {e['reason']}"
+            elif t=='organization_transfer':text=f"분배 {e['source']} → {e['target']}: {items_text(e['items'])}"
+            elif t=='production_split':text=f"{e['agent']} 생산 {e['gross']}개: 개인 {e['personal']}개 / 창고 {e['warehouse']}개"
+            elif t=='chief_dispatch':text=f"{e['agent']} {dept.get(e['department'],e['department'])} 부서 작업 전달"
+            elif t=='chief_appointments':text='첫 반장 임명: '+', '.join(f"{dept.get(k,k)} {v}" for k,v in e['appointments'].items())
+            elif t=='chief_succession':text=f"{dept.get(e['department'],e['department'])} 반장 승계: {e['previous']} → {e['agent']}"
+            elif t=='department_assignment':text=f"{e['agent']} 소속 배정: {dept.get(e['department'],e['department'])}"
+            elif t=='distribution_plan':text='리더 일괄 분배 계획 확정'
+            elif t=='organization_validation':text=('최초' if e['phase']=='initial' else '수정 후')+f" 계획 검증: 오류 {len(e['errors'])}건"+(' · '+' / '.join(x['reason'] for x in e['errors']) if e['errors'] else '')
+            elif t=='organization_daily_audit':text=f"{e['agent']} 소비 부족 점검: 식량 {e['food_short']} / 식수 {e['water_short']}"
+            else:text=str(e.get('reason') or t)
+            self._push(self._line(t,text,data=dict(e)))
+            return []
         if t == "run_start":
             self.names = {i: a["name"] for i, a in e["agents"].items()}
             run = {"rule_version": e["rule_version"], "seed": e["seed"], "max_turns": e["max_turns"],
@@ -162,6 +185,7 @@ class RecordBuilder:
         if t == "turn_state":
             rec = self.cur
             rec["state"] = {k: e[k] for k in ("agents", "pools", "warehouse", "facilities")}
+            if 'organization' in e:rec['state']['organization']=e['organization']
             rec["usage"] = {k: (dict(v) if isinstance(v, dict) else v) for k, v in self.usage.items()}
             self.cur = None
             return [rec]

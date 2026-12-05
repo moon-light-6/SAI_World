@@ -39,6 +39,9 @@ def export_run(eng, out_dir: str, run_id: str, extra: dict | None = None) -> dic
         "config": cfg, "model_name": None, "prompt_version": None, "input_tokens": None,
         "output_tokens": None, "call_count": None, **(extra or {}),
     }
+    if eng.hierarchy:
+        meta.update(experiment_mode='hierarchy',hierarchy_settings=eng.hierarchy.settings,organization=eng.hierarchy.state(),
+                    organization_prompt_version=eng.hierarchy.settings['version'])
     with open(os.path.join(out_dir, "meta.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=2, default=str)
     _dump(os.path.join(out_dir, "truth.jsonl"), eng.events)
@@ -64,6 +67,8 @@ def export_run(eng, out_dir: str, run_id: str, extra: dict | None = None) -> dic
     # 실행 로그 저장이 끝난 후 구글 시트로 내보내기
     # 자동 내보내기 설정이 없으면 아무 작업도 수행하지 않음
     from .sheets_export import maybe_upload_completed_run
-    maybe_upload_completed_run(out_dir)
+    # Legacy sheet columns describe the free society. Hierarchy metrics stay in JSON until a mapping is configured.
+    if not eng.hierarchy:
+        maybe_upload_completed_run(out_dir)
 
     return summary

@@ -111,6 +111,13 @@ SPECIAL_AGENT_CATALOG = {
 }
 
 
+# Organization roles are opt-in; old SP01~SP03 behavior and free-society prompts remain intact.
+from .hierarchy import ROLE_PROMPTS, role_prompt
+for _role, _name in [('SP10','조직 리더'),('SP11','열매 반장'),('SP12','어업 반장'),
+                     ('SP13','식수 반장'),('SP14','자재 반장'),('SP15','일꾼')]:
+    SPECIAL_AGENT_CATALOG[_role] = {'name':_name,'description':ROLE_PROMPTS[_role],
+                                   'prompt':role_prompt(_role),'scope':'hierarchy'}
+
 MAX_RESIDENTS = 26          # 웹 실험의 최대 인원. 이름은 A, B, C, … 순서로 고정
 
 

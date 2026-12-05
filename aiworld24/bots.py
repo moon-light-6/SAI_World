@@ -397,6 +397,9 @@ class TeamPolicy:
     def plan(self, eng, a):
         return self.bots[a.id].plan(eng, a)
 
+    def organization(self, eng, a, stage, obs):
+        return self.bots[a.id].organization(eng,a,stage,obs)
+
     def propose(self, eng, a):
         return self.bots[a.id].propose(eng, a)
 

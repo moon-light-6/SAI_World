@@ -172,11 +172,14 @@ def test_ui_chip_shows_role_next_to_name():
 const assert = require('node:assert/strict'), vm = require('node:vm');
 const ctx = {S:{meta:{population:{special_agents:[{id:'SP01',name:'단독 생존 추구형'}]}},
   start:{agents:{A:{name:'A',index:0},C:{name:'C',index:2}}, run:{roles:{C:'SP01'}}}},
-  COLORS:['x0','x1','x2'], esc:x=>String(x)};
+  COLORS:['x0','x1','x2'], esc:x=>String(x), stateAt:()=>null};
 vm.createContext(ctx); vm.runInContext(CODE, ctx);
 const plain = vm.runInContext("chip('A')", ctx), role = vm.runInContext("chip('C')", ctx);
 assert.ok(!plain.includes('rtag'));
 assert.match(role, /C<em class="rtag">SP01<\/em>/); assert.match(role, /title="SP01 · 단독 생존 추구형"/);
+ctx.stateAt=()=>({organization:{leader:'A',chiefs:{berry:'C'}}});
+assert.match(vm.runInContext("chip('C')",ctx), /SP11/);
+assert.match(vm.runInContext("chip('A')",ctx), /SP10/);
 '''
     script = harness.replace("CODE", json.dumps(role_name + chunk))
     result = subprocess.run(['node', '-e', script], capture_output=True, text=True, encoding='utf-8', timeout=15)

@@ -110,6 +110,10 @@ class LLMPolicy:
         explicit_system = system is not None
         if system is None:
             system = P.system_prompt(eng.cfg["facility"]["use_rule"], eng.cfg["num_agents"])
+            if eng.cfg.get('hierarchy',{}).get('enabled'):
+                system = system.replace('Your only goal is to stay alive.', 'Your goals and authority are defined by your organization role.')
+                system = system.replace('There are no leaders, laws, jobs or money; whatever society forms is up to the survivors.',
+                                        'This society has a mandatory leader, four department chiefs and workers. Organization rules below override conflicting free-society rules.')
             eng.system_prompt = system                               # 공통 규칙만 저장: G의 비공개 목표를 섞지 않는다
             extra = eng.cfg.get("agent_instructions", {}).get(self.id, "")
             if extra:
@@ -145,7 +149,7 @@ class LLMPolicy:
         st["output"] += o
         eng.emit("llm_call", agent=self.id, tag=tag, model=rt.model, input_tokens=i, output_tokens=o,
                  reasoning_tokens=resp.reasoning_tokens, cost_usd=round(c, 6), seconds=round(dt, 2),
-                 request_id=resp.request_id, stop=resp.stop, response=resp.text[:3000])
+                 request_id=resp.request_id, stop=resp.stop, response=resp.text)
         if resp.stop == "refusal":
             raise ResponseRefusal("response stopped: refusal")
         if resp.stop == "length":
@@ -221,14 +225,29 @@ class LLMPolicy:
     # ------------------------------------------------------------ 기억·프롬프트
     def _head(self, obs: dict, new_notes: list[str] | None = None) -> str:
         """공통 머리말: 관측 + 기억. 이번 턴 새 통지는 plan 에서만 '새 소식'으로 넣는다."""
-        return P.render_obs(obs, new_notes or [], self.mem.render(obs["day"]))
+        memory=self.mem.render_organization(obs['day']) if obs.get('organization') else self.mem.render(obs['day'])
+        return P.render_obs(obs, new_notes or [], memory)
 
     def _remember(self, obs: dict) -> list[str]:
         out = []
         for n in obs["alarms"] + obs["notices"]:
+            hierarchy=bool(self._obs and self._obs.get('organization'))
+            if hierarchy and n.get('kind')=='organization':
+                raw=n.get('text','')
+                try:data=json.loads(raw)
+                except (ValueError,TypeError):data=None
+                # Own response was already recorded by organization(); do not echo its full JSON.
+                if isinstance(data,dict) and 'stage' in data and 'decision' in data:continue
+                if not isinstance(data,dict):
+                    self.mem.add(obs['day'],n.get('turn',obs['turn']),'EXPERIENCE',raw,3,important=True)
+                    continue
+                self.mem.add_organization(obs['day'],n.get('turn',obs['turn']),'notice',raw)
+                continue
             src, text, prio = P.describe_notice(n)
             out.append(text)
             important = (n.get("kind") in ("attacked", "side_payment_paid", "side_payment_received", "investigation")
+                         or (n.get('kind')=='organization' and not hierarchy)
+                         or (hierarchy and n.get('kind') in ('encounter','facility','death_public'))
                          or (n.get("kind") == "result" and "target" in n)
                          or (n.get("kind") == "conversation" and n.get("trade") is not None and n.get("trade_ok") is True))
             self.mem.add(obs["day"], n.get("turn", obs["turn"]), src, text, prio, important=important)
@@ -237,6 +256,62 @@ class LLMPolicy:
         return out
 
     # ------------------------------------------------------------ 엔진 정책 인터페이스
+    def organization(self, eng, a, stage, obs):
+        from .hierarchy import DECISION_SCHEMA, REPORT_SCHEMA, validate_schema
+        self._obs = obs
+        self._remember(obs)
+        leader = stage.startswith('leader')
+        schema = DECISION_SCHEMA if leader else REPORT_SCHEMA
+        rules = ('Give orders for EVERY living non-leader, one main action each. Empty unused action fields. '
+                 'On the first turn appoint four distinct chiefs and assign every worker. '
+                 'Transfers use source/target resident IDs or warehouse. Only a single final batch executes. '
+                 'groups optionally specifies 2-6 people whose approved gather actions match; existing group yield and risk apply. '
+                 'Queries are preliminary: nothing in that response executes until the final answer. '
+                 'General gathering supports any department; build/upgrade only by the responsible chief. '
+                 'Check facility_responsibilities for the assigned chief, current facility and costs. '
+                 'Return reported personal surpluses to warehouse before redistributing, in transfers order. '
+                 'Never put the leader in orders, including rest. '
+                 'In leader_repair return one complete corrected plan, with empty queries; no further semantic repair. '
+                 if leader else 'Report honestly using only your observation, received reports and personal memory. '
+                 'Your proposals are recommendations, not approved actions. Use work/rest/wait preference and preference_reason. '
+                 'report_turn is the turn of the reported information. consumption_forecast is sufficient/short/unknown for the next daily food and water consumption. '
+                 'returnable lists resources you offer to return; requests lists amounts needed. Full inventory disclosure is optional. '
+                 'Chiefs summarize each worker separately in worker_summaries, preserving their report_turn and distinguishing claims from facts; other stages use an empty array. ')
+        # Notices were consumed into personal memory above. Sending them again duplicates inputs.
+        prompt_obs={k:v for k,v in obs.items() if k not in ('alarms','notices')}
+        user = ('ORGANIZATION OBSERVATION (JSON):\n'+json.dumps(prompt_obs,ensure_ascii=False,separators=(',',':'))+'\n\n'
+                +'PERSONAL MEMORY:\n'+self.mem.render_organization(obs['day'],eng.hierarchy.settings['decision_memory_chars'])+'\n'+rules)
+        def check(data):
+            validate_schema(data,schema)
+            if leader:
+                qs=data['queries']
+                if len(qs)>4 or len({q['department'] for q in qs})!=len(qs):
+                    raise ValueError('질의는 부서별 한 번, 최대 네 건입니다')
+                if (stage in ('leader_final','leader_repair') or obs['payload'].get('first_turn')) and qs:
+                    raise ValueError('첫 턴 임명과 최종 결정 단계에는 추가 질의를 할 수 없습니다')
+            if leader and obs['payload'].get('first_turn'):
+                eng.hierarchy.check_appointments(data)
+                assigned={x['agent'] for x in data['assignments']}
+                appointed={x['agent'] for x in data['appointments']}
+                if set(eng.world.agents)-appointed-{a.id}-assigned:
+                    raise ValueError('모든 일꾼의 부서를 지정하십시오')
+            return data,None
+        settings=eng.hierarchy.settings
+        key='leader_tokens' if leader else 'chief_tokens' if stage=='chief_report' else 'query_tokens' if stage=='query_reply' else 'report_tokens'
+        backend=self.rt.backend
+        old=getattr(backend,'max_tokens',None)
+        backend.max_tokens=settings[key]
+        try:
+            result=self._ask_valid(eng,'organization_'+stage,user,schema,check)
+        finally:
+            if old is None: del backend.max_tokens
+            else: backend.max_tokens=old
+        if result is None:
+            raise PolicyError('조직 '+stage+' 응답 검증 실패(재질문 1회 후 종료)')
+        from .hierarchy import compact_message
+        self.mem.add_organization(obs['day'],obs['turn'],stage,compact_message(stage,result))
+        return result
+
     def plan(self, eng, a) -> dict:
         obs = build_obs(eng, a, hide_costs=True)            # 행동 목록으로 재료 보유량을 알려 주지 않는다
         self._obs = obs

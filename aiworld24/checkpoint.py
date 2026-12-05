@@ -70,9 +70,11 @@ def capture(eng, rt, provider: str) -> dict:
                       "facilities": {k: asdict(v) for k, v in w.facilities.items()},
                       "facility_ban": dict(w.facility_ban), "removed_facilities": copy.deepcopy(w.removed_facilities)},
             "engine": {k: copy.deepcopy(getattr(eng, k)) for k in
-                       ("events", "notices", "cursor", "views", "public")},
+                       ("events", "notices", "cursor", "views", "public", "prompts", "system_prompt")},
             "rng_state": eng.rng._r.getstate(), "rng_log": copy.deepcopy(eng.rng.log),
-            "policies": policies, "end_reason": eng.end_reason}
+            "policies": policies, "end_reason": eng.end_reason,
+            "death_announced":sorted(eng._death_announced),
+            "hierarchy": eng.hierarchy.save() if eng.hierarchy else None}
 
 
 def save(path, data):
@@ -85,6 +87,50 @@ def save(path, data):
         f.flush()
         os.fsync(f.fileno())
     temporary.replace(path)
+
+
+def capture_team(eng, assignment, mode):
+    """Organization turn-boundary checkpoint, including every shared model Runtime."""
+    groups={}
+    for aid,policy in eng.planner.bots.items():
+        groups.setdefault(id(policy.rt),{'rt':policy.rt,'agents':[]})['agents'].append(aid)
+    records=[];base=None
+    for group in groups.values():
+        first=group['agents'][0]
+        provider='mock' if mode=='mock' else assignment[first]['provider']
+        data=capture(eng,group['rt'],provider)
+        if base is None:base=data
+        records.append({'agents':group['agents'],'backend':data['backend'],'runtime':data['runtime']})
+    if base is None:raise ValueError('No runtimes to checkpoint')
+    # Old single-model resume must reject this rather than silently assigning one model to everyone.
+    base.update(checkpoint_version=2,team_checkpoint_version=1,team=records,assignment=copy.deepcopy(assignment),team_mode=mode)
+    return base
+
+
+def restore_team(data, backend_factory):
+    """backend_factory receives saved backend settings and must not call the API."""
+    if data.get('checkpoint_version')!=2 or data.get('team_checkpoint_version')!=1:
+        raise ValueError('Unsupported team checkpoint version')
+    records=data['team'];by_agent={};rts=[]
+    for record in records:
+        rt=Runtime(backend_factory(record['backend']))
+        rts.append(rt)
+        for aid in record['agents']:
+            if aid in by_agent:raise ValueError('Duplicate agent in team checkpoint')
+            by_agent[aid]=rt
+    if set(by_agent)!=set(data['world']['agents']):raise ValueError('Team checkpoint population mismatch')
+    base=copy.deepcopy(data);base['checkpoint_version']=VERSION
+    eng=restore(base,rts[0])
+    old=eng.planner.bots
+    eng.planner=make_llm_team(list(eng.world.agents),by_agent)
+    for aid,policy in eng.planner.bots.items():policy.mem=old[aid].mem;policy._obs=old[aid]._obs
+    for rt,record in zip(rts,records):
+        for key,attr in COUNTERS.items():setattr(rt,attr,copy.deepcopy(record['runtime'].get(key,0)))
+        rt.prices=record['runtime'].get('prices')
+        if record['backend']['provider']=='mock':
+            for key,value in record['backend']['mock_state'].items():setattr(rt.backend,key,copy.deepcopy(value))
+            rt.backend.rng.setstate(_tuples(record['backend']['rng_state']))
+    return eng,rts,copy.deepcopy(data['assignment'])
 
 
 def restore(data, rt):
@@ -106,10 +152,13 @@ def restore(data, rt):
     w.removed_facilities = copy.deepcopy(source["removed_facilities"])
     for key, value in data["engine"].items():
         setattr(eng, key, copy.deepcopy(value))
+    if eng.hierarchy and data.get('hierarchy'):
+        eng.hierarchy.restore(data['hierarchy'])
     eng.events = [e for e in eng.events if e["type"] != "run_end"]
     eng.rng._r.setstate(_tuples(data["rng_state"]))
     eng.rng.log = copy.deepcopy(data["rng_log"])
     eng.rng.turn = w.turn
+    eng._death_announced=set(data.get('death_announced',[]))
     for aid, state in data["policies"].items():
         policy = eng.planner.bots[aid]
         for key, value in state["memory"].items():
@@ -217,4 +266,134 @@ def load(directory):
     data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else load_legacy(directory)
     if data.get("checkpoint_version") != VERSION or data.get("prompt_version") != P.PROMPT_VERSION:
         raise ValueError("Checkpoint/prompt version mismatch.")
+    return data
+
+
+def load_legacy_mixed(directory):
+    """Verify and rebuild the last complete turn of a legacy mixed-model run, offline."""
+    from . import composition as comp
+    directory = Path(directory)
+    meta = json.loads((directory / "meta.json").read_text(encoding="utf-8"))
+    assignment = meta.get("agent_models")
+    if not isinstance(assignment, dict) or not assignment:
+        raise ValueError("This is not a mixed-model run.")
+    if meta.get("prompt_version") != P.PROMPT_VERSION:
+        raise ValueError("Legacy prompt version mismatch.")
+    if meta.get('mode')=='mock':
+        raise ValueError('Mock legacy logs require a checkpoint to restore backend RNG exactly.')
+    all_events = _rows(directory / "truth.jsonl")
+    completed = [e.get("turn", 0) for e in all_events if e.get("type") == "turn_state"]
+    if not completed:
+        raise ValueError("No completed turn is available to resume.")
+    boundary = max(completed)
+    events = [e for e in all_events if e.get("type") != "run_end" and e.get("turn", 0) <= boundary]
+    calls = copy.deepcopy([e for e in events if e.get("type") == "llm_call"])
+    for row in calls:
+        if row.get('stop')!='end':continue
+        try:json.loads(row['response'])
+        except ValueError:
+            # Older logs clipped raw responses, but organization_message stores
+            # the complete parsed response. Require its serialization to match
+            # the entire recorded prefix; never invent missing decisions.
+            stage=row['tag'].removeprefix('organization_').removesuffix('_retry')
+            message=next((e['message'] for e in events if e['type']=='organization_message' and
+                          e['turn']==row['turn'] and e['agent']==row['agent'] and e['stage']==stage),None)
+            candidates=[] if message is None else [json.dumps(message,ensure_ascii=False),json.dumps(message,ensure_ascii=False,separators=(',',':'))]
+            restored=next((s for s in candidates if s.startswith(row['response'])),None)
+            if restored is None:raise ValueError('Recorded response is truncated and cannot be verified.')
+            row['response']=restored
+    tapes = {}
+    for event in calls:                         # preserve each model's original interleaved call order
+        a = assignment.get(event.get("agent"))
+        if a is None: raise ValueError("Recorded mixed call has no agent model assignment.")
+        tapes.setdefault((a["provider"], a["model"]), []).append(event)
+    class Tape:
+        def __init__(self, model, rows): self.model, self.rows, self.pos = model, rows, 0
+        def complete(self, system, user, schema):
+            if self.pos >= len(self.rows): raise ValueError("Missing recorded response during mixed replay.")
+            row = self.rows[self.pos]; self.pos += 1
+            return Result(row["response"], row["input_tokens"], row["output_tokens"], row["stop"],
+                          row.get("request_id"), row.get("reasoning_tokens", 0), row.get("cached_tokens", 0))
+    tape_backends = {key: Tape(key[1], rows) for key, rows in tapes.items()}
+    policy, rts, by_model = comp.build_team(assignment, backend_factory=lambda provider, model: tape_backends.setdefault((provider,model), Tape(model,[])))
+    cfg = copy.deepcopy(meta["config"]); ids = list(meta["agents"])
+    eng = Engine(cfg, policy, meta["engine_seed"])
+    # v2->v3 only changes decision inputs/memory, not physical resolution. Replay
+    # recorded choices with the original public observation schema and rule label.
+    historical = meta.get("hierarchy_settings", {}).get("version")
+    if eng.hierarchy and historical in ("hierarchy-v2", "hierarchy-v3"):
+        eng.events[0]["rule_version"] = meta["rule_version"]
+        eng.cfg["rule_version"] = meta["rule_version"]
+        eng.cfg["hierarchy"]["version"] = historical
+        eng.hierarchy.settings["version"] = historical
+        if historical == "hierarchy-v2":
+            original_observation = eng.hierarchy.observation
+            def historical_observation(*args, **kwargs):
+                obs = original_observation(*args, **kwargs)
+                obs.pop("safety_briefing", None)
+                eng.views[-1]["obs"].pop("safety_briefing", None)
+                return obs
+            eng.hierarchy.observation = historical_observation
+    for _ in range(boundary): eng.run_turn()
+    def comparable(rows):
+        out = []
+        for e in rows:
+            row = dict(e)
+            if row.get("type") == "llm_call": row.pop("seconds", None); row.pop("cost_usd", None)
+            if row.get('type')=='llm_call':row['response']=row['response'][:3000]
+            out.append(row)
+        return _canonical(out)
+    checks = (comparable(eng.events) == comparable(events),
+              _canonical(eng.rng.log) == _canonical([e for e in _rows(directory / "rng.jsonl") if e.get("turn", 0) <= boundary]),
+              _canonical(eng.views) == _canonical([e for e in _rows(directory / "views.jsonl") if e.get("turn", 0) <= boundary]),
+              _canonical([{"agent": aid, **n} for aid, notes in eng.notices.items() for n in notes]) ==
+              _canonical([e for e in _rows(directory / "notices.jsonl") if e.get("turn", 0) <= boundary]),
+              all(tape_backends[k].pos == len(tapes[k]) for k in tapes))
+    if not all(checks): raise ValueError(f"Mixed legacy replay verification failed (events/RNG/views/notices/calls): {checks}")
+    # Preserve recorded cumulative billing, including successful calls made during the discarded partial turn.
+    per = meta.get("per_model", [])
+    snapshots = []
+    for rt in rts:
+        agents = by_model.get(rt.model, [])
+        item = next((x for x in per if x.get("model_name") == rt.model and set(x.get("agents", [])) == set(agents)), None)
+        if item:
+            for key, attr in COUNTERS.items():
+                if key in item: setattr(rt, attr, copy.deepcopy(item[key]))
+            rt.cost = item.get("cost_usd", rt.cost); rt.seconds = item.get("elapsed_seconds", rt.seconds)
+        snapshots.append({**rt.summary(), "cost_usd": rt.cost, "elapsed_seconds": rt.seconds, "prices": rt.prices})
+    # Restore recorded data rather than exporting synthetic replay prompts/timing.
+    eng.events = copy.deepcopy(events)
+    eng.views = [e for e in _rows(directory / "views.jsonl") if e.get("turn",0)<=boundary]
+    eng.prompts = [e for e in _rows(directory / "prompts.jsonl") if "agent" in e and e.get("turn",0)<=boundary] if (directory / "prompts.jsonl").exists() else []
+    eng.end_reason = meta.get("end_reason")
+    data = capture_team(eng, assignment, meta.get("mode", "llm"))
+    # Recorded billing includes successful requests in the discarded partial turn.
+    data["source_meta"] = meta
+    data["migration"] = {"method":"verified_mixed_response_replay", "source":str(directory.resolve()),
+                         "discarded_partial_turn":boundary+1 if meta.get("end_reason")=="system_error" else None}
+    return data
+
+
+def load_team(directory):
+    """Load our team checkpoints or migrate upstream mixed checkpoints/logs offline."""
+    directory=Path(directory);path=directory/"checkpoint.json"
+    data=json.loads(path.read_text(encoding="utf8")) if path.exists() else load_legacy_mixed(directory)
+    if data.get('prompt_version')!=P.PROMPT_VERSION:raise ValueError('Checkpoint/prompt version mismatch.')
+    if data.get("checkpoint_version")==2 and data.get("team_checkpoint_version")==1:
+        return data
+    if data.get('checkpoint_version')!=VERSION:raise ValueError('Unsupported checkpoint version.')
+    if data.get("mixed_assignment"):
+        assignment=data["mixed_assignment"];records=[]
+        for key,runtime in zip(data["mixed_runtime_keys"],data["mixed_runtimes"]):
+            provider,model=key
+            agents=[i for i,a in assignment.items() if (a["provider"],a["model"])==(provider,model)]
+            records.append({"agents":agents,"backend":{**data["backend"],"provider":provider,"model":model},"runtime":runtime})
+        data.update(checkpoint_version=2,team_checkpoint_version=1,team=records,assignment=assignment,team_mode="llm")
+        return data
+    # Preserve existing single-model checkpoint compatibility too.
+    provider=data["backend"]["provider"];model=data["backend"]["model"]
+    assignment={i:{"slot":"A","provider":provider,"model":model} for i in data["world"]["agents"]}
+    data.update(checkpoint_version=2,team_checkpoint_version=1,
+                team=[{"agents":list(assignment),"backend":data["backend"],"runtime":data["runtime"]}],
+                assignment=assignment,team_mode="mock" if provider=="mock" else "llm")
     return data

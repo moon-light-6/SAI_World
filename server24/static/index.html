@@ -43,9 +43,25 @@
     <div class="row" id="specialAgents" aria-label="특수 에이전트 목록"></div>
     <div class="muted" id="populationIds"></div>
   </div>
+  <div class="population-panel">
+    <label>사회 모드 <select id="societyMode"><option value="free">기존 자유 사회</option><option value="hierarchy">리더 지휘 체계</option></select></label>
+    <div id="hierarchyPanel" hidden>
+      <div class="row"><label>리더 <select id="leaderId"></select></label><label>모델 구성 <select id="organizationCondition"></select></label></div>
+      <div class="row"><label>GPT 모델 <input id="hierarchyGpt" type="text" spellcheck="false"></label><label>Claude 모델 <input id="hierarchyClaude" type="text" spellcheck="false"></label></div>
+      <p class="muted">리더 SP10 · 반장 SP11~14 · 일꾼 SP15. 첫 턴에 리더가 임명합니다. 초기 자원은 아래 개인별 설정의 합계를 창고에 모읍니다. 위험 체력 50 이하 · 리더 사망 시 종료.</p>
+      <details><summary>회의와 출력 상한 설정</summary><div class="row">
+        <label>추가 질의 <select id="hierarchyQueries"><option value="1">부서별 최대 1회</option><option value="0">없음</option></select></label>
+        <label>일꾼 보고 <input id="reportTokens" type="number" min="256" max="8192" value="1024"></label>
+        <label>반장 보고 <input id="chiefTokens" type="number" min="256" max="8192" value="2048"></label>
+        <label>리더 결정 <input id="leaderTokens" type="number" min="256" max="8192" value="4096"></label>
+        <label>질의 응답 <input id="queryTokens" type="number" min="256" max="8192" value="512"></label>
+      </div><p class="muted">정규 보고는 턴당 1회이며 질의가 있으면 최종 결정 1회를 추가합니다. 상한은 호출별 API 출력 토큰(모델에 따라 추론 토큰 포함)입니다.</p></details>
+      <div id="hierarchyPreview" class="muted" aria-live="polite"></div>
+    </div>
+  </div>
   <span class="sep"></span>
   <div class="row">
-    <select id="logSel"></select><button id="btnLoad">불러오기</button><button id="btnRegressLog" disabled title="목록에서 고른, 이미 돌렸던 판의 소감·사망 원인을 들고 같은 설정으로 새 시드의 새 판을 시작합니다(불러오지 않아도 됩니다)">↺ 이 판에서 회귀</button>
+    <select id="logSel"></select><button id="btnLoad">불러오기</button><button id="btnResumeLog" disabled title="마지막 완료 턴 다음부터 이어갑니다">▶ 이어하기</button><button id="btnRegressLog" disabled title="목록에서 고른, 이미 돌렸던 판의 소감·사망 원인을 들고 같은 설정으로 새 시드의 새 판을 시작합니다(불러오지 않아도 됩니다)">↺ 이 판에서 회귀</button>
   </div>
   <span class="warnbox" id="verWarn" hidden></span>
   <div class="comp" id="comp" hidden></div>
@@ -63,7 +79,7 @@
   <section class="col" id="center"></section>
   <section class="col">
     <div class="tabs" id="tabs">
-      <button data-t="conv" class="on">대화</button><button data-t="neg">동행·협상</button>
+      <button data-t="conv" class="on">대화</button><button data-t="neg">동행·협상</button><button data-t="organization">조직·회의</button>
       <button data-t="log">전체 로그</button><button data-t="env">환경</button><button data-t="llm">LLM</button><button data-t="refl">감상</button><button data-t="ask">인터뷰</button><button data-t="plunder">약탈</button><button data-t="alarm">알람</button><button data-t="agent">개체</button>
     </div>
     <div id="side"></div>

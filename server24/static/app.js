@@ -17,6 +17,7 @@ const API = {
   start(body) { return this.post("/runs", body); },
   stop() { return this.post("/runs/current/stop"); },
   logs() { return this.get("/logs"); },
+  resume(name, max_tokens_total, delay, confirm_paid) { return this.post("/runs/resume", { name, max_tokens_total, delay, confirm_paid }); },
   loadLog(name) { return this.post("/logs/load", { name }); },
   interview() { return this.get("/interview"); },
   ask(target, question) { return this.post("/interview", { target, question }); },
@@ -82,7 +83,15 @@ function ingest(recs) {
 const names = () => Object.fromEntries(Object.entries(S.start?.agents || {}).map(([id, a]) => [id, a.name]));
 const nm = id => names()[id] || id;
 const idx = id => S.start?.agents?.[id]?.index ?? 0;
-const roleOf = id => S.start?.run?.roles?.[id];                           // 특수 역할(SP01…)은 이름 옆에 작게 붙인다
+const roleOf = id => {                                                   // 조직 직급은 승계와 임명에 따라 바뀐다
+  const org=stateAt(S.sel)?.organization;
+  if (org) {
+    if(id===org.leader)return "SP10";
+    const dept=Object.keys(org.chiefs).find(d=>org.chiefs[d]===id);
+    return ({berry:"SP11",fish:"SP12",water:"SP13",materials:"SP14"})[dept] || "SP15";
+  }
+  return S.start?.run?.roles?.[id];
+};
 const chip = id => { const r = roleOf(id); return `<span class="chip" style="background:${COLORS[idx(id) % COLORS.length]}"${r ? ` title="${esc(r + " · " + roleName(r))}"` : ""}>${esc(nm(id))}${r ? `<em class="rtag">${esc(r)}</em>` : ""}</span>`; };
 const chips = ids => (ids || []).map(chip).join(" ");
 const itemsText = o => Object.entries(o || {}).filter(([, v]) => v).map(([k, v]) => `${RES[k] || k} ${v}`).join(", ") || "없음";
@@ -203,7 +212,7 @@ function renderCenter() {
     h += `<div class="card">시작 상태: HP 100 · ${initial ? Object.entries(initial).map(([id, v]) => `${esc(id)} ${esc(itemsText(v))}`).join(" · ") : "초기 자원은 개체 카드 참조"}<br>시설 이용 규칙: <b>${esc(S.start.run.facility_rule)}</b> · 규칙서 ${esc(S.start.run.rule_version)} · 시드 ${esc(S.start.run.seed)}</div>`;
     el.innerHTML = h + (S.end ? `<div class="card"><b>${esc(S.end.text)}</b></div>` : ""); bindNav(); return;
   }
-  h += "<h2>① 계획 — 각자 독립적으로 세운 계획과 생각</h2>";
+  h += r?.state?.organization ? "<h2>① 리더 승인에 따른 개인별 행동</h2>" : "<h2>① 계획 — 각자 독립적으로 세운 계획과 생각</h2>";
   h += r.plans.map(p => `<div class="card plan">${chip(p.agent)}<div><span class="act">${esc(p.label)}</span>${p.fallback ? ' <span class="tag no" title="LLM 응답이 재시도 후에도 틀려 시스템이 대기로 대체했습니다. 에이전트가 고른 행동이 아닙니다">⚠ 시스템 대체</span>' : ""} ${p.thought || p.ko ? koLine(p.ko, p.ko_warn, p.ko_auto, "thought") : ""}
     ${origBlock([{ text: p.thought }], p.orig_lang, !p.ko)}</div></div>`).join("") || '<div class="card muted">계획 없음</div>';
   if (r.proposals.length || r.prelude.length || r.negotiations.some(n => n.step === 0)) {
@@ -361,6 +370,16 @@ function renderSide() {
     h += `<h2>공동 창고</h2><div class="kv"><span>${esc(itemsText(Object.fromEntries(Object.entries(st.warehouse).filter(([k]) => ["berry", "fish", "water", "wood", "stone"].includes(k)))))}</span></div>`;
     const dead = Object.entries(st.agents).filter(([, a]) => !a.alive);
     h += "<h2>사망</h2>" + (dead.map(([id, a]) => `<div class="kv"><span>${chip(id)} T${a.death.turn}</span><span>${esc(CAUSE[a.death.cause] || a.death.cause)}${a.death.killer ? " · " + esc(nm(a.death.killer)) : ""}</span></div>`).join("") || '<div class="muted">없음</div>');
+  } else if (S.tab === "organization") {
+    const st=stateAt(S.sel), org=st?.organization;
+    if(!org) h='<div class="empty">리더 모드 실행을 선택하세요.</div>';
+    else {
+      h=`<h2>조직 · T${S.sel}</h2><div>리더 ${chip(org.leader)}</div>`;
+      const depts={berry:"열매",fish:"어업",water:"식수",materials:"자재"};
+      h+=Object.entries(depts).map(([dept,name])=>`<div class="thread"><b>${name} 반장 ${org.chiefs[dept]?chip(org.chiefs[dept]):"공석"}</b><div>소속 ${chips(Object.keys(org.departments).filter(i=>org.departments[i]===dept && i!==org.chiefs[dept]))}</div></div>`).join("");
+      const labels={organization_validation:"계획 검증",organization_message:"보고·결정",organization_order:"승인 명령",organization_transfer:"자원 이전",production_split:"생산물 분할",chief_succession:"반장 승계",command_invalid:"명령 실패",distribution_invalid:"분배 실패",chief_dispatch:"반장 전달"};
+      h+='<h2>회의와 지휘 기록</h2>'+allTurns().flatMap(r=>(r.organization_events||[]).map(e=>({turn:r.turn,e}))).filter(x=>x.turn<=S.sel).slice(-150).reverse().map(x=>`<details class="thread"><summary>T${x.turn} · ${esc(labels[x.e.type]||x.e.type)} ${esc(x.e.agent||"")}</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(JSON.stringify(x.e,null,2))}</pre></details>`).join("");
+    }
   } else if (S.tab === "agent") {
     h += agentDetailHtml();
   } else if (S.tab === "alarm") {
@@ -432,14 +451,14 @@ function selectedPopulation() {
   for (const id of ordinary) if (S.roleSel?.[id]) roles[id] = S.roleSel[id];                       // 특수 역할은 이름에 붙는다
   return { ordinaryCount, special: Object.keys(roles), roles, ordinary, ids: ordinary };
 }
-const roleName = kind => S.meta?.population?.special_agents?.find(x => x.id === kind)?.name || kind;
+const roleName = kind => [...(S.meta?.population?.special_agents || []),...(S.meta?.hierarchy?.roles || [])].find(x => x.id === kind)?.name || kind;
 function renderRoleGrid(p) {
   const el = $("#roleGrid");
   if (!el) return;
   const key = p.ordinary.join("");
   if (el.dataset.ids !== key) {                                                                      // 이름 목록이 바뀔 때만 다시 그린다
     el.dataset.ids = key;
-    const kinds = S.meta.population.special_agents;
+    const kinds = S.meta.population.special_agents.filter(k => k.scope !== "hierarchy");
     el.innerHTML = p.ordinary.map(id => `<label class="role-item"><span>${esc(id)}</span><select data-aid="${esc(id)}" aria-label="${esc(id)}의 특수 역할"><option value="">없음</option>` +
       kinds.map(k => `<option value="${esc(k.id)}" title="${esc(k.description)}">${esc(k.id)} · ${esc(k.name)}</option>`).join("") + "</select></label>").join("");
   }
@@ -457,6 +476,7 @@ function applyPopulation() {
   $("#populationIds").textContent = `이름: ${p.ordinary.join(", ")}` +
     (p.special.length ? " · 역할: " + p.special.map(id => `${id}=${p.roles[id]} (${roleName(p.roles[id])})`).join(", ") : "");
   renderRoleGrid(p);
+  renderHierarchyPanel(p);
   if (S.comp?.rows?.length === 1) S.comp.rows[0].count = p.ids.length;
   else if (S.comp?.rows?.reduce((n, r) => n + r.count, 0) === previousCount) {
     let delta = p.ids.length - previousCount;
@@ -484,6 +504,54 @@ function initPopulation() {
     applyPopulation();
   });
   applyPopulation();
+}
+function isHierarchy() { return $("#societyMode")?.value === "hierarchy"; }
+function hierarchyPreset() { return isHierarchy() && $("#organizationCondition")?.value !== "custom"; }
+function hierarchyInfo() {
+  if (!isHierarchy()) return {ok:true,msg:""};
+  const n = selectedPopulation().ids.length;
+  if (n < 5) return {ok:false,msg:"리더 1명과 반장 4명을 위해 최소 5명이 필요합니다"};
+  if ($("#organizationCondition").value.startsWith("half_") && n % 2) return {ok:false,msg:"절반 혼합에는 짝수 인원이 필요합니다"};
+  if ($("#mode").value === "bots") return {ok:false,msg:"리더 모드는 모의 LLM 또는 실제 LLM을 선택하세요"};
+  for (const id of ["reportTokens","chiefTokens","leaderTokens","queryTokens"]) {
+    const n = Number($("#"+id).value);
+    if (!Number.isInteger(n) || n<256 || n>8192) return {ok:false,msg:"출력 상한은 256~8192 사이 정수여야 합니다"};
+  }
+  return {ok:true,msg:""};
+}
+function renderHierarchyPanel(p) {
+  if (!$("#hierarchyPanel")) return;
+  $("#hierarchyPanel").hidden = !isHierarchy();
+  $("#specialAgents").hidden = isHierarchy();
+  const select=$("#leaderId"), old=select.value;
+  if (select.dataset.ids!==p.ids.join("")) {
+    select.innerHTML=p.ids.map(i=>`<option value="${i}">${i}</option>`).join("");
+    select.dataset.ids=p.ids.join("");select.value=p.ids.includes(old)?old:(p.ids[0]||"");
+  }
+  const c=$("#organizationCondition").value, leader=select.value;
+  const other=p.ids.filter(i=>i!==leader), leadGpt=["gpt_all","gpt_leader","half_gpt"].includes(c);
+  const models=p.ids.map(i=>{
+    let gpt;
+    if(c==="gpt_all")gpt=true;else if(c==="claude_all")gpt=false;
+    else if(i===leader)gpt=leadGpt;else if(c==="gpt_leader")gpt=false;else if(c==="claude_leader")gpt=true;
+    else gpt=other.indexOf(i)<p.ids.length/2-(leadGpt?1:0);
+    return `${i}${i===leader?"(리더)":""}: ${gpt?$("#hierarchyGpt").value:$("#hierarchyClaude").value}`;
+  });
+  const info=hierarchyInfo();
+  $("#hierarchyPreview").textContent=info.ok?(c==="custom"?"아래 모델 구성에서 수동 배정합니다.":models.join(" · ")):info.msg;
+}
+function initHierarchy() {
+  const cfg=S.meta.hierarchy;
+  $("#organizationCondition").innerHTML=Object.entries(cfg.conditions).map(([id,name])=>`<option value="${id}">${esc(name)}</option>`).join("");
+  $("#hierarchyGpt").value=S.meta.models.openai;
+  $("#hierarchyClaude").value=S.meta.models.anthropic;
+  for(const id of ["societyMode","leaderId","organizationCondition","hierarchyGpt","hierarchyClaude","hierarchyQueries","reportTokens","chiefTokens","leaderTokens","queryTokens"]) {
+    $("#"+id).addEventListener("change",()=>{
+      if(isHierarchy() && $("#mode").value==="bots")$("#mode").value="mock";
+      if(hierarchyPreset() && $("#mode").value!=="mock")$("#mode").value="llm";
+      applyPopulation();
+    });
+  }
 }
 function initialInfo() {
   const cfg = S.meta?.initial_resources;
@@ -536,7 +604,7 @@ function buildCompRows() {      // 행이 늘거나 줄 때만 다시 만든다(
 }
 function renderComp() {
   const el = $("#comp"), c = S.meta?.composition, mi = modeInfo();
-  if (!c || !mi || mi.id !== "llm") { el.hidden = true; return; }
+  if (!c || !mi || mi.id !== "llm" || hierarchyPreset()) { el.hidden = true; return; }
   el.hidden = false;
   if (!el.dataset.built) {
     el.dataset.built = "1";
@@ -587,11 +655,14 @@ function renderTop() {
   document.querySelectorAll(".paid-only").forEach(n => n.hidden = !(mi && mi.paid));
   $("#team").hidden = !(mi && mi.id === "bots");
   renderComp();
-  const needComp = mi && mi.id === "llm" && S.comp && !compInfo().ok;
+  const needComp = mi && mi.id === "llm" && !hierarchyPreset() && S.comp && !compInfo().ok;
   const needSpecialModel = mi?.id === "bots" && selectedPopulation().special.length > 0;
   const initial = initialInfo();
-  $("#btnStart").disabled = !!s.running || !!needComp || !initial.ok || needSpecialModel; $("#btnStop").disabled = !s.running;
+  const organization = hierarchyInfo();
+  document.querySelectorAll("#hierarchyPanel input, #hierarchyPanel select, #societyMode").forEach(el=>el.disabled=!!s.running);
+  $("#btnStart").disabled = !!s.running || !!needComp || !initial.ok || needSpecialModel || !organization.ok; $("#btnStop").disabled = !s.running;
   $("#btnStart").title = needSpecialModel ? "특수 에이전트는 GPT·Claude·LLM 또는 모의 LLM 모드를 선택하세요" : (needComp ? compInfo().msg : initial.msg);
+  if (!organization.ok) $("#btnStart").title=organization.msg;
   $("#btnRegress").disabled = !s.regressable || !!s.running;
   $("#btnLoad").disabled = !!s.running;
 }
@@ -669,6 +740,7 @@ async function init() {
     S.comp = { rows: env.length ? env.map(e => ({ ...e })) : [{ provider: "anthropic", model: S.meta.models?.anthropic || "", count: c?.num_agents ?? 0 }] };
  }
   fill("#mode", S.meta.modes, d.mode); fill("#team", S.meta.teams, d.team); fill("#rule", S.meta.facility_rules, d.facility_rule);
+  initHierarchy();
   initPopulation();
   const setupBtn = $("#btnSetup"), setupBox = $("#setup");       // 실험 설정 영역(위쪽)은 접어 둘 수 있다. 상태는 기억한다
   const applySetup = fold => { setupBox.hidden = fold; setupBtn.setAttribute("aria-expanded", String(!fold)); setupBtn.textContent = fold ? "▸ 설정 펼치기" : "▾ 설정 접기"; };
@@ -688,8 +760,16 @@ async function init() {
       initial_resources: S.initialResources };
     const population = selectedPopulation();
     body.ordinary_agents = population.ordinaryCount; body.roles = population.roles;
+    if(isHierarchy()) {
+      const check=hierarchyInfo();if(!check.ok){uiAlert(check.msg);return;}
+      body.society_mode="hierarchy";body.roles={};body.leader_id=$("#leaderId").value;
+      body.organization_condition=$("#organizationCondition").value;
+      body.gpt_model=$("#hierarchyGpt").value;body.claude_model=$("#hierarchyClaude").value;
+      body.hierarchy_settings={query_rounds:Number($("#hierarchyQueries").value),report_tokens:Number($("#reportTokens").value),
+        chief_tokens:Number($("#chiefTokens").value),leader_tokens:Number($("#leaderTokens").value),query_tokens:Number($("#queryTokens").value),risk_hp:50};
+    }
     const init = initialInfo(); if (!init.ok) { uiAlert(init.msg); $("#initialPanel").open = true; return; }
-    if (mi.id === "llm") {
+    if (mi.id === "llm" && !hierarchyPreset()) {
       const ci = compInfo(); if (!ci.ok) { uiAlert(ci.msg); return; }
       body.models = S.comp.rows.filter(r => r.count > 0).map(r => ({ provider: r.provider, model: r.model.trim(), count: r.count }));
     }
@@ -700,7 +780,8 @@ async function init() {
     try { await API.start(body); setTimeout(loadLogs, 2000); } catch (e) { uiAlert(e.message); }
   };
   const syncRegressLog = () => { const l = (S.logs || []).find(x => x.name === $("#logSel").value);
-    $("#btnRegressLog").disabled = !l || !l.regressable || !!S.status?.running; };
+    $("#btnRegressLog").disabled = !l || !l.regressable || !!S.status?.running;
+    $("#btnResumeLog").disabled = !l || !l.resumable || !!S.status?.running; };
   $("#logSel").addEventListener("change", syncRegressLog);
   setInterval(syncRegressLog, 700);                                     // 실행 시작·종료와 목록 갱신을 따라간다
   $("#btnRegress").onclick = () => regressFrom(S.status?.saved);
@@ -738,6 +819,16 @@ ${MODE_KO[info.mode] || info.mode}, ${info.turns}턴, 주민 ${info.agents}명, 
   }
   $("#showOrig").addEventListener("change", e => { S.showOrig = e.target.checked; render(); });
   $("#btnStop").onclick = () => API.stop().catch(e => uiAlert(e.message));
+  $("#btnResumeLog").onclick = async () => {
+    const name=$("#logSel").value, log=(S.logs||[]).find(x=>x.name===name);
+    if(!log?.resumable)return;
+    const paid=log.mode!=="mock";
+    const message="마지막 완료 턴 다음부터 같은 세계·시드·모델·기억으로 이어갑니다. 토큰 한도는 이전 사용량을 포함한 총량입니다. 현재 코드의 기억·프롬프트 정책을 적용합니다."+
+      (paid?" 실제 API 비용이 발생합니다.":" 무료 모의 실행입니다.");
+    if(!await uiConfirm(message))return;
+    try { await API.resume(name,$("#tokunl").checked?null:+$("#tokcap").value,+$("#delay").value,paid);setTimeout(loadLogs,2000); }
+    catch(e){uiAlert(e.message);}
+  };
   $("#btnLoad").onclick = async () => { const n = $("#logSel").value; if (n) try { await API.loadLog(n); } catch (e) { uiAlert(e.message); } };
   $("#agents").addEventListener("click", e => {                      // 개체 카드를 누르면 '개체' 탭으로
     const c = e.target.closest(".agent[data-aid]"); if (!c) return;

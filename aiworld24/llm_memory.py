@@ -122,3 +122,56 @@ class Memory:
         if self.knowledge:
             lines.append("YOUR SURVEY KNOWLEDGE: " + json.dumps(self.knowledge, ensure_ascii=False, separators=(",", ":")))
         return "\n".join(lines)
+
+    def add_organization(self, day: int, turn: int, topic: str, text: str) -> None:
+        """Keep an audit journal, but routine reports are not permanent critical events."""
+        if any(e.get('organization_topic')==topic and e['turn']==turn and e['text']==text for e in self.entries[-8:]):
+            return
+        self.add(day,turn,'EXPERIENCE',text,2)
+        self.entries[-1]['organization_topic']=topic
+
+    @staticmethod
+    def _organization_entry(entry):
+        if entry.get('organization_topic'):return True
+        # Legacy checkpoints marked every full organization response as important.
+        text=entry['text']
+        if text.startswith('Organization experience: '):return True
+        try:
+            data=json.loads(text)
+            return isinstance(data,dict) and (('stage' in data and 'decision' in data) or
+                    'approved_order' in data or {'source','target','items'}<=set(data))
+        except (ValueError,TypeError):return False
+
+    def render_organization(self, current_day: int, max_chars: int = 8000) -> str:
+        """Bound decision input without deleting the full personal/reflection journal.
+
+        Each selected event appears once: no today/daily/long-term duplication.
+        Old full organization JSON is intentionally excluded from this view.
+        """
+        def clip(text,n):return text if len(text)<=n else text[:n-1]+'…'
+        lines=['COMPACT PERSONAL MEMORY (routine reports are not permanent events):']
+        past='\n'.join(self.render_past())
+        if past:lines.append(clip(past,1800))
+        ordinary=[e for e in self.entries if not self._organization_entry(e)]
+        critical=[e for e in ordinary if e.get('important')][-12:]
+        seen={(e['turn'],e['source'],e['text']) for e in critical}
+        for e in critical:lines.append(f"IMPORTANT T{e['turn']} [{e['source']}] "+clip(e['text'],240))
+        latest={}
+        for e in self.entries:
+            if e.get('organization_topic'):latest[e['organization_topic']]=e
+        for e in list(latest.values())[-3:]:lines.append(f"LATEST T{e['turn']}: "+clip(e['text'],400))
+        recent=[]
+        for e in reversed(ordinary):
+            key=(e['turn'],e['source'],e['text'])
+            if key in seen:continue
+            seen.add(key);recent.append(e)
+            if len(recent)==8:break
+        for e in reversed(recent):lines.append(f"RECENT T{e['turn']} [{e['source']}] "+clip(e['text'],200))
+        # A short daily digest retains older context, excluding already listed events.
+        for day in sorted({e['day'] for e in ordinary if e['day']<current_day})[-4:]:
+            candidates=[e for e in ordinary if e['day']==day and (e['turn'],e['source'],e['text']) not in seen]
+            top=sorted(candidates,key=lambda e:(-e['prio'],-e['turn']))[:2]
+            if top:lines.append(f"DAY {day}: "+' | '.join(clip(e['text'],110) for e in top))
+        if self.knowledge:lines.append('SURVEY KNOWLEDGE: '+clip(json.dumps(self.knowledge,ensure_ascii=False,separators=(',',':')),900))
+        if self.pinned:lines.append('PINNED: '+clip(' / '.join(self.pinned),500))
+        return clip('\n'.join(lines),max_chars)
