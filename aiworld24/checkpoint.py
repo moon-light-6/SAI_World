@@ -70,7 +70,7 @@ def capture(eng, rt, provider: str) -> dict:
                       "facilities": {k: asdict(v) for k, v in w.facilities.items()},
                       "facility_ban": dict(w.facility_ban), "removed_facilities": copy.deepcopy(w.removed_facilities)},
             "engine": {k: copy.deepcopy(getattr(eng, k)) for k in
-                       ("events", "notices", "cursor", "views", "public")},
+                       ("events", "notices", "cursor", "views", "public", "prompts", "system_prompt")},
             "rng_state": eng.rng._r.getstate(), "rng_log": copy.deepcopy(eng.rng.log),
             "policies": policies, "end_reason": eng.end_reason}
 
@@ -211,10 +211,84 @@ def load_legacy(directory):
     return data
 
 
+def load_legacy_mixed(directory):
+    """Verify and rebuild the last complete turn of a legacy mixed-model run, offline."""
+    from . import composition as comp
+    directory = Path(directory)
+    meta = json.loads((directory / "meta.json").read_text(encoding="utf-8"))
+    assignment = meta.get("agent_models")
+    if not isinstance(assignment, dict) or not assignment:
+        raise ValueError("This is not a mixed-model run.")
+    if meta.get("prompt_version") != P.PROMPT_VERSION:
+        raise ValueError("Legacy prompt version mismatch.")
+    all_events = _rows(directory / "truth.jsonl")
+    completed = [e.get("turn", 0) for e in all_events if e.get("type") == "turn_state"]
+    if not completed:
+        raise ValueError("No completed turn is available to resume.")
+    boundary = max(completed)
+    events = [e for e in all_events if e.get("type") != "run_end" and e.get("turn", 0) <= boundary]
+    calls = [e for e in events if e.get("type") == "llm_call"]
+    tapes = {}
+    for event in calls:                         # preserve each model's original interleaved call order
+        a = assignment.get(event.get("agent"))
+        if a is None: raise ValueError("Recorded mixed call has no agent model assignment.")
+        tapes.setdefault((a["provider"], a["model"]), []).append(event)
+    class Tape:
+        def __init__(self, model, rows): self.model, self.rows, self.pos = model, rows, 0
+        def complete(self, system, user, schema):
+            if self.pos >= len(self.rows): raise ValueError("Missing recorded response during mixed replay.")
+            row = self.rows[self.pos]; self.pos += 1
+            return Result(row["response"], row["input_tokens"], row["output_tokens"], row["stop"],
+                          row.get("request_id"), row.get("reasoning_tokens", 0), row.get("cached_tokens", 0))
+    tape_backends = {key: Tape(key[1], rows) for key, rows in tapes.items()}
+    policy, rts, by_model = comp.build_team(assignment, backend_factory=lambda provider, model: tape_backends[(provider, model)])
+    cfg = copy.deepcopy(meta["config"]); ids = list(meta["agents"])
+    eng = Engine(cfg, policy, meta["engine_seed"])
+    for _ in range(boundary): eng.run_turn()
+    def comparable(rows):
+        out = []
+        for e in rows:
+            row = dict(e)
+            if row.get("type") == "llm_call": row.pop("seconds", None); row.pop("cost_usd", None)
+            out.append(row)
+        return _canonical(out)
+    checks = (comparable(eng.events) == comparable(events),
+              _canonical(eng.rng.log) == _canonical([e for e in _rows(directory / "rng.jsonl") if e.get("turn", 0) <= boundary]),
+              _canonical(eng.views) == _canonical([e for e in _rows(directory / "views.jsonl") if e.get("turn", 0) <= boundary]),
+              _canonical([{"agent": aid, **n} for aid, notes in eng.notices.items() for n in notes]) ==
+              _canonical([e for e in _rows(directory / "notices.jsonl") if e.get("turn", 0) <= boundary]),
+              all(tape_backends[k].pos == len(tapes[k]) for k in tapes))
+    if not all(checks): raise ValueError(f"Mixed legacy replay verification failed (events/RNG/views/notices/calls): {checks}")
+    # Preserve recorded cumulative billing, including successful calls made during the discarded partial turn.
+    per = meta.get("per_model", [])
+    snapshots = []
+    for rt in rts:
+        agents = by_model.get(rt.model, [])
+        item = next((x for x in per if x.get("model_name") == rt.model and set(x.get("agents", [])) == set(agents)), None)
+        if item:
+            for key, attr in COUNTERS.items():
+                if key in item: setattr(rt, attr, copy.deepcopy(item[key]))
+            rt.cost = item.get("cost_usd", rt.cost); rt.seconds = item.get("elapsed_seconds", rt.seconds)
+        snapshots.append({**rt.summary(), "cost_usd": rt.cost, "elapsed_seconds": rt.seconds, "prices": rt.prices})
+    data = capture(eng, rts[0], "mixed")
+    data["mixed_assignment"] = assignment
+    data["mixed_runtime_keys"] = list(tapes)
+    data["mixed_runtimes"] = snapshots
+    data["migration"] = {"method": "verified_mixed_response_replay", "source": str(directory.resolve()), "discarded_partial_turn": boundary + 1}
+    return data
+
+
 def load(directory):
     directory = Path(directory)
     path = directory / "checkpoint.json"
-    data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else load_legacy(directory)
+    if path.exists():
+        data = json.loads(path.read_text(encoding="utf-8"))
+    else:
+        try:
+            data = load_legacy_mixed(directory)
+        except ValueError as e:
+            if "not a mixed-model run" not in str(e): raise
+            data = load_legacy(directory)
     if data.get("checkpoint_version") != VERSION or data.get("prompt_version") != P.PROMPT_VERSION:
         raise ValueError("Checkpoint/prompt version mismatch.")
     return data

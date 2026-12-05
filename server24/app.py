@@ -41,6 +41,7 @@ from aiworld24.runlog import export_run  # noqa: E402
 from aiworld24.state import ALL_KINDS  # noqa: E402
 from aiworld24.special_agents import MAX_RESIDENTS, SPECIAL_AGENT_CATALOG, roles_from_config, web_population  # noqa: E402
 from aiworld24.view import API_VERSION, RecordBuilder, build_records  # noqa: E402
+from aiworld24.checkpoint import capture as capture_checkpoint, load as load_checkpoint, restore as restore_checkpoint, save as save_checkpoint  # noqa: E402
 
 LOGS = Path(os.environ.get("AIWORLD_LOGS_DIR", ROOT / "logs"))
 FRONTEND = Path(os.environ.get("AIWORLD_FRONTEND_DIR", ROOT / "server24" / "static"))
@@ -94,6 +95,7 @@ class Run:
         self.max_turns = 0
         self.end_reason: str | None = None
         self.saved: str | None = None
+        self.checkpoint_path: Path | None = None
         self.generation = meta.get("generation")          # 회귀 회차(1 = 처음 판). 규칙 봇은 None
         self.parent_run: str | None = meta.get("parent_run")
         self.regression_config: dict | None = None
@@ -202,6 +204,13 @@ class LoadReq(BaseModel):
     name: str
 
 
+class ResumeReq(BaseModel):
+    name: str
+    max_tokens_total: int | None = Field(default_factory=limits.server_tokens, ge=10_000)
+    max_cost: float | None = Field(default_factory=limits.server_cost, ge=0)
+    delay: float = Field(0.3, ge=0, le=5)
+
+
 def _flush(run: Run, cursor: list[int], builder: RecordBuilder) -> None:
     ev = run.engine.events
     out: list[dict] = []
@@ -254,6 +263,9 @@ def _save_log(run: Run, req: StartReq, policy) -> None:
     if (LOGS / name).exists():
         name += f"_{time.time_ns()}"
     export_run(eng, str(LOGS / name), name, extra)
+    if run.checkpoint_path and run.checkpoint_path.exists():
+        import shutil
+        shutil.copy2(run.checkpoint_path, LOGS / name / "checkpoint.json")
     run.saved = name
 
 
@@ -279,6 +291,18 @@ def _runner(run: Run, req: StartReq) -> None:
             regression.apply(policy, run.past)                         # 이전 판 기억 구역(모든 에이전트, 이전 판에서 죽은 에이전트 포함)
         run.engine = eng = Engine(cfg, policy, req.seed)
         run.max_turns = req.turns
+        checkpoint_path = None
+        if run.rts:
+            checkpoint_path = LOGS / f".checkpoint_{run.id}.json"
+            run.checkpoint_path = checkpoint_path
+            def persist_checkpoint():
+                state = capture_checkpoint(eng, run.rts[0], "mixed")
+                state["mixed_assignment"] = run.assignment
+                state["mixed_runtime_keys"] = list(dict.fromkeys((a["provider"], a["model"]) for a in run.assignment.values()))
+                state["mixed_runtimes"] = [r.summary() | {"cost_usd": r.cost, "elapsed_seconds": r.seconds,
+                    "prices": r.prices} for r in run.rts]
+                save_checkpoint(checkpoint_path, state)
+            persist_checkpoint()
         _flush(run, cursor, builder)                                   # start 레코드
         reason = None
         try:
@@ -291,6 +315,8 @@ def _runner(run: Run, req: StartReq) -> None:
                     reason = "budget_exceeded"
                     break
                 eng.run_turn()
+                if checkpoint_path:
+                    persist_checkpoint()
                 _flush(run, cursor, builder)
                 if req.delay and run.stop.wait(req.delay):
                     reason = "researcher_abort"
@@ -317,6 +343,69 @@ def _runner(run: Run, req: StartReq) -> None:
                     _save_log(run, req, policy)
                 except Exception as e3:  # noqa: BLE001
                     run.error += f" (로그 저장 실패: {type(e3).__name__}: {e3})"
+    finally:
+        run.running = False
+
+
+def _resume_checkpoint_worker(run: Run, req: StartReq, data: dict) -> None:
+    """Continue a mixed-model checkpoint from its last completed turn."""
+    cursor = [0]
+    builder = RecordBuilder(run.meta)
+    try:
+        assignment = data["mixed_assignment"]
+        policy, rts, by_model = comp.build_team(assignment, req.max_tokens_total, req.max_cost,
+                                                backend_factory=BACKEND_FACTORY)
+        runtime_map = {tuple(key): rt for key, rt in zip(data["mixed_runtime_keys"], rts)}
+        for rt, snapshot in zip(rts, data["mixed_runtimes"]):
+            for key, attr in (("call_count", "calls"), ("input_tokens", "input_tokens"), ("output_tokens", "output_tokens"),
+                              ("reasoning_tokens", "reasoning_tokens"), ("cached_tokens", "cached_tokens"),
+                              ("format_errors", "format_errors"), ("refusals", "refusals"), ("fallbacks", "fallbacks"),
+                              ("system_retries", "system_retries"), ("cost_usd", "cost"), ("elapsed_seconds", "seconds"), ("by_tag", "by_tag")):
+                setattr(rt, attr, snapshot.get(key, 0 if attr != "by_tag" else {}))
+            rt.prices = snapshot.get("prices")
+        run.rts, run.by_model, run.assignment = rts, by_model, assignment
+        run.limits = (req.max_tokens_total, req.max_cost)
+        eng = restore_checkpoint(data, rts[0])
+        for aid, bot in eng.planner.bots.items():
+            a = assignment[aid]
+            bot.rt = runtime_map[(a["provider"], a["model"])]
+        run.engine = eng
+        run.max_turns = req.turns
+        run.records = build_records(eng.events, run.meta)
+        cursor[0] = len(eng.events)
+        while eng.world.turn < req.turns and eng.end_reason is None:
+            if run.stop.is_set():
+                eng.end_reason = "researcher_abort"
+                break
+            if comp.total_exceeded(rts, req.max_tokens_total, req.max_cost):
+                eng.end_reason = "budget_exceeded"
+                break
+            eng.run_turn()
+            state = capture_checkpoint(eng, rts[0], "mixed")
+            state["mixed_assignment"] = assignment
+            state["mixed_runtime_keys"] = list(runtime_map)
+            state["mixed_runtimes"] = [r.summary() | {"cost_usd": r.cost, "elapsed_seconds": r.seconds, "prices": r.prices} for r in rts]
+            save_checkpoint(run.checkpoint_path, state)
+            _flush(run, cursor, builder)
+            if req.delay:
+                time.sleep(req.delay)
+        if eng.end_reason is None:
+            eng.end_reason = "max_turns"
+        eng.finish(eng.end_reason)
+        run.end_reason = eng.end_reason
+        _flush(run, cursor, builder)
+        _save_log(run, req, policy)
+        _open_interview(run, req, policy)
+    except Exception as e:  # noqa: BLE001
+        run.error = f"{type(e).__name__}: {e}"
+        if run.engine:
+            run.engine.end_reason = "system_error"
+            run.end_reason = "system_error"
+            try:
+                _flush(run, cursor, builder)
+                _save_log(run, req, run.engine.planner)
+            except Exception:
+                pass
     finally:
         run.running = False
 
@@ -578,6 +667,44 @@ def stop():
     return {"ok": True, "run_id": run.id}
 
 
+@app.post("/api/v1/runs/resume", status_code=201)
+def resume_run(req: ResumeReq):
+    d = _parent_dir(req.name)
+    cp = d / "checkpoint.json"
+    try:
+        data = load_checkpoint(d)
+        if not cp.exists():
+            save_checkpoint(cp, data)
+    except (OSError, ValueError, json.JSONDecodeError) as e:
+        raise HTTPException(400, f"체크포인트를 읽을 수 없습니다: {e}") from e
+    if not data.get("mixed_assignment") or data.get("prompt_version") != __import__("aiworld24.llm_prompt", fromlist=["PROMPT_VERSION"]).PROMPT_VERSION:
+        raise HTTPException(400, "이 체크포인트 형식은 혼합 모델 이어하기를 지원하지 않습니다.")
+    used = sum(x.get("input_tokens", 0) + x.get("output_tokens", 0) for x in data["mixed_runtimes"])
+    if req.max_tokens_total is not None and req.max_tokens_total <= used:
+        raise HTTPException(400, f"새 토큰 한도는 이미 사용한 {used:,}보다 커야 합니다.")
+    with HUB.lock:
+        if HUB.run and HUB.run.running:
+            raise HTTPException(409, "이미 실행 중입니다")
+        HUB.seq += 1
+        meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
+        run = Run(HUB.seq, "llm", {"mode": "llm", "model": meta.get("model_name"), "seed": data["seed"],
+                                  "team": None, "agent_models": data["mixed_assignment"], "initial_resources": meta.get("initial_resources", {})})
+        run.assignment = data["mixed_assignment"]
+        run.generation = meta.get("generation", 1)
+        run.max_turns = data["config"]["max_turns"]
+        run.running = True
+        run.checkpoint_path = LOGS / f".checkpoint_{run.id}.json"
+        import shutil
+        shutil.copy2(cp, run.checkpoint_path)
+        start = StartReq(mode="llm", turns=run.max_turns, seed=data["seed"], facility_rule=data["config"]["facility"]["use_rule"],
+                         delay=req.delay, max_tokens_total=req.max_tokens_total, max_cost=req.max_cost,
+                         confirm_paid=True, ordinary_agents=len(data["world"]["agents"]))
+        HUB.run = run
+        run.thread = threading.Thread(target=_resume_checkpoint_worker, args=(run, start, data), daemon=True)
+        run.thread.start()
+    return {"ok": True, "run_id": run.id, "start_turn": data["turn"] + 1}
+
+
 @app.get("/api/v1/status")
 def status():
     return HUB.run.status() if HUB.run else {"api_version": API_VERSION, "run_id": 0, "mode": "idle",
@@ -612,7 +739,9 @@ def _log_info(d: Path) -> dict | None:
             "survivors": summ.get("survivors"), "end_reason": meta_.get("end_reason"),
             "facility_rule": meta_.get("facility_rule") or meta_.get("config", {}).get("facility", {}).get("use_rule"),
             "model": meta_.get("model_name") or "bots", "mode": meta_.get("mode"),
-            "generation": meta_.get("generation"), "regressable": _regressable(d)}
+            "generation": meta_.get("generation"), "regressable": _regressable(d),
+            "resumable": (d / "checkpoint.json").exists() or
+                         (meta_.get("mode") == "llm" and bool(meta_.get("agent_models")) and (d / "truth.jsonl").exists())}
 
 
 def _prompt_rows(run: Run) -> tuple[str | None, list[dict]]:

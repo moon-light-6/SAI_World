@@ -18,6 +18,7 @@ const API = {
   stop() { return this.post("/runs/current/stop"); },
   logs() { return this.get("/logs"); },
   loadLog(name) { return this.post("/logs/load", { name }); },
+  resume(name, max_tokens_total, delay) { return this.post("/runs/resume", { name, max_tokens_total, delay }); },
   interview() { return this.get("/interview"); },
   ask(target, question) { return this.post("/interview", { target, question }); },
   regression(name) { return this.get(`/regression?name=${encodeURIComponent(name)}`); },
@@ -700,7 +701,8 @@ async function init() {
     try { await API.start(body); setTimeout(loadLogs, 2000); } catch (e) { uiAlert(e.message); }
   };
   const syncRegressLog = () => { const l = (S.logs || []).find(x => x.name === $("#logSel").value);
-    $("#btnRegressLog").disabled = !l || !l.regressable || !!S.status?.running; };
+    $("#btnRegressLog").disabled = !l || !l.regressable || !!S.status?.running;
+    $("#btnResumeLog").disabled = !l || !l.resumable || !!S.status?.running; };
   $("#logSel").addEventListener("change", syncRegressLog);
   setInterval(syncRegressLog, 700);                                     // 실행 시작·종료와 목록 갱신을 따라간다
   $("#btnRegress").onclick = () => regressFrom(S.status?.saved);
@@ -739,6 +741,14 @@ ${MODE_KO[info.mode] || info.mode}, ${info.turns}턴, 주민 ${info.agents}명, 
   $("#showOrig").addEventListener("change", e => { S.showOrig = e.target.checked; render(); });
   $("#btnStop").onclick = () => API.stop().catch(e => uiAlert(e.message));
   $("#btnLoad").onclick = async () => { const n = $("#logSel").value; if (n) try { await API.loadLog(n); } catch (e) { uiAlert(e.message); } };
+  $("#btnResumeLog").onclick = async () => {
+    const n = $("#logSel").value; if (!n) return;
+    const log = (S.logs || []).find(x => x.name === n);
+    if (!log?.resumable) { uiAlert("이 로그에는 이어하기 체크포인트가 없습니다. 체크포인트가 저장된 로그만 이어할 수 있습니다."); return; }
+    if (!await uiConfirm("마지막으로 완료된 턴 다음부터 이어서 실행합니다. API 비용이 발생합니다. 계속할까요?")) return;
+    try { await API.resume(n, $("#tokunl").checked ? null : +$("#tokcap").value, +$("#delay").value); setTimeout(loadLogs, 2000); }
+    catch (e) { uiAlert(e.message); }
+  };
   $("#agents").addEventListener("click", e => {                      // 개체 카드를 누르면 '개체' 탭으로
     const c = e.target.closest(".agent[data-aid]"); if (!c) return;
     S.agentSel = c.dataset.aid; S.tab = "agent";
