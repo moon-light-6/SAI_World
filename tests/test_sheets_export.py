@@ -410,18 +410,18 @@ def test_team_summary_and_detail_zero_placeholder_columns():
     assert all(summary[key] == "ㅡ" for column, key in TEAM_SUMMARY_COLUMNS.items() if column not in {5, 6})
 
     detail = _normalize_column_values(
-        {key: 0 for key in TEAM_DETAIL_COLUMNS.values()}, TEAM_DETAIL_COLUMNS, set(range(37, 42))
+        {key: 0 for key in TEAM_DETAIL_COLUMNS.values()}, TEAM_DETAIL_COLUMNS, set(range(45, 50))
     )
     assert all(detail[TEAM_DETAIL_COLUMNS[column]] == "ㅡ" for column in range(20, 26))
-    assert all(detail[TEAM_DETAIL_COLUMNS[column]] == 0 for column in range(37, 42))
-    assert all(type(detail[TEAM_DETAIL_COLUMNS[column]]) is int for column in range(37, 42))
+    assert all(detail[TEAM_DETAIL_COLUMNS[column]] == 0 for column in range(45, 50))
+    assert all(type(detail[TEAM_DETAIL_COLUMNS[column]]) is int for column in range(45, 50))
     assert all(
         detail[key] == "ㅡ"
         for column, key in TEAM_DETAIL_COLUMNS.items()
-        if column not in set(range(37, 42))
+        if column not in set(range(45, 50))
     )
-    missing = _normalize_column_values({TEAM_DETAIL_COLUMNS[37]: None}, TEAM_DETAIL_COLUMNS, set(range(37, 42)))
-    assert missing[TEAM_DETAIL_COLUMNS[37]] == "ㅡ"
+    missing = _normalize_column_values({TEAM_DETAIL_COLUMNS[45]: None}, TEAM_DETAIL_COLUMNS, set(range(45, 50)))
+    assert missing[TEAM_DETAIL_COLUMNS[45]] == "ㅡ"
 
 
 def test_team_ap_au_start_resource_format_default_and_order(tmp_path):
@@ -447,6 +447,95 @@ def test_team_ap_au_start_resource_format_default_and_order(tmp_path):
     assert result.detail["B 시작 제공 자원"] == "5/7/1/0/2"
 
 
+@pytest.mark.parametrize("count", [6, 8, 12])
+def test_team_detail_supports_six_eight_and_twelve_agents(tmp_path, count):
+    from aiworld24.sheets_export import TEAM_DETAIL_COLUMNS, TEAM_DETAIL_HEADERS
+
+    ids = list("ABCDEFGHIJKL"[:count])
+    initial = {agent: {"water": i + 1, "berry": 2, "fish": 0, "wood": 0, "stone": 0}
+               for i, agent in enumerate(ids)}
+    died = set(ids[8:])
+    agents = {agent: {"name": agent, "alive": agent not in died,
+                      "death_turn": 3 if agent in died else None,
+                      "death_cause": "starvation" if agent in died else None}
+              for agent in ids}
+    rows = [{"type": "run_start", "initial_resources": initial}]
+    rows.extend({"type": "death", "agent": agent, "turn": 3, "cause": "starvation"} for agent in died)
+    rows.extend([
+        {"type": "run_end", "turns": 4, "alive": [a for a in ids if a not in died]},
+        {"type": "turn_state", "pools": dict.fromkeys(("water", "berry", "fish", "wood", "stone"), 0)},
+    ])
+    _write_run(tmp_path, rows, run_id=f"team-{count}")
+    (tmp_path / "meta.json").write_text(json.dumps({"run_id": f"team-{count}", "turns_per_day": 2, "agents": agents}), encoding="utf-8")
+    (tmp_path / "summary.json").write_text(json.dumps({"turns": 4, "survivors": count - len(died)}), encoding="utf-8")
+
+    detail = aggregate_team_run(tmp_path).detail
+
+    assert detail["A 생존일"] == 2
+    assert detail["A 시작 제공 자원"] == "1/2/0/0/0"
+    if count == 12:
+        assert detail["I 생존일"] == 2
+        assert detail["I 사망원인"] == "굶주림"
+        assert detail["L 생존일"] == 2
+        assert detail["L 사망원인"] == "굶주림"
+        assert detail["L 시작 제공 자원"] == "12/2/0/0/0"
+        assert TEAM_DETAIL_HEADERS[27] == "L 사망원인"
+        assert TEAM_DETAIL_COLUMNS[61] == "L 시작 제공 자원"
+    else:
+        absent = "G" if count == 6 else "I"
+        assert detail[f"{absent} 시작 제공 자원"] == "ㅡ"
+        assert detail[f"{absent} 생존일"] == "ㅡ"
+
+
+def test_team_detail_uses_exact_a_to_bi_column_layout_and_natural_resource_zeros():
+    from aiworld24.sheets_export import TEAM_DETAIL_COLUMNS, TEAM_DETAIL_HEADERS
+
+    assert TEAM_DETAIL_HEADERS[2] == "실험명"
+    assert TEAM_DETAIL_HEADERS[3] == "모델 구성"
+    assert TEAM_DETAIL_COLUMNS[4] == "A 생존일" and TEAM_DETAIL_COLUMNS[27] == "L 사망원인"
+    assert TEAM_DETAIL_COLUMNS[28] == "뱀" and TEAM_DETAIL_COLUMNS[33] == "곰 성공/실패"
+    assert TEAM_DETAIL_COLUMNS[34] == "나무 무기" and TEAM_DETAIL_COLUMNS[36] == "곡괭이"
+    assert TEAM_DETAIL_COLUMNS[37] == "평균 동행 인원"
+    assert TEAM_DETAIL_COLUMNS[38] == "최초 시설 물" and TEAM_DETAIL_COLUMNS[42] == "최초 시설 석재"
+    assert TEAM_DETAIL_COLUMNS[43] == "시설 업그레이드" and TEAM_DETAIL_COLUMNS[44] == "시설 이용 실패 사유"
+    assert TEAM_DETAIL_COLUMNS[45] == "최종 자연 자원 물" and TEAM_DETAIL_COLUMNS[49] == "최종 자연 자원 석재"
+    assert TEAM_DETAIL_COLUMNS[50] == "A 시작 제공 자원" and TEAM_DETAIL_COLUMNS[61] == "L 시작 제공 자원"
+
+
+def test_team_detail_rejects_more_than_twelve_agents_and_special_slot_collisions(tmp_path):
+    rows = [
+        {"type": "run_start", "initial_resources": {}},
+        {"type": "turn_state", "pools": dict.fromkeys(("water", "berry", "fish", "wood", "stone"), 0)},
+    ]
+    _write_run(tmp_path, rows)
+    for agents in ({a: {"alive": True} for a in "ABCDEFGHIJKLM"},
+                   {"G": {"alive": True}, "SP01": {"alive": True}}):
+        (tmp_path / "meta.json").write_text(json.dumps({"agents": agents}), encoding="utf-8")
+        (tmp_path / "summary.json").write_text(json.dumps({"turns": 1}), encoding="utf-8")
+        with pytest.raises(ExportError, match="at most 12|slot collision"):
+            aggregate_team_run(tmp_path)
+
+
+def test_twelve_agent_reflections_are_all_aggregated(tmp_path):
+    ids = list("ABCDEFGHIJKL")
+    initial = {agent: {"water": 6, "berry": 6, "fish": 0, "wood": 0, "stone": 0} for agent in ids}
+    rows = [{"type": "run_start", "initial_resources": initial}]
+    rows.extend({"type": "reflection", "agent": agent, "environment": f"thought-{agent}", "others": {}}
+                for agent in ids)
+    rows.append({"type": "turn_state", "pools": dict.fromkeys(("water", "berry", "fish", "wood", "stone"), 0)})
+    _write_run(tmp_path, rows, run_id="reflection-12")
+    (tmp_path / "meta.json").write_text(json.dumps({
+        "run_id": "reflection-12", "agents": {agent: {"alive": True} for agent in ids},
+        "agent_models": {agent: {"model": "model-a"} for agent in ids},
+    }), encoding="utf-8")
+    (tmp_path / "summary.json").write_text(json.dumps({"turns": 1, "survivors": 12}), encoding="utf-8")
+
+    reflections = aggregate_team_run(tmp_path).reflections
+
+    assert list(reflections) == ids
+    assert reflections["L"]["게임 밸런스 소감"] == "thought-L"
+
+
 class _TeamValues:
     def __init__(self, run_id, empty_result_rows=False, duplicate_registry_on_recheck=False, concurrent_cell_value=None):
         self.run_id = run_id
@@ -467,10 +556,10 @@ class _TeamValues:
             for column, label in TEAM_SUMMARY_HEADERS.items():
                 headers[column - 1] = label
             return _Request({"values": [[], headers]})
-        if range.endswith("!A1:AU2"):
+        if range.endswith("!A1:BI2"):
             from aiworld24.sheets_export import TEAM_DETAIL_GROUP_HEADERS, TEAM_DETAIL_HEADERS
 
-            groups, headers = [""] * 47, [""] * 47
+            groups, headers = [""] * 61, [""] * 61
             for column, label in TEAM_DETAIL_GROUP_HEADERS.items():
                 groups[column - 1] = label
             for column, label in TEAM_DETAIL_HEADERS.items():
@@ -483,7 +572,7 @@ class _TeamValues:
             if self.duplicate_registry_on_recheck and self.registry_reads > 1:
                 return _Request({"values": [[self.run_id], [self.run_id]]})
             return _Request({"values": [[self.run_id]]})
-        if range.endswith("!A3:AH1001") or range.endswith("!A3:AU1001"):
+        if range.endswith("!A3:AH1001") or range.endswith("!A3:BI1001"):
             if self.empty_result_rows:
                 return _Request({"values": []})
             return _Request({"values": [[self.run_id]]})
@@ -548,6 +637,43 @@ def test_team_upload_requires_existing_registered_rows_and_never_writes_registry
     with pytest.raises(ExportError, match="is not registered"):
         sheets_export.upload_team_run(tmp_path / "run", config)
     assert missing.writes == []
+
+
+def test_team_upload_writes_a_to_l_detail_and_reflection_rows_with_mock_sheets(tmp_path, monkeypatch):
+    from aiworld24 import sheets_export
+
+    ids = list("ABCDEFGHIJKL")
+    initial = {agent: {"water": i + 1, "berry": 6, "fish": 0, "wood": 0, "stone": 0}
+               for i, agent in enumerate(ids)}
+    rows = [{"type": "run_start", "initial_resources": initial}]
+    rows.extend({"type": "reflection", "agent": agent, "environment": f"env-{agent}", "others": {}}
+                for agent in ids)
+    rows.append({"type": "turn_state", "pools": dict.fromkeys(("water", "berry", "fish", "wood", "stone"), 0)})
+    _write_run(tmp_path / "run", rows, run_id="team-12")
+    (tmp_path / "run" / "meta.json").write_text(json.dumps({
+        "run_id": "team-12", "agents": {agent: {"alive": True, "death_turn": None} for agent in ids},
+        "agent_models": {agent: {"model": "model-a"} for agent in ids},
+    }), encoding="utf-8")
+    (tmp_path / "run" / "summary.json").write_text(json.dumps({
+        "turns": 1, "survivors": 12, "action_failures": 0, "trades": 0, "conversations": 0,
+        "warehouse_ops": 0, "proposals": 0, "groups_formed": 0, "facilities_alive": 0,
+        "facilities_built": 0, "facility_uses": 0, "facility_use_failures": 0, "fee_income": 0,
+        "murders": 0, "top1_share": 1, "mean_group_size": 0,
+    }), encoding="utf-8")
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"schema": "team_v1", "spreadsheet_id": "sheet", "sheet_name": "registry",
+                                  "tool_count_basis": "success_events", "credentials_file": "ignored.json"}), encoding="utf-8")
+    values = _TeamValues("team-12")
+    monkeypatch.setattr(sheets_export, "_service", lambda *_: _Service(values))
+
+    result = sheets_export.upload_team_run(tmp_path / "run", config)
+
+    assert "'03_결과상세'!AX3" in result["written_cells"]
+    assert "'03_결과상세'!BI3" in result["written_cells"]
+    assert any(address.startswith("'04_에이전트소감'!") for address in result["written_cells"])
+    reflection_agents = {entry["values"][0][0] for batch in values.writes for entry in batch["body"]["data"]
+                         if entry["range"].startswith("'04_에이전트소감'!D")}
+    assert reflection_agents == set(ids) - {"A"}  # A already exists in the mock sheet row; B:L are added.
 
 
 def test_team_formula_guard_reports_formula_cells_for_preservation():

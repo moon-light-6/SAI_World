@@ -18,6 +18,7 @@
 | GET | `/api/v1/health` | `{ok, api_version}` |
 | GET | `/api/v1/meta` | 선택지·기본값·한도·키 보유 여부(`keys.openai/anthropic` 은 boolean 뿐, 값은 절대 안 줌) |
 | POST | `/api/v1/runs` | 실행 시작. 본문 `StartReq`. `201 {ok, run_id}` |
+| POST | `/api/v1/runs/resume` | 저장 로그의 체크포인트 또는 검증 가능한 구형 혼합 모델 로그를 복구해 마지막 완료 턴 다음부터 이어서 실행. `{name, max_tokens_total?, max_cost?, delay?}`. 복구 검증 실패 시 400 |
 | POST | `/api/v1/runs/current/stop` | 현재 실행 중지(`researcher_abort` 로 기록) |
 | GET | `/api/v1/status` | 현재 실행 상태(진행·종료 사유·LLM 사용량) |
 | GET | `/api/v1/records?run_id=&after=` | 레코드를 `after` 번째부터 최대 200개. `{run_id, next, total, done, records}` |
