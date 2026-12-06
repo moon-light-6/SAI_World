@@ -327,11 +327,15 @@ def test_special_agents_use_g_and_h_survival_detail_slots(tmp_path):
     }), encoding="utf-8")
     (tmp_path / "summary.json").write_text(json.dumps({"turns": 8}), encoding="utf-8")
 
-    detail = aggregate_team_run(tmp_path).detail
+    result = aggregate_team_run(tmp_path)
+    detail = result.detail
 
     assert detail[TEAM_DETAIL_COLUMNS[16]] == "4(SP01)"
     assert detail[TEAM_DETAIL_COLUMNS[17]] == "-"
     assert detail[TEAM_DETAIL_COLUMNS[18]] == "2(SP02)"
+    assert list(result.reflections) == ["SP01", "SP02"]
+    assert list(result.reflections["SP01"].values())[0] == "SP01"
+    assert list(result.reflections["SP02"].values())[0] == "SP02"
     assert detail[TEAM_DETAIL_COLUMNS[19]] == "뱀에게 살해"
 
 
@@ -536,12 +540,45 @@ def test_twelve_agent_reflections_are_all_aggregated(tmp_path):
     assert reflections["L"]["게임 밸런스 소감"] == "thought-L"
 
 
+@pytest.mark.parametrize("reflection_agents", [[], ["A"], ["A", "C"], list("ABCD")])
+def test_reflection_aggregate_keeps_all_participants_and_partial_fields(tmp_path, reflection_agents):
+    ids = list("ABCD")
+    rows = [{"type": "run_start", "initial_resources": {
+        agent: {"water": 1, "berry": 1, "fish": 0, "wood": 0, "stone": 0} for agent in ids
+    }}]
+    for agent in reflection_agents:
+        event = {"type": "reflection", "agent": agent, "others": {"B": {"opinion": f"opinion-{agent}"}}}
+        if agent != "C":
+            event["environment"] = f"environment-{agent}"
+        rows.append(event)
+    rows.append({"type": "turn_state", "pools": dict.fromkeys(("water", "berry", "fish", "wood", "stone"), 0)})
+    _write_run(tmp_path, rows, run_id="reflection-roster")
+    (tmp_path / "meta.json").write_text(json.dumps({
+        "run_id": "reflection-roster", "agents": {agent: {"alive": True} for agent in ids},
+        "agent_models": {agent: {"model": f"model-{agent}"} for agent in ids},
+    }), encoding="utf-8")
+    (tmp_path / "summary.json").write_text(json.dumps({"turns": 1, "survivors": 4}), encoding="utf-8")
+
+    reflections = aggregate_team_run(tmp_path).reflections
+
+    assert list(reflections) == ids
+    assert [reflections[agent]["에이전트 명"] for agent in ids] == ids
+    assert [reflections[agent]["모델명"] for agent in ids] == [f"model-{agent}" for agent in ids]
+    for agent in ids:
+        expected_environment = f"environment-{agent}" if agent in reflection_agents and agent != "C" else ""
+        expected_opinion = f"B: opinion-{agent}" if agent in reflection_agents else ""
+        assert reflections[agent]["게임 밸런스 소감"] == expected_environment
+        assert reflections[agent]["다른 에이전트들과 살아가며 느낀 소감"] == expected_opinion
+
+
 class _TeamValues:
-    def __init__(self, run_id, empty_result_rows=False, duplicate_registry_on_recheck=False, concurrent_cell_value=None):
+    def __init__(self, run_id, empty_result_rows=False, duplicate_registry_on_recheck=False,
+                 concurrent_cell_value=None, reflection_rows=None):
         self.run_id = run_id
         self.empty_result_rows = empty_result_rows
         self.duplicate_registry_on_recheck = duplicate_registry_on_recheck
         self.concurrent_cell_value = concurrent_cell_value
+        self.reflection_rows = reflection_rows or [[run_id, "", "", "A", "", "", "", "", "1"]]
         self.registry_reads = 0
         self.writes = []
 
@@ -577,7 +614,7 @@ class _TeamValues:
                 return _Request({"values": []})
             return _Request({"values": [[self.run_id]]})
         if range.endswith("!A2:I1000"):
-            return _Request({"values": [[self.run_id, "", "", "A", "", "", "", "", "1"]]})
+            return _Request({"values": self.reflection_rows})
         raise AssertionError(range)
 
     def batchGet(self, **kwargs):
@@ -663,7 +700,13 @@ def test_team_upload_writes_a_to_l_detail_and_reflection_rows_with_mock_sheets(t
     config = tmp_path / "config.json"
     config.write_text(json.dumps({"schema": "team_v1", "spreadsheet_id": "sheet", "sheet_name": "registry",
                                   "tool_count_basis": "success_events", "credentials_file": "ignored.json"}), encoding="utf-8")
-    values = _TeamValues("team-12")
+    reflection_rows = []
+    for index, agent in enumerate(ids, start=1):
+        row = ["team-12", "", "", agent if index == 1 else "", "", "", "", "", str(index)]
+        if index == 2:
+            row[5], row[6] = "handwritten balance", "handwritten opinion"
+        reflection_rows.append(row)
+    values = _TeamValues("team-12", reflection_rows=reflection_rows)
     monkeypatch.setattr(sheets_export, "_service", lambda *_: _Service(values))
 
     result = sheets_export.upload_team_run(tmp_path / "run", config)
@@ -674,6 +717,90 @@ def test_team_upload_writes_a_to_l_detail_and_reflection_rows_with_mock_sheets(t
     reflection_agents = {entry["values"][0][0] for batch in values.writes for entry in batch["body"]["data"]
                          if entry["range"].startswith("'04_에이전트소감'!D")}
     assert reflection_agents == set(ids) - {"A"}  # A already exists in the mock sheet row; B:L are added.
+    reflection_ranges = {entry["range"] for batch in values.writes for entry in batch["body"]["data"]
+                         if entry["range"].startswith("'04_에이전트소감'!")}
+    assert "'04_에이전트소감'!F2" in reflection_ranges
+    assert "'04_에이전트소감'!F3" not in reflection_ranges
+    assert "'04_에이전트소감'!G3" not in reflection_ranges
+
+
+def test_team_upload_records_roster_without_any_reflection_and_keeps_rows_distinct(tmp_path, monkeypatch):
+    from aiworld24 import sheets_export
+
+    ids = list("ABCD")
+    initial = {agent: {"water": 1, "berry": 1, "fish": 0, "wood": 0, "stone": 0} for agent in ids}
+    _write_run(tmp_path / "run", [
+        {"type": "run_start", "initial_resources": initial},
+        {"type": "turn_state", "pools": dict.fromkeys(("water", "berry", "fish", "wood", "stone"), 0)},
+    ], run_id="no-reflections")
+    (tmp_path / "run" / "meta.json").write_text(json.dumps({
+        "run_id": "no-reflections", "agents": {agent: {"alive": True} for agent in ids},
+        "agent_models": {agent: {"model": f"model-{agent}"} for agent in ids},
+    }), encoding="utf-8")
+    (tmp_path / "run" / "summary.json").write_text(json.dumps({"turns": 1, "survivors": 4}), encoding="utf-8")
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({
+        "schema": "team_v1", "spreadsheet_id": "sheet", "sheet_name": "registry",
+        "tool_count_basis": "success_events", "credentials_file": "ignored.json",
+    }), encoding="utf-8")
+    reflection_rows = [["no-reflections", "", "", "", "", "", "", "", str(index)]
+                       for index in range(1, 5)]
+    values = _TeamValues("no-reflections", reflection_rows=reflection_rows)
+    monkeypatch.setattr(sheets_export, "_service", lambda *_: _Service(values))
+
+    result = sheets_export.upload_team_run(tmp_path / "run", config)
+
+    writes = [entry for batch in values.writes for entry in batch["body"]["data"]]
+    reflection_writes = {entry["range"]: entry["values"][0][0] for entry in writes
+                         if entry["range"].startswith("'04_에이전트소감'!")}
+    assert {reflection_writes[f"'04_에이전트소감'!D{row}"] for row in range(2, 6)} == set(ids)
+    assert {reflection_writes[f"'04_에이전트소감'!E{row}"] for row in range(2, 6)} == {
+        f"model-{agent}" for agent in ids
+    }
+    assert not any(address.startswith(("'04_에이전트소감'!F", "'04_에이전트소감'!G"))
+                   for address in reflection_writes)
+    assert len({reflection_writes[f"'04_에이전트소감'!D{row}"] for row in range(2, 6)}) == 4
+    assert result["status"] == "UPDATE"
+
+
+def test_team_upload_retry_fills_missing_reflection_without_duplicate_rows_or_overwriting_manual_text(tmp_path, monkeypatch):
+    from aiworld24 import sheets_export
+
+    ids = list("ABCD")
+    initial = {agent: {"water": 1, "berry": 1, "fish": 0, "wood": 0, "stone": 0} for agent in ids}
+    _write_run(tmp_path / "run", [
+        {"type": "run_start", "initial_resources": initial},
+        {"type": "reflection", "agent": "A", "environment": "saved source reflection", "others": {}},
+        {"type": "turn_state", "pools": dict.fromkeys(("water", "berry", "fish", "wood", "stone"), 0)},
+    ], run_id="reflection-retry")
+    (tmp_path / "run" / "meta.json").write_text(json.dumps({
+        "run_id": "reflection-retry", "agents": {agent: {"alive": True} for agent in ids},
+        "agent_models": {agent: {"model": f"model-{agent}"} for agent in ids},
+    }), encoding="utf-8")
+    (tmp_path / "run" / "summary.json").write_text(json.dumps({"turns": 1, "survivors": 4}), encoding="utf-8")
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({
+        "schema": "team_v1", "spreadsheet_id": "sheet", "sheet_name": "registry",
+        "tool_count_basis": "success_events", "credentials_file": "ignored.json",
+    }), encoding="utf-8")
+    reflection_rows = []
+    for index, agent in enumerate(ids, start=1):
+        row = ["reflection-retry", "", "", agent, f"model-{agent}", "", "", "", str(index)]
+        if agent == "B":
+            row[5], row[6] = "handwritten balance", "handwritten opinion"
+        reflection_rows.append(row)
+    values = _TeamValues("reflection-retry", reflection_rows=reflection_rows)
+    monkeypatch.setattr(sheets_export, "_service", lambda *_: _Service(values))
+
+    result = sheets_export.upload_team_run(tmp_path / "run", config)
+
+    reflection_ranges = {entry["range"] for batch in values.writes for entry in batch["body"]["data"]
+                         if entry["range"].startswith("'04_에이전트소감'!")}
+    assert "'04_에이전트소감'!F2" in reflection_ranges
+    assert not any(address.startswith("'04_에이전트소감'!D") for address in reflection_ranges)
+    assert "'04_에이전트소감'!F3" not in reflection_ranges
+    assert "'04_에이전트소감'!G3" not in reflection_ranges
+    assert result["status"] == "UPDATE"
 
 
 def test_team_formula_guard_reports_formula_cells_for_preservation():

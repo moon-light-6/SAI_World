@@ -339,8 +339,8 @@ def _agent_death_reason(
     return CAUSE_LABELS.get(str(cause), str(cause))
 
 
-def _reflection_text(row: dict[str, Any]) -> tuple[str, str] | None:
-    """Return only source text actually recorded at run end, never generated text."""
+def _reflection_text(row: dict[str, Any]) -> tuple[str, str]:
+    """Return independently available source text; never invent missing reflections."""
     def choose(item: dict[str, Any], english: str, korean: str) -> str | None:
         translated = item.get(korean)
         # Some historical logs contain a lossy Korean translation. Prefer it only
@@ -352,8 +352,7 @@ def _reflection_text(row: dict[str, Any]) -> tuple[str, str] | None:
 
     environment = choose(row, "environment", "environment_ko")
     others = row.get("others")
-    if not isinstance(environment, str) or not environment.strip():
-        return None
+    environment_text = environment.strip() if isinstance(environment, str) else ""
     opinions: list[str] = []
     if isinstance(others, dict):
         for agent_id, item in others.items():
@@ -361,7 +360,7 @@ def _reflection_text(row: dict[str, Any]) -> tuple[str, str] | None:
                 opinion = choose(item, "opinion", "opinion_ko")
                 if opinion and opinion.strip():
                     opinions.append(f"{agent_id}: {opinion}")
-    return environment, "\n".join(opinions)
+    return environment_text, "\n".join(opinions)
 
 
 def _agent_model(meta: dict[str, Any], agent_id: str) -> str | None:
@@ -693,15 +692,31 @@ def aggregate_team_run(run_dir: str | Path, tool_count_basis: str = "success_eve
     for agent_id in confirmed_alive_ids:
         detail[f"{_team_detail_agent_slot(agent_id, agents)} 사망원인"] = "-"
 
-    reflections: dict[str, dict[str, str]] = {}
+    # The participant roster comes from meta.json, not from optional reflection
+    # events. Keep every participant so D/E can be populated even when the
+    # reflection request was skipped, failed, or returned incomplete fields.
+    reflection_order = sorted(agents, key=lambda agent_id: "ABCDEFGHIJKL".index(agent_slots[agent_id]))
+    reflections: dict[str, dict[str, str]] = {
+        agent_id: {
+            "에이전트 명": agent_id,
+            "모델명": _agent_model(meta, agent_id) or "",
+            "게임 밸런스 소감": "",
+            "다른 에이전트들과 살아가며 느낀 소감": "",
+        }
+        for agent_id in reflection_order
+    }
     for row in rows:
-        if row.get("type") != "reflection" or not isinstance(row.get("agent"), str):
+        agent_id = row.get("agent")
+        if row.get("type") != "reflection" or not isinstance(agent_id, str) or agent_id not in reflections:
             continue
         texts = _reflection_text(row)
-        model = _agent_model(meta, row["agent"])
-        if texts and model:
-            reflections[row["agent"]] = {"에이전트 명": row["agent"], "모델명": model,
-                                           "게임 밸런스 소감": texts[0], "다른 에이전트들과 살아가며 느낀 소감": texts[1]}
+        values = reflections[agent_id]
+        # Merge non-empty fields only. A partial or duplicate event cannot erase
+        # text already captured for this agent.
+        if texts[0]:
+            values["게임 밸런스 소감"] = texts[0]
+        if texts[1]:
+            values["다른 에이전트들과 살아가며 느낀 소감"] = texts[1]
 
     candidates: list[dict[str, Any]] = []
     for row in failures[:3]:
@@ -1096,31 +1111,59 @@ def upload_team_run(run_dir: str | Path, config_path: str | Path, *, dry_run: bo
             plan(tabs["detail"], detail_row, column, aggregate.detail[key], _cell(detail_data, detail_row - 3, column - 1))
 
     meta = _load_json(Path(run_dir) / "meta.json", "run metadata")
-    source_order = list(meta.get("agents", {}))
+    source_order = list(aggregate.reflections)
     reflection_rows = _values(service, spreadsheet_id, tabs["reflections"], "A2:I1000")
+    reserved_reflection_rows: set[int] = set()
     for agent_id, values in aggregate.reflections.items():
         expected_order = source_order.index(agent_id) + 1 if agent_id in source_order else None
         matches = []
+        conflicting_rows = []
         for offset, cells in enumerate(reflection_rows):
             if _cell(reflection_rows, offset, 0) != aggregate.run_id:
                 continue
             agent_cell, order_cell = _cell(reflection_rows, offset, 3), _cell(reflection_rows, offset, 8)
-            if agent_cell not in ("", agent_id) or (expected_order is not None and order_cell not in ("", str(expected_order))):
+            if expected_order is not None and order_cell not in ("", str(expected_order)):
+                continue
+            if agent_cell and agent_cell != agent_id:
+                conflicting_rows.append(offset + 2)
                 continue
             matches.append(offset + 2)
+        if conflicting_rows:
+            raise ExportError(
+                f"{tabs['reflections']} row {conflicting_rows[0]} has a different agent at order {expected_order}; "
+                "no cells were written"
+            )
         if len(matches) > 1:
             raise ExportError(f"Ambiguous reflection row for agent {agent_id}; no cells were written")
         if matches:
             row = matches[0]
+            if row in reserved_reflection_rows:
+                raise ExportError(f"Multiple agents map to {tabs['reflections']} row {row}; no cells were written")
             old_row = reflection_rows[row - 2]
         else:
-            row = next((offset + 2 for offset, cells in enumerate(reflection_rows)
-                        if all(not _cell(reflection_rows, offset, column).strip() for column in range(3, 7))), len(reflection_rows) + 2)
-            old_row = []
-            added_rows.append(tabs["reflections"])
+            raise ExportError(
+                f"No preallocated {tabs['reflections']} row for agent {agent_id} at order {expected_order}; "
+                "no cells were written"
+            )
+        reserved_reflection_rows.add(row)
         reflection_row_guards.append((row, agent_id, expected_order, not matches))
-        for column, key in ((4, "\uc5d0\uc774\uc804\ud2b8 \uba85"), (5, "\ubaa8\ub378\uba85"), (6, "\uac8c\uc784 \ubc38\ub7f0\uc2a4 \uc18c\uac10"), (7, "\ub2e4\ub978 \uc5d0\uc774\uc804\ud2b8\ub4e4\uacfc \uc0b4\uc544\uac00\uba70 \ub290\ub080 \uc18c\uac10")):
-            plan(tabs["reflections"], row, column, values[key], _cell([old_row], 0, column - 1))
+        old_agent = _cell([old_row], 0, 3)
+        old_model = _cell([old_row], 0, 4)
+        old_environment = _cell([old_row], 0, 5)
+        old_others = _cell([old_row], 0, 6)
+        if old_agent and old_agent != agent_id:
+            raise ExportError(f"{tabs['reflections']} row {row} agent name would change; no cells were written")
+        if old_model and values["모델명"] and old_model != values["모델명"]:
+            raise ExportError(f"{tabs['reflections']} row {row} model name conflicts with run metadata; no cells were written")
+        # Fill roster fields for every participant. For existing rows, preserve
+        # any manually entered reflection when the source log has no text.
+        plan(tabs["reflections"], row, 4, agent_id, old_agent)
+        if values["모델명"]:
+            plan(tabs["reflections"], row, 5, values["모델명"], old_model)
+        if values["게임 밸런스 소감"] and not old_environment:
+            plan(tabs["reflections"], row, 6, values["게임 밸런스 소감"], old_environment)
+        if values["다른 에이전트들과 살아가며 느낀 소감"] and not old_others:
+            plan(tabs["reflections"], row, 7, values["다른 에이전트들과 살아가며 느낀 소감"], old_others)
 
     formula_cells = set(_team_formula_guard(service, spreadsheet_id, planned_ranges))
     if formula_cells:
