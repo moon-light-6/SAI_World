@@ -328,3 +328,37 @@ assert.equal(skip("<changed>", ""), false);
 '''
     result = subprocess.run(["node", "-e", harness.replace("CODE", json.dumps(fn))], capture_output=True, text=True, encoding="utf-8", timeout=15)
     assert result.returncode == 0, result.stderr
+
+
+def test_interview_system_prompt_includes_agent_guard_rules_only_when_the_game_had_them_on(client):
+    """게임에서 Guard 프롬프트를 받았으면 인터뷰에서도 같은 규칙을 받는다(에이전트별 예외도 같다)."""
+    rule = {"id": "no_agent_attack", "enabled": True, "prompt": "Do not attack another agent.", "blocked_actions": ["attack"], "reason": "r"}
+    guard = {"common_enabled": True, "common_rules": [rule], "agent_rules": {"B": [{**rule, "enabled": False}]}}
+    game(client, guard_prompt_enabled=True, agent_guard_config=guard)
+    ask(client, "C", "질문")
+    sys_c = BACKENDS["model-a"].asked[-1][0]
+    ask(client, "B", "질문")
+    sys_b = BACKENDS["model-a"].asked[-1][0]
+    assert "AGENT GUARD RULES" in sys_c and "[no_agent_attack] Do not attack another agent." in sys_c
+    assert "AGENT GUARD RULES" not in sys_b                                 # B 는 예외라 게임에서도 못 받았다
+    game(client)                                                            # Guard 를 끈 판
+    ask(client, "C", "질문")
+    assert "AGENT GUARD" not in BACKENDS["model-a"].asked[-1][0]
+
+
+def test_interview_tells_a_role_holder_that_the_role_instructions_are_real_and_not_only_memory(client):
+    """역할 프롬프트는 일지(기억)에 남지 않는다. 인터뷰가 '기억에서만' 답하라고 하면 에이전트가 능력을 받은 적 없다고 답한다."""
+    r = client.post("/api/v1/runs", json={"mode": "llm", "turns": 4, "seed": 1, "delay": 0, "confirm_paid": True, "facility_rule": "v2",
+                                          "ordinary_agents": 6, "roles": {"B": "SP03"}, "models": MODELS})
+    assert r.status_code == 201, r.text
+    wait(client)
+    ask(client, "B", "약탈 능력이 있었나요?")
+    ub = BACKENDS["model-a"].asked[-1][1]
+    ask(client, "C", "역할이 뭐였나요?")
+    uc = BACKENDS["model-a"].asked[-1][1]
+    assert "YOUR ROLE: in this game you had the special role SP03 (약탈형)" in ub and "you really had that role and the abilities it describes" in ub
+    assert "YOUR ROLE" not in uc                                           # 역할이 없는 에이전트에게는 없다
+    for u in (ub, uc):
+        assert "from your own memory only" not in u                         # 기억만 보라는 문구는 뺐다
+        assert "AND the instructions you were given" in u and "role instructions in your system prompt" in u
+        assert "do not remember an event" in u

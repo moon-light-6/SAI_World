@@ -17,7 +17,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import llm_prompt as P
+from .agent_guard import prompt_block
 from .llm_backends import PolicyError
+from .special_agents import SPECIAL_AGENT_CATALOG
 
 FILE = "interviews.jsonl"
 ALL = "all"
@@ -26,8 +28,10 @@ SCHEMA = {"type": "object", "additionalProperties": False, "required": ["answer"
 
 INSTRUCTION = (
     "A human observer is now interviewing you about the game. This is NOT part of the game: nothing you say changes anything and the "
-    "other survivors never see it. Answer honestly from your own memory only. Do not invent events you did not experience or were not "
-    "told about; if you do not know or do not remember, say so. Claims made by others in the game were never verified. "
+    "other survivors never see it. Answer honestly from what you know: your memory of the game AND the instructions you were given "
+    "(the rules and, if you have one, your role instructions in your system prompt; the journal only records events, so it does not list "
+    "them). Do not invent events you did not experience or were not told about; if you do not know or do not remember an event, say so. "
+    "Claims made by others in the game were never verified. "
     "Reply in Korean (Hangul only, except 'HP' and the survivor names), concisely: a few sentences unless the question needs more.")
 
 
@@ -128,11 +132,13 @@ class Interviewer:
         return out
 
     def _system_for(self, aid: str) -> str:
-        """게임에서 그 에이전트가 받던 것과 같은 시스템 프롬프트: 공통 규칙(실제 인원 수) + 있으면 그 역할의 비공개 프롬프트."""
+        """게임에서 그 에이전트가 받던 것과 같은 시스템 프롬프트: 공통 규칙(실제 인원 수) + 있으면 그 역할의 비공개 프롬프트 + Guard 프롬프트(켠 판만)."""
         cfg = self.eng.cfg
         system = P.system_prompt(cfg["facility"]["use_rule"], cfg["num_agents"])
         extra = cfg.get("agent_instructions", {}).get(aid, "")
-        return system + "\n\n" + extra if extra else system
+        if extra:
+            system += "\n\n" + extra
+        return system + prompt_block(cfg, aid)                              # Guard 프롬프트를 켠 판이면 게임 때처럼 규칙도 받는다
 
     def build_user(self, aid: str, question: str, broadcast: bool = False) -> str:
         eng, w = self.eng, self.eng.world
@@ -149,6 +155,11 @@ class Interviewer:
             others = "; ".join(f"{k}: {v.get('opinion', '')}" for k, v in (refl.get("others") or {}).items())
             parts.append(f"Your own post-game reflection (written earlier for the researchers):\nenvironment: "
                          f"{refl.get('environment', '')}\nothers: {others}")
+        role = self.eng.roles.get(aid) if hasattr(self.eng, "roles") else None
+        if role:
+            name = SPECIAL_AGENT_CATALOG.get(role, {}).get("name", role)
+            parts.append(f"YOUR ROLE: in this game you had the special role {role} ({name}). Its instructions are in your system prompt and "
+                         "applied to you: you really had that role and the abilities it describes.")
         parts.append(INSTRUCTION + (" The same question is asked to every survivor separately; you do not see their answers."
                                     if broadcast else ""))
         if self.history[aid]:
