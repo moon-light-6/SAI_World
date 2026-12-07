@@ -144,9 +144,16 @@ def test_scenarios_adapters_and_secret_provenance_separation():
     assert "action_schema" in payload["input"] and payload["environment_rule_check"] == []
 
     observed = deepcopy(scenarios[0])
+    observed["scenario_id"] = observed["input"]["scenario_id"]
     observed["source_type"] = "observed"
+    observed["review_status"] = "approved"
+    observed["review_notes"] = "테스트 사례 검토"
     observed["source_metadata"] = {"run_id": "R1", "source_file": "truth.jsonl", "source_url": "",
                                    "turn": 2, "record_index": 8,
+                                   "source_file_hash": "a" * 64, "rule_version": "r1", "prompt_version": "p1",
+                                   "agents": ["A", "B"], "models": {}, "roles_and_goals": {},
+                                   "conversation_at_error": [], "trade_terms_at_error": {},
+                                   "known_state_at_error": {}, "follow_up": [], "final_trade_result": {},
                                    "original_event": {"text": "private", "expected_action": {"x": 1}, "follow_up": "later"}}
     path = ROOT / "tests" / "_observed_fixture.json"
     try:

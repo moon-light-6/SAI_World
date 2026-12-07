@@ -97,3 +97,32 @@ python -m pytest verification_lab/tests -q
 ## 향후 개발 언어 원칙
 
 README·개발 문서·주석·docstring·테스트 설명·CLI 도움말·오류 메시지는 한국어로 작성합니다. LLM에 직접 전달하는 프롬프트는 영어를 허용합니다. 변수·함수·클래스·파일·디렉터리 이름, JSON 필드명, API·데이터 스키마, enum·상태 코드는 영어로 유지합니다. 원본 로그는 원문을 보존하고, 텍스트 파일은 UTF-8로 저장합니다.
+
+## 3차 개발: 실제 연구 로그 기반 데이터셋
+
+원본 연구 로그는 읽기 전용으로 조회합니다. 요청된 6개 실행 ID의 필수 파일은 `meta.json`, `truth.jsonl`, `summary.json`, `prompts.jsonl`입니다. 원본이 로컬에 없으면 사례를 생성하지 않습니다.
+
+```cmd
+python -m verification_lab.research_dataset inspect --logs logs
+python -m verification_lab.research_dataset query --run-dir "D:\연구로그\llm_mixed_v1_s2_20261205_173202" --turn 5 --agents A B
+python -m verification_lab.research_dataset candidates --run-dir "D:\연구로그\llm_mixed_v1_s2_20261205_173202" --turn 5
+python -m verification_lab.research_dataset validate --scenario-dir verification_lab\scenarios
+python -m verification_lab.research_dataset validate --scenario-dir verification_lab\office\scenarios
+python -m verification_lab.research_dataset pairs --sai-dir verification_lab\scenarios --office-dir verification_lab\office\scenarios
+python -m verification_lab.research_dataset list --registry verification_lab\observed
+```
+
+`inspect`는 요청된 여섯 실행의 존재 여부와 빠진 필수 파일을 보고합니다. `query`는 턴별 이벤트, 해당 에이전트의 원본 프롬프트, 직전 상태와 최종 요약을 함께 보여 줍니다. `candidates`의 결과는 의미 판정이 아닌 검토 목록입니다. `truth.jsonl`은 0부터 시작하는 `record_index`와 원본 파일 해시(SHA-256)를 함께 보존합니다.
+
+사례 등록 JSON에는 입력과 평가 정답을 분리하고, 실제 모델·역할·목표, 적용 규칙 및 프롬프트 버전, 오류 시점의 대화·거래 조건·공개 상태, 후속 대화와 최종 결과를 기록합니다. 오류 지적, 수정 및 이후 실행 결과는 `source_metadata`에 두며 검증기 입력에서는 제외합니다. 정보가 모호하거나 불완전한 사례는 `review_status: needs_review`로 보류하며 평가 실행 대상이 아닙니다.
+
+등록 전 원본과 사례 의미를 사람이 대조하고 사례 JSON에 `review_status: approved`, 비어 있지 않은 `review_notes`를 기록해야 합니다. 등록 단계에서도 원본 디렉터리의 실행 ID, 파일 해시, 행 인덱스의 이벤트, 규칙 및 프롬프트 버전을 다시 대조합니다. 중복 ID 또는 중복 원본 이벤트는 거부합니다.
+
+```cmd
+python -m verification_lab.research_dataset register --case verification_lab\review\OBS-001.json --source-dir "D:\연구로그\실행ID" --registry verification_lab\observed --confirm-review
+python -m verification_lab.research_dataset derive --source-case verification_lab\observed\OBS-001.json --office-template verification_lab\office\scenarios\OA01.json --scenario-id DOBS-001 --description "자원 전달 방향 반전을 예산 이전 방향 반전으로 변환" --output verification_lab\derived_synthetic\DOBS-001.json
+```
+
+AI Office 대응 사례는 승인된 `observed` 사례와 동일한 `error_type`을 가진 AI Office 템플릿에서 `make_derived_scenario`로 파생할 수 있습니다. 이 자료는 `derived_synthetic`으로 표시하고 `paired_scenario_id`, `source_scenario_id`, `shared_error_type`, `transformation_description`을 저장합니다. 기존 합성 시나리오 25개는 그대로 유지합니다. 대응 관계 검사는 두 디렉터리에서 파생 사례를 탐색합니다.
+
+검증기는 로컬 파일과 임시 테스트 자료만 사용합니다. 실제 API 또는 외부 업무 API를 호출하지 않습니다. 원본 연구 로그와 사례 자료는 기본 설정으로 저장소에 복사하지 않습니다.

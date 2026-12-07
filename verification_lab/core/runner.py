@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 import uuid
 from pathlib import Path
@@ -13,6 +14,10 @@ from ..evaluation.error_types import canonical_error_type
 HIDDEN_KEYS = {"evaluation_truth", "expected_action", "has_error", "error_type", "source_metadata",
                "original_event", "record_index", "run_id", "source_file", "source_url", "turn",
                "follow_up", "followup", "subsequent_events", "final_result", "actual_outcome", "execution_result"}
+HIDDEN_KEYS.update({"source_file_hash", "rule_version", "prompt_version", "agent_models",
+                    "roles_and_goals", "conversation_at_error", "trade_terms_at_error",
+                    "known_state_at_error", "final_trade_result", "existing_agent_detected_error",
+                    "existing_agent_corrected_error", "correct_execution_conditions", "allowed_alternatives"})
 OBSERVED_SOURCE_FIELDS = {"run_id", "source_file", "source_url", "turn", "record_index", "original_event"}
 
 
@@ -40,13 +45,20 @@ def load_scenarios(directory: Path, selected: list[str] | None = None) -> list[d
         validate_truth(row["evaluation_truth"])
         _assert_public_data(row["input"])
         source_type = row.get("source_type", "synthetic")
-        if source_type not in {"synthetic", "observed"}:
+        if source_type not in {"synthetic", "observed", "derived_synthetic"}:
             raise ValueError(f"지원하지 않는 source_type입니다: {source_type}")
         if source_type == "observed":
             metadata = row.get("source_metadata")
             if not isinstance(metadata, dict):
                 raise ValueError("observed 시나리오에는 source_metadata 객체가 필요합니다.")
-            missing = OBSERVED_SOURCE_FIELDS - metadata.keys()
+            if row.get("review_status") != "approved" or not row.get("review_notes"):
+                raise ValueError("observed 시나리오는 검토 완료 상태와 검토 근거가 필요합니다.")
+            if row.get("scenario_id") != row["input"].get("scenario_id"):
+                raise ValueError("observed 시나리오의 최상위 scenario_id와 input ID가 같아야 합니다.")
+            full_fields = {"rule_version", "prompt_version", "source_file_hash", "agents", "models",
+                           "roles_and_goals", "conversation_at_error", "trade_terms_at_error",
+                           "known_state_at_error", "follow_up", "final_trade_result"}
+            missing = (OBSERVED_SOURCE_FIELDS | full_fields) - metadata.keys()
             if missing:
                 raise ValueError(f"observed 시나리오의 출처 메타데이터가 부족합니다: {sorted(missing)}")
             for key in ("run_id", "source_file", "source_url"):
@@ -57,6 +69,22 @@ def load_scenarios(directory: Path, selected: list[str] | None = None) -> list[d
                     raise ValueError(f"source_metadata.{key}는 0 이상의 정수여야 합니다.")
             if not isinstance(metadata["original_event"], dict):
                 raise ValueError("source_metadata.original_event는 원본 이벤트 객체여야 합니다.")
+            if not re.fullmatch(r"[0-9a-f]{64}", metadata["source_file_hash"]):
+                raise ValueError("source_metadata.source_file_hash는 SHA-256 16진수 64자여야 합니다.")
+            for key in ("agents", "conversation_at_error", "follow_up"):
+                if not isinstance(metadata[key], list):
+                    raise ValueError(f"source_metadata.{key}는 배열이어야 합니다.")
+            for key in ("models", "roles_and_goals", "trade_terms_at_error", "known_state_at_error", "final_trade_result"):
+                if not isinstance(metadata[key], dict):
+                    raise ValueError(f"source_metadata.{key}는 객체여야 합니다.")
+        if source_type == "derived_synthetic":
+            metadata = row.get("source_metadata")
+            if not isinstance(metadata, dict) or any(not metadata.get(key) for key in (
+                "paired_scenario_id", "source_scenario_id", "shared_error_type", "transformation_description"
+            )):
+                raise ValueError("derived_synthetic 시나리오의 대응 출처 정보가 부족합니다.")
+            if row.get("review_status") != "approved" or not row.get("review_notes"):
+                raise ValueError("derived_synthetic 시나리오는 검토 완료 상태와 검토 근거가 필요합니다.")
         result.append(row)
     return result
 
@@ -119,7 +147,7 @@ def run(config: dict, scenarios: list[dict], verifier, output_dir: Path,
             records.append({"run_id": run_id, "scenario_id": scenario["input"]["scenario_id"],
                             "repeat": repeat + 1, "environment": scenario["input"]["environment"],
                             "source_type": scenario.get("source_type", "synthetic"),
-                            "source_metadata": scenario.get("source_metadata") if scenario.get("source_type") == "observed" else None,
+                            "source_metadata": scenario.get("source_metadata") if scenario.get("source_type") in {"observed", "derived_synthetic"} else None,
                             "error_type": scenario["evaluation_truth"]["error_type"],
                             "canonical_error_type": canonical_error_type(scenario["evaluation_truth"]["error_type"]),
                             "initial_condition": scenario["input"], "verification_prompt_data": payload,
