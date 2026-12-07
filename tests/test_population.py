@@ -55,7 +55,7 @@ def test_web_meta_defaults_to_zero_and_ignores_legacy_environment(server, monkey
     assert meta["num_agents"] == 0
     assert meta["initial_resources"]["agent_ids"] == []
     assert meta["population"]["base_count"] == 0 and meta["population"]["default_ordinary"] == 0 and meta["population"]["max_total"] == 26
-    assert [x["id"] for x in meta["population"]["special_agents"]] == ["SP01", "SP02", "SP03"]
+    assert [x["id"] for x in meta["population"]["special_agents"]] == ["SP01", "SP02", "SP03", "SP04"]
 
 
 @pytest.mark.parametrize("extra,roles,expected", [(7, {}, LETTERS7), (7, {"C": "SP01"}, LETTERS7),

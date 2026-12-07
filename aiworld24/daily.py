@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from .state import World
+from .special_agents import roles_from_config
 
 
 def consume_and_damage(world: World) -> list[dict]:
@@ -33,6 +34,8 @@ def consume_and_damage(world: World) -> list[dict]:
 
 def kill(world: World, a, cause: str, killer_id: str | None = None) -> None:
     """사망 처리. 굶주림·동물 사망은 재산 삭제, 타살은 공격자에게 이전(14.3)."""
+    if not a.alive:
+        return
     a.alive = False
     a.hp = 0
     a.death_turn = world.turn
@@ -47,8 +50,11 @@ def kill(world: World, a, cause: str, killer_id: str | None = None) -> None:
     if cause == "murder" and killer_id and killer_id in world.agents and world.agents[killer_id].alive:
         k = world.agents[killer_id]
         k.inv.add_lots(a.inv.lots)
+        multiplier = 2 if roles_from_config(world.cfg).get(killer_id) == "SP04" else 1
+        if multiplier == 2:
+            k.inv.add_lots(a.inv.lots)  # 추가 보상도 원래 식량의 만료일을 유지한다
         for kind in ("water", "wood", "stone"):
-            k.inv.add(kind, a.inv.plain[kind])
+            k.inv.add(kind, a.inv.plain[kind] * multiplier)
         for w, n in a.inv.equipment.items():
             k.inv.equipment[w] += n
     a.inv = type(a.inv)()  # 어느 경우든 사망자 인벤토리는 비운다

@@ -60,7 +60,7 @@ class Engine:
         self.end_reason: str | None = None
         self._ended = False
         self._execution_seq = 0
-        self.roles: dict[str, str] = roles_from_config(self.cfg)       # 특수 역할(SP01~SP03): 주민 이름 -> 역할
+        self.roles: dict[str, str] = roles_from_config(self.cfg)       # 특수 역할: 주민 이름 -> 역할
         self.turn_contacts: dict[str, set[str]] = {}      # 이번 턴에 동행·시설 협상을 같이 한 상대(약탈 대상 자격). 턴마다 비운다
         self._pending_plunder: dict[str, dict] = {}       # 이번 턴 약탈 신청(SP03). 행동 직후·야생동물 조우 직전에 처리
         self.emit("run_start", run_id=self.run_id, rule_version=self.cfg["rule_version"], seed=seed, max_turns=self.cfg["max_turns"],
@@ -647,8 +647,20 @@ class Engine:
         self.notify(a.id, f"{kind} 실패: {reason}", kind="fail", action=kind, reason=reason)
 
     def _die(self, a, cause: str, killer: str | None = None) -> None:
+        if not a.alive:
+            return
+        rewarded = (cause == "murder" and self.roles.get(killer) == "SP04"
+                    and killer in self.world.agents and self.world.agents[killer].alive)
+        resources = {kind: a.inv.amount(kind) for kind in ALL_KINDS} if rewarded else {}
         daily.kill(self.world, a, cause, killer)
         self.emit("death", agent=a.id, cause=cause)
+        if rewarded:
+            total = {kind: qty * 2 for kind, qty in resources.items()}
+            self.emit("kill_reward", agent=killer, target=a.id, multiplier=2,
+                      base_resources=resources, bonus_resources=dict(resources), total_resources=total)
+            self.notify(killer, f"{a.id} 살해 보상: 피해자 자원 총 2배 획득(장비는 1배)",
+                        kind="kill_reward", target=a.id, multiplier=2,
+                        base_resources=resources, bonus_resources=dict(resources), total_resources=total)
 
     # ------------------------------------------------------------ 행동
     def x_wait(self, a, act) -> None:

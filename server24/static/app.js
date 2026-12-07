@@ -52,7 +52,7 @@ const CAUSE = { starvation: "굶주림", dehydration: "탈수", animal: "야생�
 const STATUS = { PROPOSED: ["제안", ""], FORMED: ["성립", "ok"], FAILED: ["실패", "no"], CANCELLED: ["취소", "no"] };
 const LOG_GROUPS = {
   "행동": ["wait", "rest", "gather", "group_gather", "group_rest", "craft", "storage", "survey", "investigate"],
-  "위험·전투": ["attack_plan", "attack_request", "attack_blocked", "attack_execution", "attack", "plunder_opportunity", "plunder_plan", "plunder_invalid", "plunder", "encounter", "death"],
+  "위험·전투": ["attack_plan", "attack_request", "attack_blocked", "attack_execution", "attack", "kill_reward", "plunder_opportunity", "plunder_plan", "plunder_invalid", "plunder", "encounter", "death"],
   "동행·협상": ["group_formed", "group_failed", "group_cancelled", "allocation_vote", "negotiation_end", "round_pass", "scarcity",
              "allocation_invalid", "proposal_invalid", "selection_invalid"],
   "대화": ["free_chat", "hp_known", "talk_invalid"],

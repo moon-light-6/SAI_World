@@ -402,6 +402,9 @@ class RecordBuilder:
                     f"(HP {e['hp_before']} → {e['hp_after']})"), "bad", [a, e["target"]]
         if t == "attack_plan":
             return f"{nm(a)} 구조화된 공격 계획: {nm(e.get('target'))}", "warn", [a]
+        if t == "kill_reward":
+            items = ", ".join(f"{RES.get(k, k)} {v}개" for k, v in e["total_resources"].items() if v) or "자원 없음"
+            return f"{nm(a)} → {nm(e['target'])} 살해 전리품 총 2배: {items} (장비 1배)", "good", [a, e["target"]]
         if t == "attack_request":
             return f"{nm(a)} 공격 실행 요청 → {nm(e.get('target'))}", "warn", [a, e.get("target")]
         if t == "attack_blocked":
