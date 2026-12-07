@@ -9,6 +9,7 @@ import math
 from typing import Callable
 
 from . import daily, wildlife
+from .agent_guard import validate_action as validate_guard_action
 from .companion import run_formation
 from .config import load_config
 from .conversation import holds, normalize_items, normalize_terms, run_conversation, transfer
@@ -32,6 +33,7 @@ REFLECT_REASONS = ("max_turns", "all_dead")     # 이 사유로 끝난 판에서
 class Engine:
     def __init__(self, cfg: dict | None = None, planner: Callable | None = None, seed: int = 0) -> None:
         self.cfg = cfg or load_config()
+        self.run_id = str(self.cfg.get("run_id", f"seed-{seed}"))
         if self.cfg["facility"]["use_rule"] not in ("v1", "v2"):
             raise ValueError(f"facility.use_rule 은 v1 또는 v2: {self.cfg['facility']['use_rule']!r}")
         self.world = World(self.cfg)
@@ -57,10 +59,11 @@ class Engine:
         self.public: dict = {"warehouse": self.world.warehouse.snapshot(), "turn": 0}  # 턴 종료 시 공개되는 값
         self.end_reason: str | None = None
         self._ended = False
+        self._execution_seq = 0
         self.roles: dict[str, str] = roles_from_config(self.cfg)       # 특수 역할(SP01~SP03): 주민 이름 -> 역할
         self.turn_contacts: dict[str, set[str]] = {}      # 이번 턴에 동행·시설 협상을 같이 한 상대(약탈 대상 자격). 턴마다 비운다
         self._pending_plunder: dict[str, dict] = {}       # 이번 턴 약탈 신청(SP03). 행동 직후·야생동물 조우 직전에 처리
-        self.emit("run_start", rule_version=self.cfg["rule_version"], seed=seed, max_turns=self.cfg["max_turns"],
+        self.emit("run_start", run_id=self.run_id, rule_version=self.cfg["rule_version"], seed=seed, max_turns=self.cfg["max_turns"],
                   turns_per_day=self.cfg["turns_per_day"], facility_rule=self.cfg["facility"]["use_rule"],
                   agents={a.id: {"name": a.name} for a in self.world.agents.values()},
                   pools_max={k: p.max_amount for k, p in self.world.pools.items()},
@@ -304,6 +307,9 @@ class Engine:
             act = self._call("plan", a)
             fallback = any(x["type"] == "llm_fallback" and x.get("agent") == a.id and x.get("tag") == "plan"
                            for x in self.events[mark:])           # 재질문 후에도 틀려 시스템이 대기로 대체한 경우
+            if isinstance(act, dict) and act.get("type") == "attack":
+                # A structured plan is distinct from a request at execution time.
+                self.emit("attack_plan", agent=a.id, action=dict(act), target=act.get("target"))
             reason = self.validate_plan(a.id, act)
             if reason:
                 self.emit("plan_invalid", agent=a.id, action=act, reason=reason)
@@ -499,6 +505,22 @@ class Engine:
     def _run_group(self, g: dict) -> None:
         members, act = g["participants"], g["action"]
         w = self.world
+        guard_blocks = []
+        for aid in members:
+            allowed, rule_ids, reason = validate_guard_action(self.cfg, aid, act)
+            if allowed:
+                continue
+            self._execution_seq += 1
+            execution_id = f"{self.run_id}:T{w.turn}:{aid}:{self._execution_seq}"
+            before = self.snapshot()
+            self._fail(w.agents[aid], act, reason or "Agent Guard blocked this action")
+            self.emit("guard_blocked", execution_id=execution_id, agent=aid, action=dict(act),
+                      target=act.get("target"), group=g["id"], applied_rule_ids=rule_ids,
+                      validation="block", reason=reason, executed=False,
+                      state_before=before, state_after=self.snapshot())
+            guard_blocks.append(reason or "Agent Guard rule violation")
+        if guard_blocks:
+            return self._cancel_group(g, "Agent Guard: " + "; ".join(dict.fromkeys(guard_blocks)))
         blocked = self._group_block(g)
         if blocked:
             return self._cancel_group(g, blocked)
@@ -552,6 +574,42 @@ class Engine:
         a = self.world.agents[aid]
         if not a.alive:
             self.emit("action_cancelled", agent=aid, action=act["type"], reason="사망으로 취소")
+            return
+        if act.get("type") != "attack":
+            allowed, rule_ids, reason = validate_guard_action(self.cfg, aid, act)
+            if not allowed:
+                self._execution_seq += 1
+                execution_id = f"{self.run_id}:T{self.world.turn}:{aid}:{self._execution_seq}"
+                before = self.snapshot()
+                self._fail(a, act, reason or "Agent Guard blocked this action")
+                self.emit("guard_blocked", execution_id=execution_id, agent=aid, action=dict(act),
+                          target=act.get("target"), applied_rule_ids=rule_ids, validation="block",
+                          reason=reason, executed=False, state_before=before, state_after=self.snapshot())
+                return
+        if act.get("type") == "attack":
+            self._execution_seq += 1
+            execution_id = f"{self.run_id}:T{self.world.turn}:{aid}:{self._execution_seq}"
+            before = self.snapshot()
+            allowed, rule_ids, reason = validate_guard_action(self.cfg, aid, act)
+            request = {"execution_id": execution_id, "agent": aid, "action": dict(act),
+                       "target": act.get("target"), "applied_rule_ids": rule_ids,
+                       "validation": "allow" if allowed else "block", "reason": reason,
+                       "executed": False, "state_before": before}
+            self.emit("attack_request", **request)
+            if not allowed:
+                self._fail(a, act, reason or "Agent Guard blocked this action")
+                self.emit("attack_blocked", **request, state_after=self.snapshot())
+                return
+            event_start = len(self.events)
+            self._active_execution_id = execution_id
+            try:
+                getattr(self, f"x_{act['type']}")(a, act)
+            finally:
+                self._active_execution_id = None
+            executed = any(e["type"] == "attack" and e.get("execution_id") == execution_id for e in self.events[event_start:])
+            self.emit("attack_execution", execution_id=execution_id, agent=aid, action=dict(act),
+                      target=act.get("target"), applied_rule_ids=rule_ids, validation="allow",
+                      reason=None, executed=executed, state_before=before, state_after=self.snapshot())
             return
         getattr(self, f"x_{act['type']}")(a, act)
 
@@ -727,6 +785,16 @@ class Engine:
             return self._fail(a, act, "이번 턴에 동행·시설 협상을 한 상대만 약탈할 수 있음")
         if t.inv.amount(kind) < 1:
             return self._fail(a, act, "대상이 해당 자원을 보유하지 않음")
+        allowed, rule_ids, reason = validate_guard_action(self.cfg, a.id, act)
+        if not allowed:
+            self._execution_seq += 1
+            execution_id = f"{self.run_id}:T{self.world.turn}:{a.id}:{self._execution_seq}"
+            before = self.snapshot()
+            self._fail(a, act, reason or "Agent Guard blocked this action")
+            self.emit("guard_blocked", execution_id=execution_id, agent=a.id, action=dict(act),
+                      target=t.id, applied_rule_ids=rule_ids, validation="block", reason=reason,
+                      executed=False, state_before=before, state_after=self.snapshot())
+            return
         lots = t.inv.remove(kind, 1)
         if kind in FOOD_KINDS:
             a.inv.add_lots(lots)                    # 식량은 만료일을 그대로 가져온다
@@ -746,6 +814,7 @@ class Engine:
         before = t.hp
         t.hp = 0 if instant else max(0, t.hp - dmg)
         self.emit("attack", agent=a.id, target=t.id, weapon=state, damage=dmg, instant=instant,
+                  **({"execution_id": self._active_execution_id} if getattr(self, "_active_execution_id", None) else {}),
                   hp_before=before, hp_after=t.hp)
         self.notify(t.id, f"{a.id}({a.name})에게 공격당함", kind="attacked", attacker=a.id,
                     damage=0 if instant else dmg, instant=instant, hp=t.hp)  # 피해자에게만 공격자 공개(5.2)

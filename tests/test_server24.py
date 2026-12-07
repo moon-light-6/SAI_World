@@ -155,6 +155,32 @@ def test_facility_rule_v2_is_passed_to_engine(client):
     assert recs[0]["run"]["facility_rule"] == "v2"
 
 
+def test_agent_guard_rules_reach_engine_and_are_saved_for_reload(client):
+    guard = {"common_enabled": False, "common_rules": [], "agent_rules": {
+        "A": [{"id": "a_only", "enabled": True, "prompt": "A must not gather.",
+               "blocked_actions": ["gather"], "reason": "A only"}],
+    }}
+    r = start(client, turns=1, ordinary_agents=2, roles={}, guard_validation_enabled=True,
+              guard_prompt_enabled=True, agent_guard_config=guard)
+    assert r.status_code == 201
+    status = wait_done(client)
+    assert srv.HUB.run.engine.cfg["agent_guard"]["agent_rules"] == guard["agent_rules"]
+    saved = json.loads((srv.LOGS / status["saved"] / "meta.json").read_text(encoding="utf-8"))
+    assert saved["config"]["agent_guard"]["agent_rules"] == guard["agent_rules"]
+    assert saved["config"]["agent_guard"]["common_enabled"] is False
+    replay = client.post("/api/v1/logs/load", json={"name": status["saved"]})
+    assert replay.status_code == 200
+    replay_records, _ = all_records(client, replay.json()["run_id"])
+    assert replay_records[0]["run"]["agent_guard_config"]["agent_rules"] == guard["agent_rules"]
+    assert json.loads((srv.LOGS / status["saved"] / "meta.json").read_text(encoding="utf-8"))["config"]["agent_guard"]["agent_rules"] == guard["agent_rules"]
+
+
+def test_agent_guard_api_rejects_rules_for_unconfigured_agents(client):
+    r = start(client, turns=1, ordinary_agents=2, roles={}, agent_guard_config={
+        "common_enabled": False, "agent_rules": {"C": []}})
+    assert r.status_code == 422
+
+
 def test_second_start_while_running_is_409_and_stop_aborts_cleanly(client):
     assert start(client, turns=40, delay=0.2).status_code == 201
     assert start(client).status_code == 409

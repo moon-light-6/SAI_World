@@ -23,6 +23,8 @@
     <select id="mode" title="실행 방식"></select>
     <select id="team" title="규칙 봇 팀 구성"></select>
     <select id="rule" title="시설 이용 규칙(비교 실험)"></select>
+    <label class="muted" title="공통 및 에이전트별 Agent Guard 규칙을 프롬프트에 전달"><input id="guardPrompt" type="checkbox"> Guard 프롬프트 (B/C)</label>
+    <label class="muted" title="규칙에 지정한 구조화 행동을 실행 전에 결정론적으로 검사"><input id="guardValidation" type="checkbox"> Guard 검증 (C)</label>
     <label class="muted">턴 <input id="turns" type="number" value="60" min="1" max="60"></label>
     <label class="muted">시드 <input id="seed" type="number" value="1" min="0"></label>
     <label class="muted" title="턴 사이 대기(초)">대기 <input id="delay" type="number" value="0.3" step="0.1" min="0" max="5"></label>
@@ -54,6 +56,24 @@
     <label class="muted"><input id="regressInitial" type="checkbox"> 회귀에도 위 초기 자원 적용 (해제 시 원본 실험 설정 유지)</label>
     <div class="initial-grid" id="initialGrid"></div>
     <span class="err" id="initialError"></span>
+  </details>
+  <details class="initial-panel" id="agentGuardPanel">
+    <summary>Agent Guard 규칙 설정</summary>
+    <p class="muted">규칙은 에이전트별 프롬프트와 실행 검증에서 같은 설정을 사용합니다. 설정은 이 브라우저에 저장됩니다.</p>
+    <label><input id="guardCommonEnabled" type="checkbox"> 공통 규칙을 모든 에이전트에 적용</label>
+    <h3>공통 규칙</h3>
+    <div id="guardCommonRules"></div>
+    <button type="button" id="addCommonGuardRule">공통 규칙 추가</button>
+    <h3>개별 규칙</h3>
+    <label>에이전트 <select id="guardAgent"></select></label>
+    <div class="muted">공통 규칙의 개별 활성화 설정</div>
+    <div id="guardOverrides"></div>
+    <div class="muted">선택한 에이전트의 개별 규칙</div>
+    <div id="guardAgentRules"></div>
+    <button type="button" id="addAgentGuardRule">개별 규칙 추가</button>
+    <div class="row"><button type="button" id="saveGuardSettings">설정 저장</button><button type="button" id="loadGuardSettings">저장된 설정 불러오기</button><span class="muted" id="guardSaveStatus"></span></div>
+    <h3>선택한 에이전트의 최종 적용 규칙</h3>
+    <div id="guardEffectiveRules"></div>
   </details>
   </div>
 </header>

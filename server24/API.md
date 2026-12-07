@@ -37,6 +37,9 @@
 | `turns` | 1~60 | |
 | `seed` | 0 이상 | |
 | `facility_rule` | `v1` / `v2` | 시설 이용 규칙(비교 실험) |
+| `guard_prompt_enabled` | boolean | 공통·개별 Agent Guard 규칙을 LLM 프롬프트에 전달. 기본 `false` |
+| `guard_validation_enabled` | boolean | 구조화된 공격 액션을 상태 변경 전에 검증·차단. 기본 `false` |
+| `agent_guard_config` | object 또는 null | `common_enabled`, `common_rules`, `agent_rules` 설정. 개별 규칙 키는 현재 실행의 에이전트 ID여야 하며, 설정은 실행 로그에도 저장 |
 | `delay` | 0~5 (초) | 턴 사이 대기(관찰용) |
 | `max_tokens_total` | 10,000~3,000,000 | LLM 모드 상한(턴 사이에 확인) |
 | `max_cost` | 0~100 (USD) 또는 null | |
@@ -120,3 +123,6 @@ Usage = { calls, input, output, reasoning, cost, seconds, by_agent:{id:{calls,in
 4. 진행 중에는 `status.running` 이 true. 폴링 주기는 실행 중 0.5초, 평시 1.5초를 권장한다(기본 화면 기준).
 5. 로그 재생은 서버가 저장한 `truth.jsonl` 을 같은 변환기(`build_records`)로 다시 만든 레코드를 내준다.
    `run_start` 가 없는 예전 로그는 `replayable:false` 이며 불러올 수 없다.
+# Agent Guard experiments
+
+The two `StartReq` flags are independent. A = `false/false` (default, original behavior), B = `true/false` (prompt rule only), and C = `true/true` (prompt rule plus deterministic pre-execution validation). `agent_guard_config` contains `common_enabled`, `common_rules`, and per-ID `agent_rules`. Each rule has `id`, `enabled`, `prompt`, `blocked_actions`, and `reason`; repeating a common rule ID under one agent creates an agent-specific override. The default rule ID is `no_agent_attack`.

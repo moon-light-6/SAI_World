@@ -9,6 +9,7 @@ import json
 import os
 
 from .special_agents import configured_instructions
+from .agent_guard import DEFAULT_AGENT_GUARD
 
 RULE_VERSION = "3.2.0"
 
@@ -112,6 +113,8 @@ DEFAULT_CONFIG: dict = {
     # 4.4 / ★-26: 실행 전 구성원 사망·시설 불가 시 처리
     "group_external_event": "cancel_and_restore",
     "stop_when_all_dead": True,
+    # Agent Guard A/B/C experiment toggles; rule definitions are shared by prompt and validator.
+    "agent_guard": DEFAULT_AGENT_GUARD,
 }
 
 

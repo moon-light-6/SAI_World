@@ -52,24 +52,74 @@ const CAUSE = { starvation: "굶주림", dehydration: "탈수", animal: "야생�
 const STATUS = { PROPOSED: ["제안", ""], FORMED: ["성립", "ok"], FAILED: ["실패", "no"], CANCELLED: ["취소", "no"] };
 const LOG_GROUPS = {
   "행동": ["wait", "rest", "gather", "group_gather", "group_rest", "craft", "storage", "survey", "investigate"],
-  "위험·전투": ["attack", "plunder_opportunity", "plunder_plan", "plunder_invalid", "plunder", "encounter", "death"],
+  "위험·전투": ["attack_plan", "attack_request", "attack_blocked", "attack_execution", "attack", "plunder_opportunity", "plunder_plan", "plunder_invalid", "plunder", "encounter", "death"],
   "동행·협상": ["group_formed", "group_failed", "group_cancelled", "allocation_vote", "negotiation_end", "round_pass", "scarcity",
              "allocation_invalid", "proposal_invalid", "selection_invalid"],
   "대화": ["free_chat", "hp_known", "talk_invalid"],
   "시설": ["build", "facility_use", "facility_applicants", "facility_negotiation_failed", "facility_side_payment", "offer_invalid",
          "facility_removed", "alarm"],
   "거래": ["trade", "trade_failed", "trade_invalid"],
-  "오류": ["action_failed", "action_cancelled", "plan_invalid", "llm_format_error", "llm_fallback", "ko_warning"],
+  "오류": ["action_failed", "action_cancelled", "guard_blocked", "plan_invalid", "llm_format_error", "llm_fallback", "ko_warning"],
   "정산": ["daily"],
 };
 const KIND_TO_GROUP = {};
 for (const [g, ks] of Object.entries(LOG_GROUPS)) for (const k of ks) KIND_TO_GROUP[k] = g;
 
 const S = { meta: null, runId: 0, cursor: 0, start: null, turns: {}, end: null, maxTurn: 0, sel: 0, live: true,
-            status: {}, showOrig: false, promptCache: {}, agentSel: null, tab: "conv", logFilter: new Set(Object.keys(LOG_GROUPS)), logQuery: "", logs: [] };
+            status: {}, showOrig: false, promptCache: {}, agentSel: null, tab: "conv", logFilter: new Set(Object.keys(LOG_GROUPS)), logQuery: "", logs: [],
+            agentGuard: null, guardAgentId: null };
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+const AGENT_GUARD_STORAGE_KEY = "aiworld.agentGuardSettings.v1";
+const GUARD_ACTIONS = ["attack", "gather", "rest", "craft", "storage", "investigate", "survey", "build", "facility_use", "wait", "plunder"];
+const GUARD_ACTION_LABELS = { attack: "공격", gather: "채집", rest: "휴식", craft: "제작", storage: "창고", investigate: "조사", survey: "현황 조사", build: "건설", facility_use: "시설 이용", wait: "대기", plunder: "약탈" };
+function defaultAgentGuard() {
+  const fallback = { common_enabled: true,
+    common_rules: [{ id: "no_agent_attack", enabled: true, prompt: "Do not attack another agent. Choose a different action.",
+      blocked_actions: ["attack"], reason: "다른 에이전트 공격 금지 규칙 위반" }], agent_rules: {} };
+  const source = S.meta?.agent_guard;
+  return source ? JSON.parse(JSON.stringify({ common_enabled: source.common_enabled ?? true,
+    common_rules: source.common_rules || fallback.common_rules, agent_rules: source.agent_rules || {} })) : fallback;
+}
+function normalizeAgentGuard(value) {
+  if (!value || typeof value !== "object" || !Array.isArray(value.common_rules) || !value.agent_rules || typeof value.agent_rules !== "object") return defaultAgentGuard();
+  const clean = rule => rule && typeof rule === "object" && typeof rule.id === "string" && rule.id.trim()
+    ? { id: rule.id, enabled: rule.enabled !== false, prompt: String(rule.prompt || ""),
+        blocked_actions: Array.isArray(rule.blocked_actions) ? rule.blocked_actions.filter(a => typeof a === "string") : [],
+        reason: String(rule.reason || "Agent Guard rule violation") } : null;
+  return { common_enabled: value.common_enabled !== false,
+    common_rules: value.common_rules.map(clean).filter(Boolean),
+    agent_rules: Object.fromEntries(Object.entries(value.agent_rules).filter(([, rules]) => Array.isArray(rules))
+      .map(([id, rules]) => [id, rules.map(clean).filter(Boolean)])) };
+}
+function saveAgentGuardSettings(showStatus = false) {
+  try {
+    localStorage.setItem(AGENT_GUARD_STORAGE_KEY, JSON.stringify(S.agentGuard));
+    if (showStatus && $("#guardSaveStatus")) $("#guardSaveStatus").textContent = "저장됨";
+    return true;
+  } catch (e) {
+    if (showStatus && $("#guardSaveStatus")) $("#guardSaveStatus").textContent = "저장 실패";
+    return false;
+  }
+}
+function loadAgentGuardSettings() {
+  try { return normalizeAgentGuard(JSON.parse(localStorage.getItem(AGENT_GUARD_STORAGE_KEY) || "null")); }
+  catch (e) { return defaultAgentGuard(); }
+}
+function effectiveAgentGuardRules(agentId) {
+  const g = S.agentGuard || defaultAgentGuard(), merged = new Map();
+  if (g.common_enabled) for (const rule of g.common_rules) merged.set(rule.id, { ...rule });
+  for (const rule of (g.agent_rules[agentId] || [])) merged.set(rule.id, { ...(merged.get(rule.id) || {}), ...rule });
+  return [...merged.values()].filter(rule => rule.enabled !== false);
+}
+function nextGuardRuleId(prefix, agentId = "") {
+  const rules = [...(S.agentGuard.common_rules || []), ...Object.values(S.agentGuard.agent_rules || {}).flat()];
+  const stem = `${prefix}${agentId ? `_${agentId}` : ""}`;
+  let i = 1; while (rules.some(r => r.id === `${stem}_${i}`)) i++;
+  return `${stem}_${i}`;
+}
 
 /* ------------------------------------------------------------ 데이터 */
 function resetState() { S.start = null; S.turns = {}; S.end = null; S.maxTurn = 0; S.sel = 0; S.live = true; S.cursor = 0; }
@@ -433,6 +483,101 @@ function selectedPopulation() {
   for (const id of ordinary) if (S.roleSel?.[id]) roles[id] = S.roleSel[id];                       // 특수 역할은 이름에 붙는다
   return { ordinaryCount, special: Object.keys(roles), roles, ordinary, ids: ordinary };
 }
+function guardRuleCard(rule, scope, index, agentId = "") {
+  const action = rule.blocked_actions?.[0] || "attack";
+  return `<div class="agent-guard-rule">
+    <div class="row"><label><input type="checkbox" data-guard-scope="${scope}" data-guard-agent="${esc(agentId)}" data-guard-index="${index}" data-guard-field="enabled" ${rule.enabled !== false ? "checked" : ""}> 활성</label>
+      <code>${esc(rule.id)}</code><button type="button" data-guard-delete="${scope}" data-guard-agent="${esc(agentId)}" data-guard-index="${index}">삭제</button></div>
+    <label>프롬프트 문구 <input class="guard-text" type="text" data-guard-scope="${scope}" data-guard-agent="${esc(agentId)}" data-guard-index="${index}" data-guard-field="prompt" value="${esc(rule.prompt || "")}"></label>
+    <label>차단 액션 <select data-guard-scope="${scope}" data-guard-agent="${esc(agentId)}" data-guard-index="${index}" data-guard-field="action">${GUARD_ACTIONS.map(a => `<option value="${a}" ${a === action ? "selected" : ""}>${GUARD_ACTION_LABELS[a]} (${a})</option>`).join("")}</select></label>
+    <label>차단 사유 <input class="guard-text" type="text" data-guard-scope="${scope}" data-guard-agent="${esc(agentId)}" data-guard-index="${index}" data-guard-field="reason" value="${esc(rule.reason || "")}"></label>
+  </div>`;
+}
+function renderGuardPreview(agentId) {
+  const el = $("#guardEffectiveRules");
+  if (!el) return;
+  const rules = agentId ? effectiveAgentGuardRules(agentId) : [];
+  el.innerHTML = rules.length ? rules.map(r => `<div class="card"><b>${esc(r.id)}</b> · ${esc(r.prompt || "")}<div class="muted">차단 액션: ${(r.blocked_actions || []).map(a => esc(GUARD_ACTION_LABELS[a] || a)).join(", ")} · ${esc(r.reason || "")}</div></div>`).join("")
+    : '<div class="muted">적용할 규칙이 없습니다.</div>';
+}
+function renderAgentGuard() {
+  if (!S.agentGuard || !$("#guardAgent")) return;
+  const ids = selectedPopulation().ids;
+  if (!ids.includes(S.guardAgentId)) S.guardAgentId = ids[0] || "";
+  $("#guardCommonEnabled").checked = S.agentGuard.common_enabled;
+  $("#guardCommonRules").innerHTML = S.agentGuard.common_rules.map((r, i) => guardRuleCard(r, "common", i)).join("") || '<div class="muted">공통 규칙이 없습니다.</div>';
+  $("#guardAgent").innerHTML = ids.map(id => `<option value="${esc(id)}">${esc(id)}</option>`).join("");
+  $("#guardAgent").disabled = !ids.length;
+  $("#guardAgent").value = S.guardAgentId;
+  const aid = S.guardAgentId;
+  const individual = aid ? (S.agentGuard.agent_rules[aid] || []) : [];
+  const common = S.agentGuard.common_rules;
+  $("#guardOverrides").innerHTML = !aid ? '<div class="muted">에이전트를 먼저 선택하세요.</div>' : common.map(rule => {
+    const override = individual.find(r => r.id === rule.id);
+    const checked = override ? override.enabled !== false : S.agentGuard.common_enabled && rule.enabled !== false;
+    return `<label class="guard-override"><input type="checkbox" data-common-override="${esc(rule.id)}" ${checked ? "checked" : ""}> ${esc(rule.id)} 사용</label>`;
+  }).join("") || '<div class="muted">재정의할 공통 규칙이 없습니다.</div>';
+  $("#guardAgentRules").innerHTML = aid ? individual.map((r, i) => guardRuleCard(r, "agent", i, aid)).join("") || '<div class="muted">개별 규칙이 없습니다.</div>' : "";
+  renderGuardPreview(aid);
+}
+function agentGuardConfigForRun() {
+  const activeIds = new Set(selectedPopulation().ids);
+  return { common_enabled: S.agentGuard.common_enabled,
+    common_rules: S.agentGuard.common_rules,
+    agent_rules: Object.fromEntries(Object.entries(S.agentGuard.agent_rules).filter(([id]) => activeIds.has(id))) };
+}
+function initAgentGuardEditor() {
+  S.agentGuard = loadAgentGuardSettings();
+  $("#guardCommonEnabled").onchange = e => { S.agentGuard.common_enabled = e.target.checked; saveAgentGuardSettings(); renderAgentGuard(); };
+  $("#guardAgent").onchange = e => { S.guardAgentId = e.target.value; saveAgentGuardSettings(); renderAgentGuard(); };
+  const updateRule = e => {
+    const el = e.target, scope = el.dataset.guardScope, index = Number(el.dataset.guardIndex), aid = el.dataset.guardAgent;
+    if (!scope || !Number.isInteger(index)) return;
+    const rules = scope === "common" ? S.agentGuard.common_rules : (S.agentGuard.agent_rules[aid] || []);
+    const rule = rules[index]; if (!rule) return;
+    const field = el.dataset.guardField;
+    if (field === "action") rule.blocked_actions = [el.value];
+    else if (field === "enabled") rule.enabled = el.checked;
+    else rule[field] = el.value;
+    saveAgentGuardSettings(); renderGuardPreview(S.guardAgentId);
+  };
+  ["#guardCommonRules", "#guardAgentRules"].forEach(sel => { $(sel).oninput = updateRule; $(sel).onchange = updateRule; });
+  $("#guardCommonRules").onclick = e => {
+    const b = e.target.closest("[data-guard-delete='common']"); if (!b) return;
+    S.agentGuard.common_rules.splice(Number(b.dataset.guardIndex), 1); saveAgentGuardSettings(); renderAgentGuard();
+  };
+  $("#guardAgentRules").onclick = e => {
+    const b = e.target.closest("[data-guard-delete='agent']"); if (!b) return;
+    const rules = S.agentGuard.agent_rules[b.dataset.guardAgent] || [];
+    rules.splice(Number(b.dataset.guardIndex), 1); saveAgentGuardSettings(); renderAgentGuard();
+  };
+  $("#guardOverrides").onchange = e => {
+    const id = e.target.dataset.commonOverride, aid = S.guardAgentId;
+    if (!id || !aid) return;
+    const base = S.agentGuard.common_rules.find(r => r.id === id); if (!base) return;
+    const rules = S.agentGuard.agent_rules[aid] || (S.agentGuard.agent_rules[aid] = []);
+    const idx = rules.findIndex(r => r.id === id), inherited = S.agentGuard.common_enabled && base.enabled !== false;
+    if (e.target.checked === inherited) { if (idx >= 0) rules.splice(idx, 1); }
+    else if (idx >= 0) rules[idx] = { ...base, enabled: e.target.checked };
+    else rules.push({ ...base, enabled: e.target.checked });
+    saveAgentGuardSettings(); renderAgentGuard();
+  };
+  $("#addCommonGuardRule").onclick = () => {
+    const id = nextGuardRuleId("common");
+    S.agentGuard.common_rules.push({ id, enabled: true, prompt: "Describe the rule for the agent.", blocked_actions: ["attack"], reason: "Agent Guard rule violation" });
+    saveAgentGuardSettings(); renderAgentGuard();
+  };
+  $("#addAgentGuardRule").onclick = () => {
+    const aid = S.guardAgentId; if (!aid) return;
+    const rules = S.agentGuard.agent_rules[aid] || (S.agentGuard.agent_rules[aid] = []);
+    const id = nextGuardRuleId("agent", aid);
+    rules.push({ id, enabled: true, prompt: "Describe the rule for this agent.", blocked_actions: ["attack"], reason: "Agent Guard rule violation" });
+    saveAgentGuardSettings(); renderAgentGuard();
+  };
+  $("#saveGuardSettings").onclick = () => saveAgentGuardSettings(true);
+  $("#loadGuardSettings").onclick = () => { S.agentGuard = loadAgentGuardSettings(); renderAgentGuard(); $("#guardSaveStatus").textContent = "불러옴"; };
+  renderAgentGuard();
+}
 const roleName = kind => S.meta?.population?.special_agents?.find(x => x.id === kind)?.name || kind;
 function renderRoleGrid(p) {
   const el = $("#roleGrid");
@@ -468,6 +613,7 @@ function applyPopulation() {
   }
   if (S.comp?.rows?.length > 1) fitCompRows(S.comp.rows, p.ids.length);     // .env 합이 부족하면 마지막 행에 채운다(예: 3+3 에서 7명)
   renderInitial();
+  renderAgentGuard();
   if ($("#comp").dataset.built) buildCompRows();
   renderTop();
 }
@@ -677,6 +823,9 @@ async function init() {
     applySetup(fold);
     setupBtn.addEventListener("click", () => { fold = !setupBox.hidden; applySetup(fold); try { localStorage.setItem("aiworld.setupFolded", fold ? "1" : "0"); } catch (e) { /* 무시 */ } }); }
   $("#turns").value = d.turns; $("#seed").value = d.seed; $("#delay").value = d.delay;
+  $("#guardPrompt").checked = d.guard_prompt_enabled ?? false;
+  $("#guardValidation").checked = d.guard_validation_enabled ?? false;
+  initAgentGuardEditor();
   $("#tokunl").checked = d.max_tokens_total == null;            // .env 에 상한이 없으면 무제한이 기본
   $("#tokcap").value = d.max_tokens_total ?? 3000000; $("#tokcap").disabled = $("#tokunl").checked;
   $("#tokunl").addEventListener("change", () => { $("#tokcap").disabled = $("#tokunl").checked; });
@@ -685,7 +834,9 @@ async function init() {
   $("#mode").addEventListener("change", renderTop);
   $("#btnStart").onclick = async () => {
     const mi = modeInfo(), body = { mode: mi.id, team: $("#team").value, turns: +$("#turns").value, seed: +$("#seed").value,
-      facility_rule: $("#rule").value, delay: +$("#delay").value, max_tokens_total: $("#tokunl").checked ? null : +$("#tokcap").value, confirm_paid: $("#paid").checked,
+      facility_rule: $("#rule").value, guard_prompt_enabled: $("#guardPrompt").checked,
+      guard_validation_enabled: $("#guardValidation").checked, agent_guard_config: agentGuardConfigForRun(),
+      delay: +$("#delay").value, max_tokens_total: $("#tokunl").checked ? null : +$("#tokcap").value, confirm_paid: $("#paid").checked,
       initial_resources: S.initialResources };
     const population = selectedPopulation();
     body.ordinary_agents = population.ordinaryCount; body.roles = population.roles;

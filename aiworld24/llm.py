@@ -12,6 +12,7 @@ import time
 from dataclasses import dataclass, field
 
 from . import llm_prompt as P
+from .agent_guard import prompt_block
 from .companion import validate_proposal
 from .conversation import holds
 from .llm_backends import PolicyError
@@ -114,6 +115,10 @@ class LLMPolicy:
             extra = eng.cfg.get("agent_instructions", {}).get(self.id, "")
             if extra:
                 system += "\n\n" + extra
+                explicit_system = True
+            guard_extra = prompt_block(eng.cfg, self.id)
+            if guard_extra:
+                system += guard_extra
                 explicit_system = True
         row = {"turn": eng.world.turn, "agent": self.id, "tag": tag, "user": user}
         if explicit_system:

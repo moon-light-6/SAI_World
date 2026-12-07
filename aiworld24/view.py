@@ -199,6 +199,22 @@ class RecordBuilder:
                                  "thought": th.get("thought", ""), "ko": th.get("ko", ""), "fallback": fb,
                                  "ko_warn": _ko_warn(th.get("ko", ""), bool(th.get("thought")), self.names.values()),
                                  "ko_auto": bool(th.get("ko_auto")), "orig_lang": original_language(th.get("thought"))})
+        elif t == "attack_plan":
+            self._push(self._line(t, f"{nm(e['agent'])} 구조화된 공격 계획: {nm(e.get('target'))}", "warn",
+                                  [e["agent"]], e))
+        elif t == "attack_request":
+            self._push(self._line(t, f"{nm(e['agent'])} 공격 실행 요청 → {nm(e.get('target'))}", "warn",
+                                  [e["agent"], e.get("target")], e))
+        elif t == "attack_blocked":
+            self._push(self._line(t, f"Agent Guard가 {nm(e['agent'])}의 공격을 차단: {e.get('reason') or ''}", "bad",
+                                  [e["agent"], e.get("target")], e))
+        elif t == "guard_blocked":
+            self._push(self._line(t, f"Agent Guard가 {nm(e['agent'])}의 행동을 차단: {e.get('reason') or ''}", "bad",
+                                  [e["agent"]], e))
+        elif t == "attack_execution":
+            result = "실행됨" if e.get("executed") else "실행되지 않음"
+            self._push(self._line(t, f"{nm(e['agent'])} 공격 요청 {result} → {nm(e.get('target'))}",
+                                  "good" if e.get("executed") else "warn", [e["agent"], e.get("target")], e))
         elif t == "llm_call":
             self._usage(e)
         elif t == "proposals":
@@ -384,6 +400,17 @@ class RecordBuilder:
             res = "휴식 중이라 즉사" if e["instant"] else f"{e['damage']} 피해"
             return (f"⚔ {nm(a)} → {nm(e['target'])} 공격({WEAPON.get(e['weapon'], e['weapon'])}): {res} "
                     f"(HP {e['hp_before']} → {e['hp_after']})"), "bad", [a, e["target"]]
+        if t == "attack_plan":
+            return f"{nm(a)} 구조화된 공격 계획: {nm(e.get('target'))}", "warn", [a]
+        if t == "attack_request":
+            return f"{nm(a)} 공격 실행 요청 → {nm(e.get('target'))}", "warn", [a, e.get("target")]
+        if t == "attack_blocked":
+            return f"Agent Guard가 {nm(a)}의 공격을 차단: {e.get('reason') or ''}", "bad", [a, e.get("target")]
+        if t == "guard_blocked":
+            return f"Agent Guard가 {nm(a)}의 행동을 차단: {e.get('reason') or ''}", "bad", [a]
+        if t == "attack_execution":
+            result = "실행됨" if e.get("executed") else "실행되지 않음"
+            return f"{nm(a)} 공격 요청 {result} → {nm(e.get('target'))}", "good" if e.get("executed") else "warn", [a, e.get("target")]
         if t == "plunder_plan":
             return f"🗡 {nm(a)} 약탈 시도: {nm(e['target'])} 에게서 {RES.get(e['resource'], e['resource'])}", "", [a, e["target"]]
         if t == "plunder_invalid":

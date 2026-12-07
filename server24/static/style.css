@@ -97,6 +97,12 @@ table.tk th{color:var(--muted);font-weight:600} table.tk td:first-child,table.tk
 .initial-panel summary{cursor:pointer;font-weight:600}
 .initial-panel p{margin:4px 0}
 .initial-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:6px;max-height:280px;overflow:auto}
+.agent-guard-rule{display:grid;gap:5px;padding:7px;margin:6px 0;border:1px solid var(--line);border-radius:7px;background:var(--panel2)}
+.agent-guard-rule label{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px}
+.agent-guard-rule .guard-text{flex:1;min-width:220px}
+.agent-guard-rule code{color:var(--muted);font-size:11px}
+.guard-override{display:inline-flex;align-items:center;gap:5px;margin:4px 8px 4px 0;padding:3px 8px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+.initial-panel h3{font-size:13px;margin:12px 0 5px}
 .initial-agent{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:6px;border:1px solid var(--line);border-radius:7px;background:var(--panel2)}
 .initial-agent b{min-width:20px}
 .initial-agent label{display:inline-flex;align-items:center;gap:3px;font-size:12px}

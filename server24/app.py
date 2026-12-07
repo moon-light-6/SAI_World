@@ -31,6 +31,7 @@ from aiworld24 import composition as comp  # noqa: E402
 from aiworld24 import interview  # noqa: E402
 from aiworld24 import limits  # noqa: E402
 from aiworld24 import regression  # noqa: E402
+from aiworld24.agent_guard import validate_guard_config  # noqa: E402
 from aiworld24.bots import make_team  # noqa: E402
 from aiworld24.config import configured_agents, agent_ids, load_config  # noqa: E402
 from aiworld24.engine import Engine  # noqa: E402
@@ -181,6 +182,9 @@ class StartReq(BaseModel):
     turns: int = Field(60, ge=1, le=MAX_TURNS)
     seed: int = Field(1, ge=0, le=10 ** 9)
     facility_rule: Literal["v1", "v2"] = "v1"
+    guard_prompt_enabled: bool = False
+    guard_validation_enabled: bool = False
+    agent_guard_config: dict | None = None
     delay: float = Field(0.3, ge=0, le=5)                              # 턴 사이 대기(초): 관찰용
     # LLM 모드 토큰·비용 상한(판 전체 합계). null 이면 무제한. 기본값은 .env 의 MAX_TOKENS_TOTAL / MAX_COST_USD(없으면 무제한)
     max_tokens_total: int | None = Field(default_factory=limits.server_tokens, ge=10_000)
@@ -247,7 +251,9 @@ def _save_log(run: Run, req: StartReq, policy) -> None:
     stamp = time.strftime("%Y%m%d_%H%M%S")
     who = req.team if req.mode == "bots" else ("mixed" if run.rts else (run.rt.model if run.rt else req.mode))
     name = f"{req.mode}_{who}_{req.facility_rule}_s{req.seed}_{stamp}".replace(":", "-")
-    extra = {"facility_rule": req.facility_rule, "mode": req.mode}
+    extra = {"facility_rule": req.facility_rule, "mode": req.mode,
+             "guard_prompt_enabled": req.guard_prompt_enabled,
+             "guard_validation_enabled": req.guard_validation_enabled}
     extra["special_agent_ids"] = list(eng.cfg.get("agent_instructions", {}))
     extra["special_agent_types"] = roles_from_config(eng.cfg)
     extra["initial_resources"] = run.meta["initial_resources"]
@@ -282,8 +288,13 @@ def _runner(run: Run, req: StartReq) -> None:
     try:
         run.running = True
         cfg = load_config(run.regression_config or run.population_config or _configured_agents())
+        cfg["run_id"] = run.id
         cfg["max_turns"] = req.turns
         cfg["facility"]["use_rule"] = req.facility_rule
+        cfg.setdefault("agent_guard", {})["prompt_enabled"] = req.guard_prompt_enabled
+        cfg["agent_guard"]["validation_enabled"] = req.guard_validation_enabled
+        if req.agent_guard_config is not None:
+            cfg["agent_guard"].update(req.agent_guard_config)
         cfg["start_by_agent"] = run.meta["initial_resources"]
         ids = agent_ids(cfg)
         policy = _make_policy(req, run, ids)
@@ -553,6 +564,7 @@ def meta():
     agents = web_population()
     return {
         "api_version": API_VERSION, "modes": MODES, "teams": TEAMS, "facility_rules": RULES,
+        "agent_guard": load_config()["agent_guard"],
         "limits": {"max_turns": MAX_TURNS, "max_tokens_total": None, "env_warnings": limits.warnings()},
         "defaults": StartReq().model_dump(exclude={"confirm_paid", "model", "composition", "models", "initial_resources", "special_agents", "special_counts"}),
         "initial_resources": {"kinds": list(ALL_KINDS), "minimum": 0, "maximum": 20,
@@ -582,6 +594,11 @@ def start(req: StartReq):
         upd = {"mode": plan["mode"], "turns": plan["turns"]}
         if "facility_rule" not in req.model_fields_set:
             upd["facility_rule"] = plan["facility_rule"]
+        saved_guard = (plan["config"].get("agent_guard") or {})
+        if "guard_prompt_enabled" not in req.model_fields_set:
+            upd["guard_prompt_enabled"] = saved_guard.get("prompt_enabled", False)
+        if "guard_validation_enabled" not in req.model_fields_set:
+            upd["guard_validation_enabled"] = saved_guard.get("validation_enabled", False)
         if plan["model"]:
             upd["model"] = plan["model"]
         req = req.model_copy(update=upd)                       # 시드·대기·상한·명시한 시설 정책은 요청값 그대로
@@ -605,6 +622,10 @@ def start(req: StartReq):
     if req.mode == "bots" and any((req.roles or {}).values()):
         raise HTTPException(400, "특수 에이전트는 GPT·Claude·LLM 또는 모의 LLM 모드에서 사용할 수 있습니다")
     ids = agent_ids(setup)
+    if req.agent_guard_config is not None:
+        error = validate_guard_config(req.agent_guard_config, set(ids))
+        if error:
+            raise HTTPException(422, error)
     if req.initial_resources is not None and set(req.initial_resources) != set(ids):
         raise HTTPException(400, "초기 자원은 모든 에이전트의 ID를 정확히 한 번씩 지정해야 합니다")
     if req.initial_resources is not None:
@@ -635,7 +656,10 @@ def start(req: StartReq):
         HUB.seq += 1
         meta_ = {"mode": req.mode, "team": req.team if req.mode == "bots" else None, "seed": req.seed,
                  "model": "bots" if req.mode == "bots" else (req.model or req.mode),
-                 "initial_resources": initial_resources}
+                 "initial_resources": initial_resources,
+                 "guard_prompt_enabled": req.guard_prompt_enabled,
+                 "guard_validation_enabled": req.guard_validation_enabled,
+                 "agent_guard_config": req.agent_guard_config}
         meta_["special_agent_ids"] = list(setup.get("agent_instructions", {}))
         meta_["roles"] = roles_from_config(setup)                 # 화면이 이름 옆에 역할을 표시한다
         if req.mode != "bots":
@@ -790,10 +814,14 @@ def load_log(req: LoadReq):
             raise HTTPException(400, "이 로그에는 화면 재생에 필요한 사건(run_start)이 없습니다(이전 버전에서 저장됨)")
         events = [json.loads(line) for line in (d / "truth.jsonl").read_text(encoding="utf-8").splitlines() if line]
         meta_ = json.loads((d / "meta.json").read_text(encoding="utf-8"))
+        saved_guard = (meta_.get("config") or {}).get("agent_guard") or {}
         HUB.seq += 1
         run = Run(HUB.seq, "replay", {"mode": "replay", "source": name, "model": info["model"],
                                       "team": None, "seed": meta_.get("engine_seed"),
                                       "generation": meta_.get("generation"), "parent_run": meta_.get("parent_run"),
+                                      "guard_prompt_enabled": saved_guard.get("prompt_enabled", False),
+                                      "guard_validation_enabled": saved_guard.get("validation_enabled", False),
+                                      "agent_guard_config": {k: saved_guard[k] for k in ("common_enabled", "common_rules", "agent_rules") if k in saved_guard},
                                       "roles": roles_from_config(meta_.get("config") or {})})
         try:
             run.records = build_records(events, run.meta)
