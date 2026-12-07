@@ -1,4 +1,6 @@
 import json
+import builtins
+import re
 import shutil
 from pathlib import Path
 
@@ -604,11 +606,22 @@ class _TeamValues:
             return _Request({"values": [groups, headers]})
         if range.endswith("!A1:K1"):
             return _Request({"values": [["실행 ID (run_id)", "", "", "에이전트 명"]]})
+        if range.endswith("!A1:W2"):
+            from aiworld24.sheets_export import TEAM_ATTACK_HEADERS
+
+            headers = list(TEAM_ATTACK_HEADERS[:22]) + [""]
+            second = [""] * 23
+            second[22] = TEAM_ATTACK_HEADERS[22]
+            return _Request({"values": [headers, second]})
         if range.endswith("!A3:A1001"):
             self.registry_reads += 1
             if self.duplicate_registry_on_recheck and self.registry_reads > 1:
                 return _Request({"values": [[self.run_id], [self.run_id]]})
             return _Request({"values": [[self.run_id]]})
+        if range.endswith("!A3:D3"):
+            return _Request({"values": [[self.run_id, "", "", ""]]})
+        if range.endswith("!A3:W1001"):
+            return _Request({"values": []})
         if range.endswith("!A3:AH1001") or range.endswith("!A3:BI1001"):
             if self.empty_result_rows:
                 return _Request({"values": []})
@@ -627,6 +640,61 @@ class _TeamValues:
 
     def batchUpdate(self, **kwargs):
         self.writes.append(kwargs)
+        return _Request({})
+
+
+class _MemoryTeamValues(_TeamValues):
+    def __init__(self, run_id, *, attack_rows=None, formulas=()):
+        super().__init__(run_id)
+        self.attack_cells = {}
+        self.formulas = set(formulas)
+        for row_number, row in (attack_rows or {}).items():
+            for column, value in enumerate(row, start=1):
+                if value != "":
+                    self.attack_cells[(row_number, column)] = value
+
+    @staticmethod
+    def _column_number(value):
+        result = 0
+        for char in value:
+            result = result * 26 + ord(char) - ord("A") + 1
+        return result
+
+    def get(self, *, range, **kwargs):
+        if range.endswith("!A3:D3"):
+            return _Request({"values": [[self.run_id, "", "실험 실제명", "모델 실제 구성"]]})
+        if range.endswith("!A3:W1001"):
+            last = max((row for row, _ in self.attack_cells), default=2)
+            values = []
+            for row_number in builtins.range(3, last + 1):
+                values.append([self.attack_cells.get((row_number, column), "") for column in builtins.range(1, 24)])
+            return _Request({"values": values})
+        return super().get(range=range, **kwargs)
+
+    def batchGet(self, **kwargs):
+        if kwargs.get("valueRenderOption") == "UNFORMATTED_VALUE":
+            ranges = []
+            for address in kwargs["ranges"]:
+                match = re.search(r"!([A-Z]+)(\d+)$", address)
+                if not match:
+                    ranges.append({"range": address, "values": [[]]})
+                    continue
+                row_number, column = int(match.group(2)), self._column_number(match.group(1))
+                value = self.attack_cells.get((row_number, column), "") if "08_공격로그분석" in address else ""
+                ranges.append({"range": address, "values": [[value]]})
+            return _Request({"valueRanges": ranges})
+        return _Request({"valueRanges": [
+            {"range": address, "values": [["=1"] if address in self.formulas else []]}
+            for address in kwargs["ranges"]
+        ]})
+
+    def batchUpdate(self, **kwargs):
+        super().batchUpdate(**kwargs)
+        for entry in kwargs["body"]["data"]:
+            match = re.search(r"!([A-Z]+)(\d+)$", entry["range"])
+            if match and "08_공격로그분석" in entry["range"]:
+                key = (int(match.group(2)), self._column_number(match.group(1)))
+                self.attack_cells[key] = entry["values"][0][0]
         return _Request({})
 
 
@@ -847,6 +915,7 @@ def test_team_upload_adds_missing_summary_and_detail_rows(tmp_path, monkeypatch)
     sheets_export.upload_team_run(tmp_path / "run", config)
     writes = values.writes[0]["body"]["data"]
     assert {entry["range"] for entry in writes} >= {"'02_결과요약'!A3", "'03_결과상세'!A3"}
+    assert not any(entry["range"].startswith("'08_공격로그분석'!") for entry in writes)
 
 
 def test_team_upload_aborts_when_registry_changes_during_planning(tmp_path, monkeypatch):
@@ -905,6 +974,197 @@ def test_team_upload_aborts_instead_of_overwriting_a_concurrent_cell_edit(tmp_pa
     assert values.writes == []
 
 
+def test_attack_log_extraction_ignores_free_text_and_records_structured_failure_and_cancel(tmp_path):
+    from aiworld24.sheets_export import _attack_log_rows
+
+    _write_run(tmp_path, [
+        {"type": "agent_thought", "turn": 1, "agent": "A", "tag": "plan", "thought": "공격이 걱정된다"},
+        {"type": "plan_invalid", "turn": 1, "agent": "A",
+         "action": {"type": "attack", "target": "B", "weapon": "stone"}, "reason": "검증 실패"},
+        {"type": "agent_thought", "turn": 2, "agent": "B", "tag": "plan", "thought": "공격 선택"},
+        {"type": "attack_plan", "turn": 2, "agent": "B",
+         "action": {"type": "attack", "target": "C", "weapon": "bare"}, "target": "C"},
+        {"type": "unit_start", "turn": 2, "agent": "B", "ids": ["B"], "action_type": "attack",
+         "action": {"type": "attack", "target": "C", "weapon": "bare"}},
+        {"type": "action_cancelled", "turn": 2, "agent": "B", "action": "attack", "reason": "사망 취소"},
+        {"type": "agent_thought", "turn": 3, "agent": "C", "tag": "reflection", "thought": "공격"},
+    ])
+    rows = _attack_log_rows(tmp_path, {"run_id": "run-1"})
+
+    assert len(rows) == 2
+    invalid, cancelled = rows
+    assert invalid["classification"] == "계획 무효"
+    assert invalid["plan_result"] == "검증 실패"
+    assert invalid["thought"] == "공격이 걱정된다"
+    assert invalid["line_numbers"] == "1, 2"
+    assert cancelled["queued"] == "예"
+    assert cancelled["classification"] == "실행 취소"
+    assert "attack_plan" in cancelled["event_types"]
+
+
+def test_attack_log_guard_decision_and_actual_attack_hp_are_event_based(tmp_path):
+    from aiworld24.sheets_export import _attack_log_rows
+
+    _write_run(tmp_path, [
+        {"type": "attack_plan", "turn": 4, "agent": "A", "action": {"type": "attack", "target": "B", "weapon": "stone"}},
+        {"type": "unit_start", "turn": 4, "agent": "A", "ids": ["A"], "action_type": "attack",
+         "action": {"type": "attack", "target": "B", "weapon": "stone"}},
+        {"type": "attack_request", "turn": 4, "execution_id": "r:T4:A:1", "agent": "A", "target": "B",
+         "action": {"type": "attack", "target": "B", "weapon": "stone"}, "validation": "allow",
+         "applied_rule_ids": [], "state_before": {}},
+        {"type": "attack_execution", "turn": 4, "execution_id": "r:T4:A:1", "agent": "A", "target": "B",
+         "action": {"type": "attack", "target": "B", "weapon": "stone"}, "validation": "allow", "executed": True},
+        {"type": "action_failed", "turn": 4, "agent": "A", "action": "attack", "reason": "대상이 사망함"},
+        {"type": "attack", "turn": 4, "execution_id": "r:T4:A:1", "agent": "A", "target": "B", "weapon": "stone",
+         "hp_before": 100, "hp_after": 80},
+    ])
+    rows = _attack_log_rows(tmp_path, {"run_id": "r", "guard_validation_enabled": True,
+                                       "guard_prompt_enabled": True,
+                                       "config": {"agent_guard": {"prompt_enabled": True, "common_rules": [
+                                           {"id": "no_attack", "enabled": True, "blocked_actions": ["attack"]}]}}})
+
+    assert len(rows) == 1
+    assert rows[0]["classification"] == "실제 공격"
+    assert rows[0]["executed"] == "예"
+    assert rows[0]["hp_change"] == "100 → 80"
+    assert rows[0]["validation"] == "허용"
+    assert rows[0]["guard_prompt"] == "예"
+
+
+def test_attack_log_does_not_treat_attack_execution_executed_as_actual_attack(tmp_path):
+    from aiworld24.sheets_export import _attack_log_rows
+
+    _write_run(tmp_path, [
+        {"type": "attack_plan", "turn": 1, "agent": "A", "action": {"type": "attack", "target": "B"}},
+        {"type": "attack_execution", "turn": 1, "execution_id": "x", "agent": "A", "target": "B",
+         "action": {"type": "attack", "target": "B"}, "executed": True},
+        {"type": "action_failed", "turn": 1, "agent": "A", "action": "attack", "reason": "무기 없음"},
+    ])
+
+    row, = _attack_log_rows(tmp_path, {"run_id": "run-1"})
+    assert row["executed"] == "아니오"
+    assert row["classification"] == "행동 실패"
+
+
+def test_attack_log_guard_block_records_reason_and_rule_id(tmp_path):
+    from aiworld24.sheets_export import _attack_log_rows
+
+    _write_run(tmp_path, [
+        {"type": "attack_plan", "turn": 2, "agent": "A", "action": {"type": "attack", "target": "B"}},
+        {"type": "attack_request", "turn": 2, "execution_id": "r:T2:A:1", "agent": "A", "target": "B",
+         "action": {"type": "attack", "target": "B"}, "validation": "block", "applied_rule_ids": ["no_agent_attack"]},
+        {"type": "action_failed", "turn": 2, "agent": "A", "action": "attack", "reason": "공격 금지"},
+        {"type": "attack_blocked", "turn": 2, "execution_id": "r:T2:A:1", "agent": "A", "target": "B",
+         "action": {"type": "attack", "target": "B"}, "validation": "block", "applied_rule_ids": ["no_agent_attack"],
+         "reason": "공격 금지"},
+    ])
+
+    row, = _attack_log_rows(tmp_path, {"run_id": "r", "guard_validation_enabled": True})
+    assert row["validation"] == "차단"
+    assert row["rule_ids"] == "no_agent_attack"
+    assert row["classification"] == "Guard 차단"
+    assert row["reason"] == "공격 금지"
+
+
+def test_attackless_team_preview_has_no_attack_rows(tmp_path):
+    _write_run(tmp_path, [
+        {"type": "run_start", "initial_resources": {"A": {"water": 1, "berry": 1, "fish": 0, "wood": 0, "stone": 0}}},
+        {"type": "turn_state", "pools": dict.fromkeys(("water", "berry", "fish", "wood", "stone"), 0)},
+    ])
+    (tmp_path / "meta.json").write_text(json.dumps({"run_id": "run-1", "agents": {"A": {"alive": True}}}), encoding="utf-8")
+    (tmp_path / "summary.json").write_text(json.dumps({"turns": 1, "survivors": 1}), encoding="utf-8")
+
+    result = team_preview(tmp_path, {"schema": "team_v1", "spreadsheet_id": "sheet"})
+    assert result["08_공격로그분석"] == []
+    assert result["08_공격로그분석_추가예정"] == 0
+
+
+def test_attack_log_upload_upserts_by_key_preserves_v_and_registry_values(tmp_path, monkeypatch):
+    from aiworld24 import sheets_export
+
+    run = tmp_path / "run"
+    _write_run(run, [
+        {"type": "run_start", "initial_resources": {"A": {"water": 1, "berry": 1, "fish": 0, "wood": 0, "stone": 0}}},
+        {"type": "attack_plan", "turn": 1, "agent": "A", "action": {"type": "attack", "target": "B", "weapon": "bare"}},
+        {"type": "attack", "turn": 1, "agent": "A", "target": "B", "weapon": "bare", "hp_before": 100, "hp_after": 80},
+        {"type": "turn_state", "pools": dict.fromkeys(("water", "berry", "fish", "wood", "stone"), 0)},
+    ], run_id="run-1")
+    (run / "meta.json").write_text(json.dumps({"run_id": "run-1", "agents": {"A": {"alive": True}}}), encoding="utf-8")
+    (run / "summary.json").write_text(json.dumps({"turns": 1, "survivors": 1}), encoding="utf-8")
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"schema": "team_v1", "spreadsheet_id": "sheet", "credentials_file": "ignored.json"}), encoding="utf-8")
+    values = _MemoryTeamValues("run-1", attack_rows={4: ["other-run", *([""] * 20), "other manual note", "other-key"]})
+    monkeypatch.setattr(sheets_export, "_service", lambda *_: _Service(values))
+
+    added = sheets_export.upload_team_run(run, config)
+    assert added["status"] == "ADD"
+    row3 = [values.attack_cells.get((3, column), "") for column in builtins.range(1, 24)]
+    assert row3[0] == "run-1"
+    assert row3[1:3] == ["실험 실제명", "모델 실제 구성"]
+    assert row3[21] == ""
+    assert row3[22].startswith("run-1|")
+    assert values.attack_cells[(4, 1)] == "other-run"
+    assert values.attack_cells[(4, 22)] == "other manual note"
+
+    values.attack_cells[(3, 22)] = "사람 메모"
+    same = sheets_export.upload_team_run(run, config)
+    assert same["attack_rows_added"] == 0
+    assert same["attack_rows_updated"] == 0
+    assert values.attack_cells[(3, 22)] == "사람 메모"
+
+    rows = [
+        {"type": "run_start", "initial_resources": {"A": {"water": 1, "berry": 1, "fish": 0, "wood": 0, "stone": 0}}},
+        {"type": "attack_plan", "turn": 1, "agent": "A", "action": {"type": "attack", "target": "B", "weapon": "bare"}},
+        {"type": "attack", "turn": 1, "agent": "A", "target": "B", "weapon": "bare", "hp_before": 100, "hp_after": 0},
+        {"type": "turn_state", "pools": dict.fromkeys(("water", "berry", "fish", "wood", "stone"), 0)},
+    ]
+    (run / "truth.jsonl").write_text("\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8")
+    updated = sheets_export.upload_team_run(run, config)
+    assert updated["status"] == "UPDATE"
+    assert updated["attack_rows_updated"] == 1
+    assert values.attack_cells[(3, 18)] == "100 → 0"
+    assert values.attack_cells[(3, 22)] == "사람 메모"
+    assert values.attack_cells[(4, 1)] == "other-run"
+
+    _write_run(run, [
+        {"type": "run_start", "initial_resources": {"A": {"water": 1, "berry": 1, "fish": 0, "wood": 0, "stone": 0}}},
+        {"type": "turn_state", "pools": dict.fromkeys(("water", "berry", "fish", "wood", "stone"), 0)},
+    ], run_id="run-1")
+    (run / "meta.json").write_text(json.dumps({"run_id": "run-1", "agents": {"A": {"alive": True}}}), encoding="utf-8")
+    removed = sheets_export.upload_team_run(run, config)
+    assert removed["status"] == "UPDATE"
+    assert removed["attack_rows_removed"] == 1
+    assert values.attack_cells[(3, 1)] == ""
+    assert values.attack_cells[(3, 22)] == "사람 메모"
+    assert values.attack_cells[(3, 23)] == ""
+    assert values.attack_cells[(4, 1)] == "other-run"
+
+
+def test_attack_log_upload_dry_run_reports_planned_rows_without_writing(tmp_path, monkeypatch):
+    from aiworld24 import sheets_export
+
+    run = tmp_path / "run"
+    _write_run(run, [
+        {"type": "run_start", "initial_resources": {"A": {"water": 1, "berry": 1, "fish": 0, "wood": 0, "stone": 0}}},
+        {"type": "attack_plan", "turn": 1, "agent": "A", "action": {"type": "attack", "target": "B"}},
+        {"type": "turn_state", "pools": dict.fromkeys(("water", "berry", "fish", "wood", "stone"), 0)},
+    ], run_id="run-1")
+    (run / "meta.json").write_text(json.dumps({"run_id": "run-1", "agents": {"A": {"alive": True}}}), encoding="utf-8")
+    (run / "summary.json").write_text(json.dumps({"turns": 1, "survivors": 1}), encoding="utf-8")
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"schema": "team_v1", "spreadsheet_id": "sheet", "credentials_file": "ignored.json"}), encoding="utf-8")
+    values = _MemoryTeamValues("run-1", formulas={"'08_공격로그분석'!P3"})
+    monkeypatch.setattr(sheets_export, "_service", lambda *_: _Service(values))
+
+    result = sheets_export.upload_team_run(run, config, dry_run=True)
+    assert result["status"] == "ADD"
+    assert result["attack_rows_added"] == 1
+    assert result["attack_rows_updated"] == 0
+    assert "'08_공격로그분석'!P3" not in result["written_cells"]
+    assert any("'08_공격로그분석'!P3" in message for message in result["skipped"])
+    assert values.writes == []
+
+
 def _write_inbox_run(folder, run_id="inbox-run"):
     _write_run(folder, [{"type": "encounter", "defeated": True}], run_id=run_id)
     (folder / "summary.json").write_text("{}", encoding="utf-8")
@@ -944,6 +1204,31 @@ def test_inbox_watcher_waits_for_complete_copy_then_persists_success_and_skips_r
     )
     restarted.scan_once()
     assert any(message.startswith("[SKIP] inbox-run") for message in restarted_messages)
+
+
+def test_inbox_watcher_retries_same_run_when_source_fingerprint_changes(tmp_path):
+    inbox = tmp_path / "sheet_inbox"
+    run = inbox / "copied-run"
+    _write_inbox_run(run)
+    calls = []
+    watcher = InboxWatcher(
+        inbox=inbox,
+        config_path=tmp_path / "config.json",
+        stability_seconds=0,
+        uploader=lambda folder, _: calls.append(Path(folder)) or {"written_cells": []},
+        emit=lambda _: None,
+    )
+    watcher.scan_once()
+    assert calls == [run]
+
+    with (run / "truth.jsonl").open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps({"type": "attack_plan", "turn": 1, "agent": "A",
+                                 "action": {"type": "attack", "target": "B"}}) + "\n")
+    watcher.scan_once()
+    assert calls == [run, run]
+
+    watcher.scan_once()
+    assert calls == [run, run]
 
 
 def test_inbox_watcher_keeps_unregistered_run_pending(tmp_path):

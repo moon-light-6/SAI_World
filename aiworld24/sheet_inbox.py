@@ -126,8 +126,12 @@ class InboxWatcher:
             return False
         return True
 
-    def _mark_succeeded(self, run_id: str, folder: Path) -> None:
-        self._state["succeeded"][run_id] = {"folder": str(folder.resolve()), "sent_at": _utc_now()}
+    def _mark_succeeded(self, run_id: str, folder: Path,
+                        fingerprint: tuple[tuple[str, int, int], ...] | None = None) -> None:
+        record = {"folder": str(folder.resolve()), "sent_at": _utc_now()}
+        if fingerprint is not None:
+            record["fingerprint"] = [list(entry) for entry in fingerprint]
+        self._state["succeeded"][run_id] = record
         self._save_state()
 
     def scan_once(self) -> None:
@@ -143,11 +147,17 @@ class InboxWatcher:
                     continue
                 aggregate = aggregate_run(folder)
                 run_id = aggregate.run_id
-                if run_id in self._state["succeeded"]:
-                    self._say_once("skip", run_id, f"[SKIP] {run_id}: already sent successfully; preserving inbox folder")
-                    continue
+                fingerprint = self._fingerprint(folder)
+                succeeded = self._state["succeeded"].get(run_id)
+                if succeeded is not None:
+                    prior_fingerprint = succeeded.get("fingerprint") if isinstance(succeeded, dict) else None
+                    current_fingerprint = [list(entry) for entry in fingerprint] if fingerprint is not None else None
+                    if prior_fingerprint is None or prior_fingerprint == current_fingerprint:
+                        self._say_once("skip", run_id, f"[SKIP] {run_id}: already sent successfully; preserving inbox folder")
+                        continue
+                    self._say_once("changed", run_id, f"[UPDATE] {run_id}: source log files changed; syncing the existing run again")
                 result = self.uploader(folder, self.config_path)
-                self._mark_succeeded(run_id, folder)
+                self._mark_succeeded(run_id, folder, fingerprint)
                 count = len(result.get("written_cells", [])) if isinstance(result, dict) else 0
                 self.emit(f"[SENT] {run_id}: updated {count} configured result cells")
             except AwaitingRegistration as exc:

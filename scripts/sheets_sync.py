@@ -80,6 +80,8 @@ def main(argv: list[str] | None = None) -> int:
                     counts[result["status"]] += 1
                     action = "UNCHANGED" if result["status"] == "UNCHANGED" else result["status"]
                     print(f"[{action}] {directory.name}: 변경 예정 셀 {len(result['written_cells'])}개 (미기록)")
+                    if "attack_rows_added" in result:
+                        print(f"[08 공격 로그] 추가 {result['attack_rows_added']}건  갱신 {result['attack_rows_updated']}건  정리 {result['attack_rows_removed']}건")
                     for message in result.get("skipped", []):
                         print(f"[건너뜀] {message}")
                 except AwaitingRegistration as exc:
@@ -112,6 +114,8 @@ def main(argv: list[str] | None = None) -> int:
                 status = result["status"]
                 counts[status] += 1
                 print(f"[{status}] {directory.name}: 변경한 셀 {len(result['written_cells'])}개")
+                if "attack_rows_added" in result:
+                    print(f"[08 공격 로그] 추가 {result['attack_rows_added']}건  갱신 {result['attack_rows_updated']}건  정리 {result['attack_rows_removed']}건")
                 for message in result.get("skipped", []):
                     print(f"[건너뜀] {message}")
             except AwaitingRegistration as exc:

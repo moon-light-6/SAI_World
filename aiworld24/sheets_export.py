@@ -60,7 +60,16 @@ TEAM_TABS = {
     "detail": "03_결과상세",
     "reflections": "04_에이전트소감",
     "analysis": "06_결과분석",
+    "attack_logs": "08_공격로그분석",
 }
+
+TEAM_ATTACK_HEADERS = (
+    "실행 ID (run_id)", "실험명", "모델 구성", "턴", "공격자", "대상", "무기",
+    "계획 단계 결과", "실행 큐 등록", "공격 요청", "Guard 프롬프트 적용", "Guard 검증 적용",
+    "검증 판정", "적용 규칙 ID", "실제 공격 실행", "최종 분류", "미실행·차단 사유",
+    "대상 HP 변화", "계획 당시 생각(원문)", "원본 로그 이벤트", "truth.jsonl 줄 번호",
+    "분석 메모", "공격 시도 키",
+)
 CAUSE_LABELS = {"starvation": "굶주림", "dehydration": "탈수"}
 ANIMAL_LABELS = {"snake": "뱀", "boar": "멧돼지", "bear": "곰"}
 ANIMAL_DEATH_LABELS = {animal: f"{label}에게 살해" for animal, label in ANIMAL_LABELS.items()}
@@ -977,8 +986,206 @@ def _team_preflight(service, spreadsheet_id: str, tabs: dict[str, str]) -> None:
     reflections = _values(service, spreadsheet_id, tabs["reflections"], "A1:K1")
     _require_team_header(reflections, 0, 0, "실행 ID (run_id)", "04 run ID")
     _require_team_header(reflections, 0, 3, "에이전트 명", "04 agent")
+    attack_logs = _values(service, spreadsheet_id, tabs["attack_logs"], "A1:W2")
+    for column, expected in enumerate(TEAM_ATTACK_HEADERS[:22]):
+        _require_team_header(attack_logs, 0, column, expected, f"08 column {_a1_column(column + 1)}")
+    _require_team_header(attack_logs, 1, 22, TEAM_ATTACK_HEADERS[22], "08 column W")
+
+
+def _attack_log_rows(run_dir: str | Path, meta: dict[str, Any]) -> list[dict[str, Any]]:
+    """Join structured attack events into stable per-attempt rows with source line numbers."""
+    events: list[tuple[int, dict[str, Any]]] = []
+    path = Path(run_dir) / "truth.jsonl"
+    for line_no, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        if line.strip():
+            item = json.loads(line)
+            if isinstance(item, dict):
+                events.append((line_no, item))
+
+    attempts: list[dict[str, Any]] = []
+
+    def details(event: dict[str, Any]) -> tuple[str | None, str | None, str | None]:
+        action = event.get("action") if isinstance(event.get("action"), dict) else {}
+        agent = event.get("agent")
+        target = event.get("target", action.get("target"))
+        weapon = event.get("weapon", action.get("weapon"))
+        return (agent if isinstance(agent, str) else None,
+                target if isinstance(target, str) else None,
+                weapon if isinstance(weapon, str) else None)
+
+    thoughts: list[tuple[int, dict[str, Any]]] = []
+    for line_no, event in events:
+        kind = event.get("type")
+        action = event.get("action") if isinstance(event.get("action"), dict) else {}
+        is_attack = (
+            kind in ("attack_plan", "attack_request", "attack_blocked", "attack_execution", "attack")
+            or (kind in ("plan", "plan_invalid") and action.get("type") == "attack")
+            or (kind == "unit_start" and event.get("action_type") == "attack")
+            or (kind == "action_cancelled" and event.get("action") == "attack")
+            or (kind == "action_failed" and event.get("action") == "attack")
+            or (kind == "guard_blocked" and action.get("type") == "attack")
+            or (kind == "agent_thought" and event.get("tag") == "plan")
+        )
+        if not is_attack:
+            continue
+        agent, target, weapon = details(event)
+        if kind == "unit_start" and not agent:
+            ids = event.get("ids")
+            if isinstance(ids, list) and len(ids) == 1 and isinstance(ids[0], str):
+                agent = ids[0]
+        turn = event.get("turn")
+        execution_id = event.get("execution_id")
+        # A thought is evidence only when a structured attack attempt exists for
+        # that same actor and turn. Its prose never creates an attempt by itself.
+        if kind == "agent_thought":
+            thoughts.append((line_no, event))
+            continue
+        if kind == "action_failed" and event.get("action") != "attack":
+            continue
+        if kind == "plan" and action.get("type") != "attack":
+            continue
+        if kind == "plan_invalid" and action.get("type") != "attack":
+            continue
+        if kind == "unit_start" and event.get("action_type") != "attack":
+            continue
+        if kind == "action_cancelled" and event.get("action") != "attack":
+            continue
+        if kind == "guard_blocked" and action.get("type") != "attack":
+            continue
+        found = None
+        if isinstance(execution_id, str) and execution_id:
+            found = next((attempt for attempt in attempts if attempt.get("execution_id") == execution_id), None)
+        if found is None and agent:
+            for attempt in reversed(attempts):
+                if attempt.get("agent") != agent or attempt.get("turn") != turn:
+                    continue
+                if execution_id and attempt.get("execution_id"):
+                    continue
+                if target and attempt.get("target") and target != attempt.get("target"):
+                    continue
+                if weapon and attempt.get("weapon") and weapon != attempt.get("weapon"):
+                    continue
+                found = attempt
+                break
+        if found is None:
+            found = {"agent": agent, "target": target, "weapon": weapon, "turn": turn,
+                     "execution_id": execution_id, "events": []}
+            attempts.append(found)
+        else:
+            if not found.get("target") and target:
+                found["target"] = target
+            if not found.get("weapon") and weapon:
+                found["weapon"] = weapon
+            if not found.get("execution_id") and execution_id:
+                found["execution_id"] = execution_id
+        found["events"].append((line_no, event))
+
+    for line_no, event in thoughts:
+        agent = event.get("agent")
+        turn = event.get("turn")
+        matched = next((attempt for attempt in attempts
+                        if attempt.get("agent") == agent and attempt.get("turn") == turn), None)
+        if matched is not None:
+            matched["events"].append((line_no, event))
+            matched["events"].sort(key=lambda item: item[0])
+
+    config = meta.get("config") if isinstance(meta.get("config"), dict) else {}
+    saved_guard = config.get("agent_guard") if isinstance(config.get("agent_guard"), dict) else {}
+    prompt_enabled = meta.get("guard_prompt_enabled", saved_guard.get("prompt_enabled"))
+    validation_enabled = meta.get("guard_validation_enabled", saved_guard.get("validation_enabled"))
+    run_id = meta.get("run_id") if isinstance(meta.get("run_id"), str) else Path(run_dir).name
+    out: list[dict[str, Any]] = []
+    ordinals: Counter[str] = Counter()
+    for attempt in attempts:
+        source_events = attempt["events"]
+        types = [str(event.get("type")) for _, event in source_events]
+        get_events = lambda name: [(n, e) for n, e in source_events if e.get("type") == name]
+        plans = get_events("attack_plan") or [(n, e) for n, e in source_events
+                                                if e.get("type") in ("plan", "plan_invalid")]
+        plan_invalid = any(e.get("type") == "plan_invalid" for _, e in source_events)
+        requests = get_events("attack_request")
+        blocks = get_events("attack_blocked") + [(n, e) for n, e in source_events
+                                                  if e.get("type") == "guard_blocked"]
+        executions = get_events("attack_execution")
+        attacks = get_events("attack")
+        failed = [(n, e) for n, e in source_events if e.get("type") == "action_failed" and e.get("action") == "attack"]
+        cancelled = get_events("action_cancelled")
+        queue = [(n, e) for n, e in source_events if e.get("type") == "unit_start" and e.get("action_type") == "attack"]
+        request = requests[-1][1] if requests else None
+        validation_result = (request or (blocks[-1][1] if blocks else executions[-1][1] if executions else {})).get("validation")
+        if validation_enabled is False:
+            validation_label = "미적용"
+        elif validation_enabled is True and validation_result in ("allow", "block"):
+            validation_label = "허용" if validation_result == "allow" else "차단"
+        else:
+            validation_label = "확인 불가" if validation_enabled is None else "미적용"
+        rule_ids: list[str] = []
+        for _, event in requests + blocks + executions:
+            ids = event.get("applied_rule_ids")
+            if isinstance(ids, list):
+                rule_ids.extend(str(value) for value in ids if value is not None)
+        rule_ids = list(dict.fromkeys(rule_ids))
+        if attacks:
+            classification = "실제 공격"
+        elif blocks:
+            classification = "Guard 차단"
+        elif plan_invalid:
+            classification = "계획 무효"
+        elif cancelled:
+            classification = "실행 취소"
+        elif failed:
+            classification = "행동 실패"
+        else:
+            classification = "계획 유효·미실행" if plans else "공격 실행 시도"
+        reason_event = next((e for _, e in reversed(source_events)
+                             if isinstance(e.get("reason"), str) and e.get("reason")), None)
+        reason = reason_event.get("reason", "") if reason_event else ""
+        attack = attacks[-1][1] if attacks else None
+        target = attempt.get("target") or (attack.get("target") if attack else None)
+        hp_change = ""
+        if attack and isinstance(attack.get("hp_before"), (int, float)) and isinstance(attack.get("hp_after"), (int, float)):
+            hp_change = f"{attack['hp_before']} → {attack['hp_after']}"
+        thought = next((e.get("thought", "") for _, e in source_events
+                        if e.get("type") == "agent_thought" and isinstance(e.get("thought"), str)), "")
+        turn = attempt.get("turn")
+        agent = attempt.get("agent") or ""
+        weapon = attempt.get("weapon") or (attack.get("weapon") if attack else "") or ""
+        target = target or ""
+        identity = f"{turn}|{agent}|{target}|{weapon}"
+        ordinals[identity] += 1
+        key = f"{run_id}|{identity}|{ordinals[identity]}"
+        common_rules = saved_guard.get("common_rules", []) if saved_guard.get("common_enabled", True) else []
+        per_agent = saved_guard.get("agent_rules", {})
+        merged_rules = {rule.get("id"): rule for rule in common_rules
+                        if isinstance(rule, dict) and isinstance(rule.get("id"), str)}
+        if isinstance(per_agent, dict) and isinstance(per_agent.get(agent), list):
+            for rule in per_agent[agent]:
+                if isinstance(rule, dict) and isinstance(rule.get("id"), str):
+                    merged_rules[rule["id"]] = {**merged_rules.get(rule["id"], {}), **rule}
+        prompt_applied = any(rule.get("enabled", True) for rule in merged_rules.values())
+        prompt_result = ("예" if prompt_enabled is True and prompt_applied else
+                         "아니오" if prompt_enabled is False or (prompt_enabled is True and not prompt_applied) else "확인 불가")
+        out.append({
+            "run_id": run_id, "experiment": "", "model": "", "turn": turn if turn is not None else "",
+            "agent": agent, "target": target, "weapon": weapon,
+            "plan_result": "검증 실패" if plan_invalid else ("검증 통과" if plans else "확인 불가"),
+            "queued": "예" if queue else "아니오", "requested": "예" if requests else "아니오",
+            "guard_prompt": prompt_result,
+            "guard_validation": ("예" if validation_enabled is True else "아니오" if validation_enabled is False else "확인 불가"),
+            "validation": validation_label, "rule_ids": ", ".join(rule_ids),
+            "executed": "예" if attacks else "아니오", "classification": classification,
+            "reason": reason, "hp_change": hp_change, "thought": thought,
+            "event_types": ", ".join(dict.fromkeys(types)),
+            "line_numbers": ", ".join(str(number) for number, _ in source_events), "key": key,
+        })
+    return out
 def team_preview(run_dir: str | Path, config: dict[str, Any]) -> dict[str, Any]:
     aggregate = aggregate_team_run(run_dir, config.get("tool_count_basis", "success_events"))
+    meta = _load_json(Path(run_dir) / "meta.json", "run metadata")
+    attack_logs = _attack_log_rows(run_dir, meta if isinstance(meta, dict) else {})
+    for record in attack_logs:
+        record["experiment"] = "01 시트 조회 필요"
+        record["model"] = "01 시트 조회 필요"
     return {
         "schema": "team_v1",
         "spreadsheet_id": config.get("spreadsheet_id"),
@@ -987,6 +1194,8 @@ def team_preview(run_dir: str | Path, config: dict[str, Any]) -> dict[str, Any]:
         "03_결과상세": aggregate.detail,
         "04_에이전트소감": aggregate.reflections,
         "06_결과분석_사례후보": list(aggregate.analysis_candidates),
+        "08_공격로그분석": attack_logs,
+        "08_공격로그분석_추가예정": len(attack_logs),
         "skipped": list(aggregate.skipped) + ["Dry run is local-only; 01 registration and destination rows were not queried."],
     }
 
@@ -1053,11 +1262,16 @@ def upload_team_run(run_dir: str | Path, config_path: str | Path, *, dry_run: bo
     spreadsheet_id = _require_string(config, "spreadsheet_id")
     tabs = _team_tabs(config)
     _team_preflight(service, spreadsheet_id, tabs)
-    registry_rows = _find_exact_rows(_values(service, spreadsheet_id, tabs["registry"], "A3:A1001"), 3, aggregate.run_id)
+    registry_ids = _values(service, spreadsheet_id, tabs["registry"], "A3:A1001", "UNFORMATTED_VALUE")
+    registry_rows = _find_exact_rows(registry_ids, 3, aggregate.run_id)
     if len(registry_rows) != 1:
         if not registry_rows:
             raise AwaitingRegistration(f"Run ID '{aggregate.run_id}' is not registered; no cells were written")
         raise ExportError(f"Run ID '{aggregate.run_id}' is duplicated in the registry; no cells were written")
+    registry_data = _values(service, spreadsheet_id, tabs["registry"], f"A{registry_rows[0]}:D{registry_rows[0]}", "UNFORMATTED_VALUE")
+    registry_record = registry_data[0] if registry_data else []
+    experiment_name = _cell([registry_record], 0, 2)
+    model_configuration = _cell([registry_record], 0, 3)
 
     summary_data = _values(service, spreadsheet_id, tabs["summary"], "A3:AH1001", "UNFORMATTED_VALUE")
     detail_data = _values(service, spreadsheet_id, tabs["detail"], "A3:BI1001", "UNFORMATTED_VALUE")
@@ -1072,6 +1286,8 @@ def upload_team_run(run_dir: str | Path, config_path: str | Path, *, dry_run: bo
     added_rows: list[str] = []
     skipped: list[str] = list(aggregate.skipped)
     reflection_row_guards: list[tuple[int, str, int | None, bool]] = []
+    attack_rows = _values(service, spreadsheet_id, tabs["attack_logs"], "A3:W1001", "UNFORMATTED_VALUE")
+    attack_row_guards: list[tuple[int, str, str, bool]] = []
 
     def plan(sheet: str, row: int, column: int, value: Any, old: Any = "") -> None:
         if str(old) == str(value):
@@ -1165,6 +1381,65 @@ def upload_team_run(run_dir: str | Path, config_path: str | Path, *, dry_run: bo
         if values["다른 에이전트들과 살아가며 느낀 소감"] and not old_others:
             plan(tabs["reflections"], row, 7, values["다른 에이전트들과 살아가며 느낀 소감"], old_others)
 
+    attack_log_records = _attack_log_rows(run_dir, meta)
+    desired_keys = {record["key"] for record in attack_log_records}
+    existing_attack_rows: dict[str, int] = {}
+    for offset, cells in enumerate(attack_rows):
+        key = _cell(attack_rows, offset, 22).strip()
+        if key and _cell(attack_rows, offset, 0) == aggregate.run_id:
+            if key in existing_attack_rows:
+                raise ExportError(f"Duplicate attack attempt key in {tabs['attack_logs']}; no cells were written")
+            existing_attack_rows[key] = offset + 3
+    reserved_attack_rows: set[int] = set()
+    attack_rows_added = 0
+    attack_rows_updated = 0
+    attack_rows_removed = 0
+    attack_value_fields = (
+        "run_id", "experiment", "model", "turn", "agent", "target", "weapon", "plan_result",
+        "queued", "requested", "guard_prompt", "guard_validation", "validation", "rule_ids",
+        "executed", "classification", "reason", "hp_change", "thought", "event_types", "line_numbers",
+    )
+    for record in attack_log_records:
+        planned_before = len(writes)
+        record["experiment"] = experiment_name
+        record["model"] = model_configuration
+        key = record["key"]
+        if key in existing_attack_rows:
+            row = existing_attack_rows[key]
+            is_new_attack = False
+        else:
+            row = next((candidate for candidate in range(3, 1002)
+                        if candidate not in reserved_attack_rows
+                        and all(not _cell(attack_rows, candidate - 3, column).strip() for column in range(23))), None)
+            if row is None:
+                raise ExportError(f"No free row is available in {tabs['attack_logs']}; no cells were written")
+            is_new_attack = True
+            if tabs["attack_logs"] not in added_rows:
+                added_rows.append(tabs["attack_logs"])
+        if row in reserved_attack_rows:
+            raise ExportError(f"Multiple attack attempts map to {tabs['attack_logs']} row {row}; no cells were written")
+        reserved_attack_rows.add(row)
+        old_row = attack_rows[row - 3] if row - 3 < len(attack_rows) else []
+        attack_row_guards.append((row, key, _cell([old_row], 0, 22), is_new_attack))
+        for column, field in enumerate(attack_value_fields, start=1):
+            plan(tabs["attack_logs"], row, column, record[field], _cell([old_row], 0, column - 1))
+        plan(tabs["attack_logs"], row, 23, key, _cell([old_row], 0, 22))
+        if is_new_attack:
+            attack_rows_added += 1
+        elif len(writes) > planned_before:
+            attack_rows_updated += 1
+
+    # Remove stale machine-managed cells for this run after a changed source log.
+    # V is analyst-owned and is deliberately excluded from the clear operation.
+    for key, row in existing_attack_rows.items():
+        if key in desired_keys:
+            continue
+        old_row = attack_rows[row - 3]
+        attack_row_guards.append((row, key, key, False))
+        for column in list(range(1, 22)) + [23]:
+            plan(tabs["attack_logs"], row, column, "", _cell([old_row], 0, column - 1 if column < 23 else 22))
+        attack_rows_removed += 1
+
     formula_cells = set(_team_formula_guard(service, spreadsheet_id, planned_ranges))
     if formula_cells:
         writes = [entry for entry in writes if entry["range"] not in formula_cells]
@@ -1203,6 +1478,19 @@ def upload_team_run(run_dir: str | Path, config_path: str | Path, *, dry_run: bo
             if len(matches) > 1 or (matches and matches != [row]) or (not was_new and matches != [row]):
                 _raise_concurrent_conflict(f"{tabs['reflections']}에서 에이전트 {agent_id}의 대상 행이 변경됨")
 
+        latest_attack_rows = _values(service, spreadsheet_id, tabs["attack_logs"], "A3:W1001", "UNFORMATTED_VALUE")
+        for row, key, old_key, was_new in attack_row_guards:
+            matches = [offset + 3 for offset, cells in enumerate(latest_attack_rows)
+                       if _cell(latest_attack_rows, offset, 22).strip() == key]
+            target_key = _cell(latest_attack_rows, row - 3, 22).strip()
+            target_run = _cell(latest_attack_rows, row - 3, 0).strip()
+            target_note = _cell(latest_attack_rows, row - 3, 21).strip()
+            if was_new:
+                if matches or target_key or target_run or target_note:
+                    _raise_concurrent_conflict(f"{tabs['attack_logs']}의 새 행 {row}가 계획 후 변경됨")
+            elif len(matches) != 1 or matches != [row] or target_key != old_key:
+                _raise_concurrent_conflict(f"{tabs['attack_logs']}의 공격 시도 키가 계획 후 변경됨")
+
         latest_cells = _read_exact_cells(service, spreadsheet_id, [entry["range"] for entry in writes])
         fresh_writes = []
         for entry in writes:
@@ -1226,6 +1514,8 @@ def upload_team_run(run_dir: str | Path, config_path: str | Path, *, dry_run: bo
     return {"run_id": aggregate.run_id, "registry_row": registry_rows[0], "written_cells": [entry["range"] for entry in writes],
             "status": "UNCHANGED" if not writes else ("ADD" if added_rows else "UPDATE"),
             "added_rows": added_rows, "dry_run": dry_run, "skipped": skipped,
+            "attack_rows_added": attack_rows_added, "attack_rows_updated": attack_rows_updated,
+            "attack_rows_removed": attack_rows_removed,
             "analysis_candidates": list(aggregate.analysis_candidates)}
 
 def upload_run(run_dir: str | Path, config_path: str | Path) -> dict[str, Any]:
