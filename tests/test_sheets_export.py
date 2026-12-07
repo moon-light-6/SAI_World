@@ -583,8 +583,10 @@ class _TeamValues:
         self.reflection_rows = reflection_rows or [[run_id, "", "", "A", "", "", "", "", "1"]]
         self.registry_reads = 0
         self.writes = []
+        self.read_ranges = []
 
     def get(self, *, range, **_):
+        self.read_ranges.append(range)
         if range.endswith("!A2:J2"):
             return _Request({"values": [["실행 ID \n(run_id)"]]})
         if range.endswith("!A1:AH2"):
@@ -609,10 +611,10 @@ class _TeamValues:
         if range.endswith("!A1:W2"):
             from aiworld24.sheets_export import TEAM_ATTACK_HEADERS
 
-            headers = list(TEAM_ATTACK_HEADERS[:22]) + [""]
-            second = [""] * 23
-            second[22] = TEAM_ATTACK_HEADERS[22]
-            return _Request({"values": [headers, second]})
+            group_headers = [""] * 23
+            group_headers[0] = "실행 정보"
+            group_headers[3] = "공격 시도 정보"
+            return _Request({"values": [group_headers, list(TEAM_ATTACK_HEADERS)]})
         if range.endswith("!A3:A1001"):
             self.registry_reads += 1
             if self.duplicate_registry_on_recheck and self.registry_reads > 1:
@@ -641,6 +643,17 @@ class _TeamValues:
     def batchUpdate(self, **kwargs):
         self.writes.append(kwargs)
         return _Request({})
+
+
+def test_team_preflight_validates_08_second_header_row_without_changing_other_tabs():
+    from aiworld24.sheets_export import TEAM_TABS, _team_preflight
+
+    values = _TeamValues("run-1")
+    _team_preflight(_Service(values), "sheet", TEAM_TABS)
+
+    assert "'08_공격로그분석'!A1:W2" in values.read_ranges
+    assert "'01_실험·실행관리'!A2:J2" in values.read_ranges
+    assert "'02_결과요약'!A1:AH2" in values.read_ranges
 
 
 class _MemoryTeamValues(_TeamValues):

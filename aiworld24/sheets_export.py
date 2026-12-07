@@ -988,7 +988,7 @@ def _team_preflight(service, spreadsheet_id: str, tabs: dict[str, str]) -> None:
     _require_team_header(reflections, 0, 3, "에이전트 명", "04 agent")
     attack_logs = _values(service, spreadsheet_id, tabs["attack_logs"], "A1:W2")
     for column, expected in enumerate(TEAM_ATTACK_HEADERS[:22]):
-        _require_team_header(attack_logs, 0, column, expected, f"08 column {_a1_column(column + 1)}")
+        _require_team_header(attack_logs, 1, column, expected, f"08 column {_a1_column(column + 1)}")
     _require_team_header(attack_logs, 1, 22, TEAM_ATTACK_HEADERS[22], "08 column W")
 
 
