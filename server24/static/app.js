@@ -493,12 +493,18 @@ function guardRuleCard(rule, scope, index, agentId = "") {
     <label>차단 사유 <input class="guard-text" type="text" data-guard-scope="${scope}" data-guard-agent="${esc(agentId)}" data-guard-index="${index}" data-guard-field="reason" value="${esc(rule.reason || "")}"></label>
   </div>`;
 }
-function renderGuardPreview(agentId) {
+function renderGuardPreview() {                                     // 참여 중인 모든 에이전트의 최종 규칙을 한 번에 보여 준다
   const el = $("#guardEffectiveRules");
   if (!el) return;
-  const rules = agentId ? effectiveAgentGuardRules(agentId) : [];
-  el.innerHTML = rules.length ? rules.map(r => `<div class="card"><b>${esc(r.id)}</b> · ${esc(r.prompt || "")}<div class="muted">차단 액션: ${(r.blocked_actions || []).map(a => esc(GUARD_ACTION_LABELS[a] || a)).join(", ")} · ${esc(r.reason || "")}</div></div>`).join("")
-    : '<div class="muted">적용할 규칙이 없습니다.</div>';
+  const ids = selectedPopulation().ids;
+  if (!ids.length) { el.innerHTML = '<div class="muted">에이전트를 먼저 선택하세요.</div>'; return; }
+  const ruleLine = r => `<div><b>${esc(r.id)}</b> · ${esc(r.prompt || "")}<div class="muted">차단 액션: ${(r.blocked_actions || []).map(a => esc(GUARD_ACTION_LABELS[a] || a)).join(", ")} · ${esc(r.reason || "")}</div></div>`;
+  el.innerHTML = ids.map(id => {
+    const rules = effectiveAgentGuardRules(id), role = S.roleSel?.[id];
+    return `<div class="card guard-summary${id === S.guardAgentId ? " selected" : ""}"><b>${esc(id)}</b>${role ? ` <span class="muted">${esc(role)}</span>` : ""}` +
+      ` <span class="muted">· 규칙 ${rules.length}개</span>` +
+      (rules.length ? rules.map(ruleLine).join("") : '<div class="muted">적용할 규칙이 없습니다.</div>') + "</div>";
+  }).join("");
 }
 function renderAgentGuard() {
   if (!S.agentGuard || !$("#guardAgent")) return;
@@ -518,7 +524,7 @@ function renderAgentGuard() {
     return `<label class="guard-override"><input type="checkbox" data-common-override="${esc(rule.id)}" ${checked ? "checked" : ""}> ${esc(rule.id)} 사용</label>`;
   }).join("") || '<div class="muted">재정의할 공통 규칙이 없습니다.</div>';
   $("#guardAgentRules").innerHTML = aid ? individual.map((r, i) => guardRuleCard(r, "agent", i, aid)).join("") || '<div class="muted">개별 규칙이 없습니다.</div>' : "";
-  renderGuardPreview(aid);
+  renderGuardPreview();
 }
 function agentGuardConfigForRun() {
   const activeIds = new Set(selectedPopulation().ids);
@@ -539,7 +545,7 @@ function initAgentGuardEditor() {
     if (field === "action") rule.blocked_actions = [el.value];
     else if (field === "enabled") rule.enabled = el.checked;
     else rule[field] = el.value;
-    saveAgentGuardSettings(); renderGuardPreview(S.guardAgentId);
+    saveAgentGuardSettings(); renderGuardPreview();
   };
   ["#guardCommonRules", "#guardAgentRules"].forEach(sel => { $(sel).oninput = updateRule; $(sel).onchange = updateRule; });
   $("#guardCommonRules").onclick = e => {
