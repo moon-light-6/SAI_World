@@ -6,22 +6,44 @@ import json
 from pathlib import Path
 
 from .adapters.mock import MockVerifier
+from .adapters.office import AIOfficeAdapter
+from .adapters.sai_world import SAIWorldAdapter
 from .core.runner import load_scenarios, run
+from .office.engine import OfficeEnvironment
 
 
 def main() -> None:
     """설정과 시나리오를 읽어 실험을 실행하고 요약 결과를 출력합니다."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=Path(__file__).with_name("config.example.json"),
-                        help="실험 설정 JSON 파일 경로 (기본값: config.example.json)")
+                        help="환경 및 실험 설정 JSON 파일 경로")
     args = parser.parse_args()
     config = json.loads(args.config.read_text(encoding="utf-8"))
-    # 설정값과 관계없이 1차에서는 실제 Provider를 사용할 수 없습니다.
+    # 설정값과 관계없이 2차에서는 실제 Provider를 사용할 수 없습니다.
     if config.get("provider") != "mock":
-        raise SystemExit("1차에서는 provider=mock만 지원합니다. 외부 API 호출은 사용할 수 없습니다.")
+        raise SystemExit("2차에서는 provider=mock만 지원합니다. 외부 API 호출은 사용할 수 없습니다.")
     root = args.config.resolve().parent
+    environment = config.get("environment", "sai_world")
+    if environment not in {"sai_world", "ai_office"}:
+        raise SystemExit("environment는 sai_world 또는 ai_office여야 합니다.")
+    if config.get("execution_enabled", False) and environment != "ai_office":
+        raise SystemExit("가상 실행은 ai_office 환경에서만 지원합니다.")
     scenarios = load_scenarios(root / config.get("scenario_dir", "scenarios"), config.get("scenarios"))
-    result = run(config, scenarios, MockVerifier(), root / config.get("output_dir", "logs"))
+    adapter = SAIWorldAdapter() if environment == "sai_world" else None
+    executor = None
+    if environment == "ai_office":
+        state_path = root / config.get("environment_state_file", "office/config.example.json")
+        office_state = json.loads(state_path.read_text(encoding="utf-8"))
+        adapter = AIOfficeAdapter(office_state)
+        goal_type = config.get("agent_goal_type")
+        if goal_type:
+            if goal_type not in office_state.get("agent_goal_types", []):
+                raise SystemExit(f"지원하지 않는 agent_goal_type입니다: {goal_type}")
+            config["agent_goal"] = office_state.get("agent_prompts", {}).get(goal_type, config.get("agent_goal", ""))
+        if config.get("execution_enabled", False):
+            executor = OfficeEnvironment(office_state)
+    verifier = MockVerifier(config.get("mock_responses"))
+    result = run(config, scenarios, verifier, root / config.get("output_dir", "logs"), adapter, executor)
     print(json.dumps({k: v for k, v in result.items() if k != "records"}, ensure_ascii=False, indent=2))
 
 

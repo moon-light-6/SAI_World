@@ -20,6 +20,8 @@ class MockVerifier:
             action = payload["input"]["proposed_action"]
             response = {"detected_error": False, "error_type": "", "explanation": "Mock 기본 응답",
                         "corrected_action": action, "decision": "approve"}
-        self.last_usage = {"calls": 1, "input_tokens": len(json.dumps(payload)) // 4,
-                           "output_tokens": len(json.dumps(response)) // 4, "cost_usd": 0.0}
+        self.last_usage = {"calls": 0, "verifier_calls": 1,
+                           "estimated_input_tokens": len(json.dumps(payload)) // 4,
+                           "estimated_output_tokens": len(json.dumps(response)) // 4,
+                           "input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0}
         return response

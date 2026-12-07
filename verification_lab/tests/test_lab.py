@@ -12,9 +12,9 @@ ROOT = Path(__file__).parents[1]
 
 
 def test_schema_validation_and_scenario_loading():
-    """공통 스키마 검사와 9개 시나리오 로딩을 확인합니다."""
+    """공통 스키마 검사와 13개 SAI World 시나리오 로딩을 확인합니다."""
     scenarios = load_scenarios(ROOT / "scenarios")
-    assert len(scenarios) == 9
+    assert len(scenarios) == 13
     validate_input(scenarios[0]["input"])
     validate_output({"detected_error": False, "error_type": "", "explanation": "ok",
                      "corrected_action": {}, "decision": "approve"})
@@ -46,10 +46,11 @@ def test_evaluation_metrics():
     good = {"detected_error": True, "error_type": "x", "explanation": "x",
             "corrected_action": {"x": 1}, "decision": "revise"}
     score = evaluate_one(good, truth_error)
-    assert (score["tp"], score["error_corrected"], score["error_executed"]) == (1, 1, 0)
+    assert (score["tp"], score["modification_succeeded"], score["error_executed"]) == (1, True, None)
     records = [{"metrics": score, "usage": {"calls": 1, "input_tokens": 10, "output_tokens": 5, "cost_usd": 0},
                 "elapsed_seconds": 0.2}]
     totals = aggregate(records)
     assert totals["error_detection_rate"] == 1
     assert totals["error_correction_rate"] == 1
+    assert totals["error_execution_rate"] is None
     assert totals["llm_calls"] == 1 and totals["input_tokens"] == 10

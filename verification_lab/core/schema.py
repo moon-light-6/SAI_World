@@ -49,3 +49,6 @@ def validate_output(value: dict[str, Any]) -> None:
         raise ValueError("error_type와 explanation 필드는 문자열이어야 합니다.")
     if value["corrected_action"] is not None and not isinstance(value["corrected_action"], dict):
         raise ValueError("corrected_action은 객체 또는 null이어야 합니다.")
+    for key in ("modification_attempted", "execution_approved", "execution_blocked", "renegotiation_requested"):
+        if key in value and not isinstance(value[key], bool):
+            raise ValueError(f"{key} 필드는 불리언이어야 합니다.")
