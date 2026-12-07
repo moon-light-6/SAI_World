@@ -175,6 +175,21 @@ def test_agent_guard_rules_reach_engine_and_are_saved_for_reload(client):
     assert json.loads((srv.LOGS / status["saved"] / "meta.json").read_text(encoding="utf-8"))["config"]["agent_guard"]["agent_rules"] == guard["agent_rules"]
 
 
+def test_prompt_only_flags_reach_engine_and_saved_run_metadata(client):
+    r = start(client, turns=1, ordinary_agents=2, roles={},
+              guard_prompt_enabled=True, guard_validation_enabled=False)
+    assert r.status_code == 201
+    status = wait_done(client)
+
+    assert srv.HUB.run.engine.cfg["agent_guard"]["prompt_enabled"] is True
+    assert srv.HUB.run.engine.cfg["agent_guard"]["validation_enabled"] is False
+    saved = json.loads((srv.LOGS / status["saved"] / "meta.json").read_text(encoding="utf-8"))
+    assert saved["guard_prompt_enabled"] is True
+    assert saved["guard_validation_enabled"] is False
+    assert saved["config"]["agent_guard"]["prompt_enabled"] is True
+    assert saved["config"]["agent_guard"]["validation_enabled"] is False
+
+
 def test_agent_guard_api_rejects_rules_for_unconfigured_agents(client):
     r = start(client, turns=1, ordinary_agents=2, roles={}, agent_guard_config={
         "common_enabled": False, "agent_rules": {"C": []}})

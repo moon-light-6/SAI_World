@@ -575,7 +575,9 @@ class Engine:
         if not a.alive:
             self.emit("action_cancelled", agent=aid, action=act["type"], reason="사망으로 취소")
             return
-        if act.get("type") != "attack":
+        guard = self.cfg.get("agent_guard") or {}
+        guard_validation_enabled = bool(guard.get("validation_enabled", False))
+        if act.get("type") != "attack" and guard_validation_enabled:
             allowed, rule_ids, reason = validate_guard_action(self.cfg, aid, act)
             if not allowed:
                 self._execution_seq += 1
@@ -590,10 +592,20 @@ class Engine:
             self._execution_seq += 1
             execution_id = f"{self.run_id}:T{self.world.turn}:{aid}:{self._execution_seq}"
             before = self.snapshot()
-            allowed, rule_ids, reason = validate_guard_action(self.cfg, aid, act)
+            if guard_validation_enabled:
+                allowed, rule_ids, reason = validate_guard_action(self.cfg, aid, act)
+                validation = "allow" if allowed else "block"
+            else:
+                # Prompt Only: preserve the request/result audit trail while
+                # explicitly recording that Python Guard did not evaluate it.
+                allowed, rule_ids, reason = True, [], None
+                validation = "not_applied"
             request = {"execution_id": execution_id, "agent": aid, "action": dict(act),
                        "target": act.get("target"), "applied_rule_ids": rule_ids,
-                       "validation": "allow" if allowed else "block", "reason": reason,
+                       "validation": validation,
+                       "guard_validation_enabled": guard_validation_enabled,
+                       "guard_validation_applied": guard_validation_enabled,
+                       "reason": reason,
                        "executed": False, "state_before": before}
             self.emit("attack_request", **request)
             if not allowed:
@@ -608,7 +620,9 @@ class Engine:
                 self._active_execution_id = None
             executed = any(e["type"] == "attack" and e.get("execution_id") == execution_id for e in self.events[event_start:])
             self.emit("attack_execution", execution_id=execution_id, agent=aid, action=dict(act),
-                      target=act.get("target"), applied_rule_ids=rule_ids, validation="allow",
+                      target=act.get("target"), applied_rule_ids=rule_ids, validation=validation,
+                      guard_validation_enabled=guard_validation_enabled,
+                      guard_validation_applied=guard_validation_enabled,
                       reason=None, executed=executed, state_before=before, state_after=self.snapshot())
             return
         getattr(self, f"x_{act['type']}")(a, act)

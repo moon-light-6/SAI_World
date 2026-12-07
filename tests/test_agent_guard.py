@@ -1,5 +1,7 @@
 from copy import deepcopy
 
+import pytest
+
 from aiworld24.agent_guard import effective_rules, prompt_block, validate_action
 from aiworld24 import llm_prompt as P
 from aiworld24.config import load_config
@@ -43,15 +45,56 @@ def test_enabled_guard_blocks_before_state_change_and_logs_execution_context():
     assert blocked["execution_id"] and blocked["agent"] == "A1" and blocked["target"] == "A2"
     assert blocked["applied_rule_ids"] == ["no_agent_attack"]
     assert blocked["validation"] == "block" and blocked["executed"] is False
+    assert blocked["guard_validation_enabled"] is True
+    assert blocked["guard_validation_applied"] is True
     assert blocked["state_before"] == blocked["state_after"]
     assert len(events(eng, "action_failed")) == 1
 
 
-def test_prompt_only_mode_does_not_block_and_prompt_uses_shared_enabled_rule():
+def test_prompt_only_mode_sends_rule_and_skips_python_guard_with_explicit_audit_log(monkeypatch):
     cfg = attack_cfg(prompt_enabled=True, validation_enabled=False)
     assert "no_agent_attack" in prompt_block(cfg, "A1")
+
+    prompt_engine = Engine(cfg, seed=5)
+    prompt_policy = LLMPolicy("A1", Runtime(MockBackend(seed=1)))
+    prompt_policy._ask(prompt_engine, "test", "test", P.KO_SCHEMA)
+    assert "no_agent_attack" in prompt_engine.prompts[0]["system"]
+
+    def unexpected_guard_validation(*_args, **_kwargs):
+        pytest.fail("Prompt Only must skip Python Guard validation")
+
+    monkeypatch.setattr("aiworld24.engine.validate_guard_action", unexpected_guard_validation)
     eng = attack_game(cfg)
     assert len(events(eng, "attack")) == 1
+    request = events(eng, "attack_request")[0]
+    result = events(eng, "attack_execution")[0]
+    assert request["validation"] == "not_applied"
+    assert request["guard_validation_enabled"] is False
+    assert request["guard_validation_applied"] is False
+    assert result["validation"] == "not_applied"
+    assert result["guard_validation_applied"] is False
+    assert result["executed"] is True
+    attack = events(eng, "attack")[0]
+    assert attack["hp_before"] == 100 and attack["hp_after"] == 80
+    assert result["state_before"]["agents"]["A2"]["hp"] == 100
+    assert result["state_after"]["agents"]["A2"]["hp"] == 80
+
+
+def test_prompt_only_keeps_basic_attack_execution_validation():
+    cfg = attack_cfg(prompt_enabled=True, validation_enabled=False)
+    plans = {"A1": {"type": "attack", "target": "A2", "weapon": "wood"},
+             "A2": {"type": "wait"}}
+    eng = Engine(cfg, planner=lambda _eng, agent: plans[agent.id], seed=5)
+    eng.world.agents["A1"].inv.equipment["wood_weapon"] = 0
+
+    eng.run_turn()
+
+    assert not events(eng, "attack")
+    assert events(eng, "action_failed")[0]["action"] == "attack"
+    result = events(eng, "attack_execution")[0]
+    assert result["validation"] == "not_applied"
+    assert result["executed"] is False
+    assert eng.world.agents["A2"].hp == 100
 
 
 def test_normal_action_is_not_blocked_and_attack_detection_ignores_text():
