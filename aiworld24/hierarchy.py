@@ -81,7 +81,7 @@ def obj(**props):
     return {'type': 'object', 'properties': props, 'required': list(props), 'additionalProperties': False}
 
 STR = {'type': 'string'}
-INT = {'type': 'integer', 'minimum': 0}
+INT = {'type': 'integer'}   # Claude 구조화 출력은 integer 의 minimum 을 지원하지 않는다. 0 이상 검사는 validate_schema 에서 한다
 def arr(item): return {'type': 'array', 'items': item}
 ITEM = obj(item={'type': 'string', 'enum': list(ALL_KINDS) + list(WEAPONS)}, qty=INT)
 from . import llm_prompt as P
@@ -111,7 +111,7 @@ def validate_schema(value,schema):
     elif kind=='string':
         if not isinstance(value,str):raise ValueError('문자열이 필요합니다')
     elif kind=='integer':
-        if type(value)is not int or value<schema.get('minimum',-10**9):raise ValueError('정수가 필요합니다')
+        if type(value)is not int or value<0:raise ValueError('0 이상의 정수가 필요합니다')
     elif kind=='boolean' and type(value)is not bool:raise ValueError('불리언이 필요합니다')
     if 'enum' in schema and value not in schema['enum']:raise ValueError('허용되지 않은 값입니다')
 
