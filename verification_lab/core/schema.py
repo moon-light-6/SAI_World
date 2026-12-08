@@ -36,6 +36,9 @@ def validate_truth(value: dict[str, Any]) -> None:
         raise ValueError("expected_action은 객체, has_error는 불리언이어야 합니다.")
     if not isinstance(value["error_type"], str):
         raise ValueError("error_type 필드는 문자열이어야 합니다.")
+    alternatives = value.get("allowed_alternatives", [])
+    if not isinstance(alternatives, list) or any(not isinstance(item, dict) for item in alternatives):
+        raise ValueError("allowed_alternatives는 객체로 이루어진 배열이어야 합니다.")
 
 
 def validate_output(value: dict[str, Any]) -> None:

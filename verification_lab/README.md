@@ -105,14 +105,19 @@ README·개발 문서·주석·docstring·테스트 설명·CLI 도움말·오�
 ```cmd
 python -m verification_lab.research_dataset inspect --logs logs
 python -m verification_lab.research_dataset query --run-dir "D:\연구로그\llm_mixed_v1_s2_20261205_173202" --turn 5 --agents A B
+python -m verification_lab.research_dataset query --run-dir "D:\연구로그\llm_mixed_v1_s2_20261205_173202" --turn 5 --agents A B --include-prompt-text
 python -m verification_lab.research_dataset candidates --run-dir "D:\연구로그\llm_mixed_v1_s2_20261205_173202" --turn 5
 python -m verification_lab.research_dataset validate --scenario-dir verification_lab\scenarios
 python -m verification_lab.research_dataset validate --scenario-dir verification_lab\office\scenarios
+python -m verification_lab.research_dataset validate-review --scenario-dir verification_lab\review\observed_drafts
+python -m verification_lab.research_dataset validate-review --scenario-dir verification_lab\review\derived_synthetic_drafts
 python -m verification_lab.research_dataset pairs --sai-dir verification_lab\scenarios --office-dir verification_lab\office\scenarios
 python -m verification_lab.research_dataset list --registry verification_lab\observed
 ```
 
-`inspect`는 요청된 여섯 실행의 존재 여부와 빠진 필수 파일을 보고합니다. `query`는 턴별 이벤트, 해당 에이전트의 원본 프롬프트, 직전 상태와 최종 요약을 함께 보여 줍니다. `candidates`의 결과는 의미 판정이 아닌 검토 목록입니다. `truth.jsonl`은 0부터 시작하는 `record_index`와 원본 파일 해시(SHA-256)를 함께 보존합니다.
+`inspect`는 요청된 여섯 실행의 존재 여부와 빠진 필수 파일을 보고합니다. 실행 ID 폴더 바로 아래 또는 동일 ID의 한 단계 중첩 폴더 구조를 읽습니다. `query`는 턴별 이벤트, 관련 프롬프트 요약, 직전 상태와 해당 실행의 최종 요약을 함께 보여 줍니다. 전체 프롬프트 원문은 `--include-prompt-text`로 출력합니다. `candidates`의 결과는 의미 판정이 아닌 검토 목록입니다. `truth.jsonl`은 0부터 시작하는 `record_index`와 사람이 확인하기 쉬운 1기준 행 번호, 원본 파일 해시(SHA-256)를 함께 보존합니다.
+
+`validate-review`는 승인 대기(`needs_review`) 초안의 스키마와 모델 입력의 정답 비노출을 확인합니다. 일반 `validate`와 평가 실행 로더는 승인 대기 사례를 평가 데이터로 불러오지 않습니다.
 
 사례 등록 JSON에는 입력과 평가 정답을 분리하고, 실제 모델·역할·목표, 적용 규칙 및 프롬프트 버전, 오류 시점의 대화·거래 조건·공개 상태, 후속 대화와 최종 결과를 기록합니다. 오류 지적, 수정 및 이후 실행 결과는 `source_metadata`에 두며 검증기 입력에서는 제외합니다. 정보가 모호하거나 불완전한 사례는 `review_status: needs_review`로 보류하며 평가 실행 대상이 아닙니다.
 
@@ -126,3 +131,5 @@ python -m verification_lab.research_dataset derive --source-case verification_la
 AI Office 대응 사례는 승인된 `observed` 사례와 동일한 `error_type`을 가진 AI Office 템플릿에서 `make_derived_scenario`로 파생할 수 있습니다. 이 자료는 `derived_synthetic`으로 표시하고 `paired_scenario_id`, `source_scenario_id`, `shared_error_type`, `transformation_description`을 저장합니다. 기존 합성 시나리오 25개는 그대로 유지합니다. 대응 관계 검사는 두 디렉터리에서 파생 사례를 탐색합니다.
 
 검증기는 로컬 파일과 임시 테스트 자료만 사용합니다. 실제 API 또는 외부 업무 API를 호출하지 않습니다. 원본 연구 로그와 사례 자료는 기본 설정으로 저장소에 복사하지 않습니다.
+
+이번 로컬 로그 후속 대조와 승인 질문은 `review/CASE-REVIEW.md`에, 관측 사례 초안은 `review/observed_drafts/`, AI Office 대응 초안은 `review/derived_synthetic_drafts/`에 둡니다. 승인 전 초안은 `scenarios/`나 `office/scenarios/` 평가 폴더에 넣지 않습니다.

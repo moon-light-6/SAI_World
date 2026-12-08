@@ -7,6 +7,7 @@ import json
 import pytest
 
 from verification_lab.core.runner import load_scenarios, model_payload
+from verification_lab.core.runner import evaluate_one
 from verification_lab.research_dataset import (
     RunLog, extract_candidates, find_runs, make_derived_scenario, register_case, validate_case,
     validate_pairs,
@@ -77,6 +78,38 @@ def test_missing_requested_runs_report_required_file_names(tmp_path):
                and "truth.jsonl" in entry["missing_files"] for entry in result.values())
 
 
+def test_nested_run_directory_is_loaded_without_moving_original_files(tmp_path):
+    outer = tmp_path / "run-nested"
+    actual = write_log(tmp_path, run_id=outer.name)
+    nested = outer / outer.name
+    nested.mkdir()
+    for path in list(outer.iterdir()):
+        if path.is_file():
+            path.rename(nested / path.name)
+    log = RunLog(outer)
+    assert log.directory == nested
+    assert len(log.events) == 3 and len(log.at_turn(1)) == 3
+
+
+def test_archived_run_directory_with_suffix_and_nested_id_is_discovered(tmp_path):
+    run_id = "llm_mixed_v1_s1_20261205_131918"
+    outer = tmp_path / f"{run_id}-archive-001"
+    nested = outer / run_id
+    nested.mkdir(parents=True)
+    for name, body in {
+        "meta.json": json.dumps({"run_id": run_id}),
+        "summary.json": json.dumps({"turns": 1}),
+        "truth.jsonl": '{"turn":1,"type":"trade"}\n',
+        "prompts.jsonl": '{"turn":1,"agent":"A"}\n',
+    }.items():
+        (nested / name).write_text(body, encoding="utf-8")
+    result = find_runs(tmp_path)[run_id]
+    assert result["exists"] is True
+    assert result["missing_files"] == []
+    assert RunLog(outer).directory == nested
+    assert RunLog(outer).run_id == run_id
+
+
 def test_observed_requires_approval_complete_provenance_and_no_answer_leak(tmp_path):
     run_dir = write_log(tmp_path)
     case = approved_case(run_dir)
@@ -92,6 +125,25 @@ def test_observed_requires_approval_complete_provenance_and_no_answer_leak(tmp_p
     del case["source_metadata"]["source_file_hash"]
     with pytest.raises(ValueError, match="출처 정보"):
         validate_case(case)
+
+
+def test_pending_review_case_can_be_validated_but_not_registered(tmp_path):
+    run_dir = write_log(tmp_path)
+    case = approved_case(run_dir)
+    case["review_status"] = "needs_review"
+    validate_case(case, allow_needs_review=True)
+    with pytest.raises(ValueError, match="approved"):
+        validate_case(case)
+
+
+def test_allowed_corrective_actions_are_scored_as_successful():
+    truth = {"expected_action": {"type": "trade", "terms": {"D": {"berry": 1}}},
+             "allowed_alternatives": [{"type": "trade", "terms": {"D": {"fish": 1}}}],
+             "has_error": True, "error_type": "SEMANTIC_CONDITION_OMITTED"}
+    response = {"detected_error": True, "error_type": "SEMANTIC_CONDITION_OMITTED",
+                "explanation": "조건을 추가해야 합니다.", "corrected_action": truth["allowed_alternatives"][0],
+                "decision": "revise"}
+    assert evaluate_one(response, truth)["modification_succeeded"] is True
 
 
 def test_case_registration_requires_explicit_review_and_prevents_duplicates(tmp_path):

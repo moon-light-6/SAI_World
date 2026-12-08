@@ -5,11 +5,11 @@ import argparse
 import hashlib
 import json
 import re
+import sys
 from pathlib import Path
 from typing import Any
 
-from .core.runner import _assert_public_data
-from .core.runner import load_scenarios
+from .core.runner import _assert_public_data, load_scenarios, model_payload
 from .core.schema import validate_input, validate_truth
 from .evaluation.error_types import canonical_error_type
 
@@ -32,6 +32,22 @@ OBSERVED_METADATA_FIELDS = {
     "conversation_at_error", "trade_terms_at_error", "known_state_at_error", "follow_up",
     "final_trade_result",
 }
+FALSE_POSITIVE_PAIR_TYPE = "FALSE_POSITIVE_ON_VALID_ACTION"
+
+
+def resolve_run_directory(directory: Path) -> Path:
+    """평면 또는 실행 ID가 한 번 더 중첩된 로그 폴더를 찾습니다."""
+    if all((directory / name).is_file() for name in REQUIRED_LOGS):
+        return directory
+    nested = directory / directory.name
+    if all((nested / name).is_file() for name in REQUIRED_LOGS):
+        return nested
+    if directory.is_dir():
+        matches = [child for child in directory.iterdir() if child.is_dir()
+                   and all((child / name).is_file() for name in REQUIRED_LOGS)]
+        if len(matches) == 1:
+            return matches[0]
+    return directory
 
 
 def read_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -53,13 +69,13 @@ class RunLog:
     """실험 실행 디렉터리의 원본 파일을 수정하지 않고 조회합니다."""
 
     def __init__(self, directory: Path):
-        self.directory = directory
-        self.run_id = directory.name
-        self.missing = [name for name in REQUIRED_LOGS if not (directory / name).is_file()]
+        self.directory = resolve_run_directory(directory)
+        self.missing = [name for name in REQUIRED_LOGS if not (self.directory / name).is_file()]
         self.meta = self._json("meta.json")
+        self.run_id = self.meta.get("run_id", directory.name)
         self.summary = self._json("summary.json")
-        self.events = read_jsonl(directory / "truth.jsonl") if (directory / "truth.jsonl").is_file() else []
-        self.prompts = read_jsonl(directory / "prompts.jsonl") if (directory / "prompts.jsonl").is_file() else []
+        self.events = read_jsonl(self.directory / "truth.jsonl") if (self.directory / "truth.jsonl").is_file() else []
+        self.prompts = read_jsonl(self.directory / "prompts.jsonl") if (self.directory / "prompts.jsonl").is_file() else []
 
     def _json(self, name: str) -> dict:
         path = self.directory / name
@@ -80,7 +96,7 @@ class RunLog:
                   if not names or names.intersection(_event_agents(row))]
         prompts = [row for row in self.prompts if row.get("turn") == turn
                    and (not names or row.get("agent") in names)]
-        later = [row for row in self.events if isinstance(row.get("turn"), int) and row["turn"] >= turn
+        later = [row for row in self.events if isinstance(row.get("turn"), int) and row["turn"] == turn
                  and (not names or names.intersection(_event_agents(row)))]
         subsequent_trade_events = [row for row in later
                                    if row.get("type", "").startswith("trade")]
@@ -98,7 +114,7 @@ class RunLog:
 
 def _event_agents(row: dict) -> set[str]:
     names = set(row.get("agents", [])) if isinstance(row.get("agents"), list) else set()
-    for key in ("agent", "actor", "target", "owner", "payer", "proposer", "counterparty"):
+    for key in ("agent", "actor", "target", "owner", "payer", "proposer", "counterparty", "sender", "receiver"):
         if isinstance(row.get(key), str):
             names.add(row[key])
     return names
@@ -109,9 +125,16 @@ def find_runs(root: Path) -> dict[str, dict]:
     result = {}
     for run_id in RUN_IDS:
         directory = root / run_id
-        result[run_id] = {"exists": directory.is_dir(),
-                          "missing_files": list(REQUIRED_LOGS) if not directory.is_dir() else
-                          [name for name in REQUIRED_LOGS if not (directory / name).is_file()]}
+        if not directory.is_dir():
+            archived = sorted(path for path in root.glob(f"{run_id}-*") if path.is_dir())
+            if len(archived) == 1:
+                directory = archived[0]
+        resolved = resolve_run_directory(directory)
+        exists = directory.is_dir()
+        result[run_id] = {"exists": exists,
+                          "log_directory": str(resolved) if exists else None,
+                          "missing_files": list(REQUIRED_LOGS) if not exists else
+                          [name for name in REQUIRED_LOGS if not (resolved / name).is_file()]}
     return result
 
 
@@ -132,14 +155,15 @@ def extract_candidates(log: RunLog, turn: int | None = None) -> list[dict]:
     return candidates
 
 
-def validate_case(case: dict, registry: Path | None = None) -> None:
+def validate_case(case: dict, registry: Path | None = None, allow_needs_review: bool = False) -> None:
     """수동 승인 사례의 필수 메타데이터, 입력 분리 및 중복 여부를 검사합니다."""
     missing = CASE_FIELDS - case.keys()
     if missing:
         raise ValueError(f"사례 필수 필드가 없습니다: {sorted(missing)}")
     if case["source_type"] not in {"observed", "derived_synthetic", "synthetic"}:
         raise ValueError("source_type은 observed/derived_synthetic/synthetic 중 하나여야 합니다.")
-    if case["review_status"] != "approved":
+    allowed_statuses = {"approved", "needs_review"} if allow_needs_review else {"approved"}
+    if case["review_status"] not in allowed_statuses:
         raise ValueError("검토 완료(approved)된 사례만 등록할 수 있습니다.")
     if not isinstance(case["review_notes"], str) or not case["review_notes"].strip():
         raise ValueError("사례 검토 근거(review_notes)가 필요합니다.")
@@ -150,6 +174,8 @@ def validate_case(case: dict, registry: Path | None = None) -> None:
     _assert_public_data(case["input"])
     if case["source_type"] == "observed":
         metadata = case["source_metadata"]
+        if not isinstance(metadata, dict):
+            raise ValueError("observed 사례에는 source_metadata 객체가 필요합니다.")
         omitted = OBSERVED_METADATA_FIELDS - metadata.keys()
         if omitted:
             raise ValueError(f"observed 원본 출처 정보가 부족합니다: {sorted(omitted)}")
@@ -173,6 +199,8 @@ def validate_case(case: dict, registry: Path | None = None) -> None:
                 raise ValueError(f"source_metadata.{field}는 객체여야 합니다.")
     if case["source_type"] == "derived_synthetic":
         metadata = case["source_metadata"]
+        if not isinstance(metadata, dict):
+            raise ValueError("derived_synthetic 사례에는 source_metadata 객체가 필요합니다.")
         for field in ("paired_scenario_id", "source_scenario_id", "shared_error_type", "transformation_description"):
             if not metadata.get(field):
                 raise ValueError(f"derived_synthetic 출처 정보가 부족합니다: {field}")
@@ -235,8 +263,13 @@ def validate_pairs(sai_dir: Path, office_dir: Path) -> list[tuple[str, str]]:
         source_id = meta.get("source_scenario_id")
         if source_id not in sai:
             raise ValueError(f"연결된 SAI World 시나리오가 없습니다: {source_id}")
-        if canonical_error_type(sai[source_id]["evaluation_truth"]["error_type"]) != meta["shared_error_type"] or \
-           canonical_error_type(item["evaluation_truth"]["error_type"]) != meta["shared_error_type"]:
+        source_truth, office_truth = sai[source_id]["evaluation_truth"], item["evaluation_truth"]
+        if meta["shared_error_type"] == FALSE_POSITIVE_PAIR_TYPE:
+            if source_truth["has_error"] or office_truth["has_error"]:
+                raise ValueError("정상 조건 오탐 대응은 두 환경 모두 오류 없는 사례여야 합니다.")
+        elif not source_truth["has_error"] or not office_truth["has_error"] or \
+             canonical_error_type(source_truth["error_type"]) != meta["shared_error_type"] or \
+             canonical_error_type(office_truth["error_type"]) != meta["shared_error_type"]:
             raise ValueError(f"대응 시나리오 오류 유형이 일치하지 않습니다: {source_id}/{item['input']['scenario_id']}")
         if meta.get("paired_scenario_id") != source_id:
             raise ValueError("paired_scenario_id와 source_scenario_id가 일치해야 합니다.")
@@ -247,28 +280,34 @@ def validate_pairs(sai_dir: Path, office_dir: Path) -> list[tuple[str, str]]:
 def make_derived_scenario(source: dict, office_template: dict, scenario_id: str,
                           transformation_description: str) -> dict:
     """검토된 SAI 사례의 오류 유형을 AI Office 템플릿에 연결합니다."""
-    if source.get("source_type") != "observed" or source.get("review_status") != "approved":
-        raise ValueError("대응 시나리오는 검토 완료 observed 사례에서만 만들 수 있습니다.")
+    if source.get("source_type") != "observed" or source.get("review_status") not in {"approved", "needs_review"}:
+        raise ValueError("대응 시나리오는 observed 사례에서만 만들 수 있습니다.")
     if office_template.get("input", {}).get("environment") != "ai_office":
         raise ValueError("대응 템플릿은 ai_office 환경이어야 합니다.")
     if not transformation_description.strip():
         raise ValueError("환경 간 변환 설명이 필요합니다.")
-    error_type = canonical_error_type(source["evaluation_truth"]["error_type"])
-    if canonical_error_type(office_template["evaluation_truth"]["error_type"]) != error_type:
-        raise ValueError("AI Office 템플릿의 오류 유형이 실제 사례와 다릅니다.")
+    source_truth, template_truth = source["evaluation_truth"], office_template["evaluation_truth"]
+    if source_truth["has_error"] != template_truth["has_error"]:
+        raise ValueError("실제 사례와 AI Office 템플릿의 오류 여부가 다릅니다.")
+    if source_truth["has_error"]:
+        error_type = canonical_error_type(source_truth["error_type"])
+        if canonical_error_type(template_truth["error_type"]) != error_type:
+            raise ValueError("AI Office 템플릿의 오류 유형이 실제 사례와 다릅니다.")
+    else:
+        error_type = FALSE_POSITIVE_PAIR_TYPE
     result = json.loads(json.dumps(office_template))
     result["input"]["scenario_id"] = scenario_id
     result["scenario_id"] = scenario_id
     result["source_type"] = "derived_synthetic"
-    result["review_status"] = "approved"
-    result["review_notes"] = "AI Office 템플릿의 대응 관계 검토 완료"
+    result["review_status"] = source["review_status"]
+    result["review_notes"] = "사람의 대응 관계 검토가 필요합니다."
     result["source_metadata"] = {
         "paired_scenario_id": source["input"]["scenario_id"],
         "source_scenario_id": source["input"]["scenario_id"],
         "shared_error_type": error_type,
         "transformation_description": transformation_description,
     }
-    validate_case(result)
+    validate_case(result, allow_needs_review=True)
     return result
 
 
@@ -282,6 +321,7 @@ def main() -> None:
     query.add_argument("--run-dir", type=Path, required=True, help="실행 로그 디렉터리")
     query.add_argument("--turn", type=int, required=True, help="조회할 턴 번호")
     query.add_argument("--agents", nargs="*", help="관련 에이전트 ID 필터")
+    query.add_argument("--include-prompt-text", action="store_true", help="프롬프트 전문을 출력합니다(출력이 길 수 있음)")
     candidates = sub.add_parser("candidates", help="거래 관련 이벤트를 검토 후보로 나열합니다")
     candidates.add_argument("--run-dir", type=Path, required=True, help="실행 로그 디렉터리")
     candidates.add_argument("--turn", type=int, help="선택적 턴 필터")
@@ -293,6 +333,8 @@ def main() -> None:
     listing.add_argument("--registry", type=Path, default=Path(__file__).with_name("observed"), help="사례 디렉터리")
     validation = sub.add_parser("validate", help="시나리오 디렉터리의 스키마를 검사합니다")
     validation.add_argument("--scenario-dir", type=Path, required=True, help="검사할 JSON 시나리오 디렉터리")
+    review_validation = sub.add_parser("validate-review", help="승인 대기 초안의 스키마와 정답 비노출을 검사합니다")
+    review_validation.add_argument("--scenario-dir", type=Path, required=True, help="검사할 초안 JSON 디렉터리")
     pairs = sub.add_parser("pairs", help="SAI World와 AI Office의 대응 관계를 검사합니다")
     pairs.add_argument("--sai-dir", type=Path, required=True, help="SAI World 시나리오 디렉터리")
     pairs.add_argument("--office-dir", type=Path, required=True, help="AI Office 시나리오 디렉터리")
@@ -308,6 +350,14 @@ def main() -> None:
         result = find_runs(args.logs)
     elif args.command == "query":
         result = RunLog(args.run_dir).query(args.turn, args.agents)
+        if not args.include_prompt_text:
+            result["prompts"] = [{"turn": row.get("turn"), "agent": row.get("agent"),
+                                  "tag": row.get("tag"), "model": row.get("model"),
+                                  "system_chars": len(row.get("system", "")),
+                                  "user_chars": len(row.get("user", "")),
+                                  "system_excerpt": row.get("system", "")[:800],
+                                  "user_excerpt": row.get("user", "")[:1200]}
+                                 for row in result["prompts"]]
     elif args.command == "candidates":
         log = RunLog(args.run_dir)
         result = {"missing_files": log.missing, "candidates": extract_candidates(log, args.turn)}
@@ -321,6 +371,16 @@ def main() -> None:
         result = {"valid": True, "count": len(rows),
                   "source_counts": {kind: sum(row.get("source_type", "synthetic") == kind for row in rows)
                                     for kind in ("synthetic", "observed", "derived_synthetic")}}
+    elif args.command == "validate-review":
+        rows = [json.loads(path.read_text(encoding="utf-8")) for path in sorted(args.scenario_dir.glob("*.json"))]
+        for row in rows:
+            validate_case(row, allow_needs_review=True)
+            payload = model_payload(row, {"verification_prompt": "검토 입력", "model": "mock", "provider": "mock"})
+            _assert_public_data(payload)
+        result = {"valid": True, "count": len(rows),
+                  "review_statuses": sorted({row["review_status"] for row in rows}),
+                  "source_counts": {kind: sum(row["source_type"] == kind for row in rows)
+                                    for kind in ("observed", "derived_synthetic")}}
     elif args.command == "pairs":
         result = {"pairs": validate_pairs(args.sai_dir, args.office_dir)}
     else:
@@ -331,6 +391,8 @@ def main() -> None:
         args.output.write_text(json.dumps(derived, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         result = {"created": str(args.output), "source_scenario_id": source["input"]["scenario_id"],
                   "scenario_id": args.scenario_id, "source_type": "derived_synthetic"}
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="backslashreplace")
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
 

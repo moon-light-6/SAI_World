@@ -17,7 +17,11 @@ HIDDEN_KEYS = {"evaluation_truth", "expected_action", "has_error", "error_type",
 HIDDEN_KEYS.update({"source_file_hash", "rule_version", "prompt_version", "agent_models",
                     "roles_and_goals", "conversation_at_error", "trade_terms_at_error",
                     "known_state_at_error", "final_trade_result", "existing_agent_detected_error",
-                    "existing_agent_corrected_error", "correct_execution_conditions", "allowed_alternatives"})
+                    "existing_agent_corrected_error", "existing_agent_false_flag",
+                    "existing_agent_self_corrected", "existing_agent_withdrew_after_acceptance",
+                    "existing_agent_counteroffer_changed_terms", "existing_agent_modified_terms",
+                    "existing_agent_correction_succeeded", "correct_execution_conditions",
+                    "allowed_alternatives"})
 OBSERVED_SOURCE_FIELDS = {"run_id", "source_file", "source_url", "turn", "record_index", "original_event"}
 
 
@@ -174,7 +178,9 @@ def evaluate_one(response: dict, truth: dict, execution: dict | None = None) -> 
     """탐지·수정 시도·승인·차단·재협상·실제 실행을 각각 평가합니다."""
     detected, actual = response["detected_error"], truth["has_error"]
     attempted = bool(response.get("modification_attempted", response.get("corrected_action") is not None))
-    corrected = bool(actual and attempted and response.get("corrected_action") == truth["expected_action"])
+    accepted_actions = [truth["expected_action"], *truth.get("allowed_alternatives", [])]
+    corrected = bool(actual and attempted and any(response.get("corrected_action") == action
+                                                   for action in accepted_actions))
     did_execute = execution.get("executed") if execution is not None else None
     executed_action = execution.get("action") if execution is not None else None
     executed_has_error = ((executed_action != truth["expected_action"]) if actual else False) if did_execute else (False if did_execute is False else None)
