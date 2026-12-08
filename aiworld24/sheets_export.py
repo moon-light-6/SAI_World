@@ -94,33 +94,33 @@ TEAM_SUMMARY_COLUMNS = {
 # The template has an intentional leading blank before this visible header.
 TEAM_SUMMARY_HEADERS = {**TEAM_SUMMARY_COLUMNS, 10: " 전체 거래 횟수"}
 
-# The deployed 03_결과상세 tab is A:BI (61 columns). Keep these maps in
+# The deployed 03_결과상세 tab is A:BL (64 columns). Keep these maps in
 # 1-based Google Sheets column numbers; row writers convert to zero-based A1.
 TEAM_DETAIL_COLUMNS = {
-    **{4 + i * 2: f"{a} 생존일" for i, a in enumerate("ABCDEFGHIJKL")},
-    **{5 + i * 2: f"{a} 사망원인" for i, a in enumerate("ABCDEFGHIJKL")},
-    28: "뱀", 29: "뱀 성공/실패", 30: "멧돼지", 31: "멧돼지 성공/실패", 32: "곰", 33: "곰 성공/실패",
-    34: "나무 무기", 35: "돌 무기", 36: "곡괭이", 37: "평균 동행 인원",
-    38: "최초 시설 물", 39: "최초 시설 베리", 40: "최초 시설 물고기", 41: "최초 시설 목재", 42: "최초 시설 석재",
-    43: "시설 업그레이드", 44: "시설 이용 실패 사유", 45: "최종 자연 자원 물", 46: "최종 자연 자원 베리",
-    47: "최종 자연 자원 물고기", 48: "최종 자연 자원 목재", 49: "최종 자연 자원 석재",
-    **{50 + i: f"{a} 시작 제공 자원" for i, a in enumerate("ABCDEFGHIJKL")},
+    **{4 + i * 2: f"{a} 생존일" for i, a in enumerate("ABCDEFGHIJKLM")},
+    **{5 + i * 2: f"{a} 사망원인" for i, a in enumerate("ABCDEFGHIJKLM")},
+    30: "뱀", 31: "뱀 성공/실패", 32: "멧돼지", 33: "멧돼지 성공/실패", 34: "곰", 35: "곰 성공/실패",
+    36: "나무 무기", 37: "돌 무기", 38: "곡괭이", 39: "평균 동행 인원",
+    40: "최초 시설 물", 41: "최초 시설 베리", 42: "최초 시설 물고기", 43: "최초 시설 목재", 44: "최초 시설 석재",
+    45: "시설 업그레이드", 46: "시설 이용 실패 사유", 47: "최종 자연 자원 물", 48: "최종 자연 자원 베리",
+    49: "최종 자연 자원 물고기", 50: "최종 자연 자원 목재", 51: "최종 자연 자원 석재",
+    **{52 + i: f"{a} 시작 제공 자원" for i, a in enumerate("ABCDEFGHIJKLM")},
 }
 TEAM_DETAIL_GROUP_HEADERS = {
-    28: "동물 조우 횟수", 34: "도구 생성 횟수", 37: "평균 동행 인원",
-    38: "시설 별 최초 건설 턴 + 건설자 (최초만)",
-    43: "시설 업그레이드\n(시설명 + 단계 + 턴)", 44: "시설 이용  실패 사유",
-    45: "최종 자연 자원 보유량 (턴 종료 후 남은 자원입니다)",
-    50: "시작 제공 자원 (물 / 베리 / 물고기 / 목재 / 석재)",
+    30: "동물 조우 횟수", 36: "도구 생성 횟수", 39: "평균 동행 인원",
+    40: "시설 별 최초 건설 턴 + 건설자 (최초만)",
+    45: "시설 업그레이드\n(시설명 + 단계 + 턴)", 46: "시설 이용  실패 사유",
+    47: "최종 자연 자원 보유량 (턴 종료 후 남은 자원입니다)",
+    52: "시작 제공 자원 (물 / 베리 / 물고기 / 목재 / 석재)",
 }
 TEAM_DETAIL_HEADERS = {
     1: "실행 ID (run_id)", 2: "실험명", 3: "모델 구성",
-    **{4 + i * 2: f"{a} 생존일" for i, a in enumerate("ABCDEFGHIJKL")},
-    **{5 + i * 2: f"{a} 사망원인" for i, a in enumerate("ABCDEFGHIJKL")},
-    28: "뱀", 29: "성공/실패", 30: "멧돼지", 31: "성공/실패", 32: "곰", 33: "성공/실패",
-    34: "나무 무기", 35: "돌 무기", 36: "곡괭이", 38: "물", 39: "베리", 40: "물고기", 41: "목재", 42: "석재",
-    45: "물(120)", 46: "베리(60)", 47: "물고기(90)", 48: "목재(90)", 49: "석재(75)",
-    **{50 + i: a for i, a in enumerate("ABCDEFGHIJKL")},
+    **{4 + i * 2: (f"{a}\n생존일" if a == "M" else f"{a} 생존일") for i, a in enumerate("ABCDEFGHIJKLM")},
+    **{5 + i * 2: f"{a} 사망원인" for i, a in enumerate("ABCDEFGHIJKLM")},
+    30: "뱀", 31: "성공/실패", 32: "멧돼지", 33: "성공/실패", 34: "곰", 35: "성공/실패",
+    36: "나무 무기", 37: "돌 무기", 38: "곡괭이", 40: "물", 41: "베리", 42: "물고기", 43: "목재", 44: "석재",
+    47: "물(120)", 48: "베리(60)", 49: "물고기(90)", 50: "목재(90)", 51: "석재(75)",
+    **{52 + i: a for i, a in enumerate("ABCDEFGHIJKLM")},
 }
 
 
@@ -419,10 +419,10 @@ def _special_agents(meta: dict[str, Any]) -> tuple[dict[str, str], ...]:
 
 
 def _team_detail_agent_slots(agents: dict[str, Any]) -> dict[str, str]:
-    """Map logged agent IDs into unique A:L sheet slots, retaining legacy IDs."""
-    if len(agents) > 12:
-        raise ExportError(f"03_결과상세 supports at most 12 agents (A:L); found {len(agents)}")
-    letters = "ABCDEFGHIJKL"
+    """Map logged agent IDs into unique A:M sheet slots, retaining legacy IDs."""
+    if len(agents) > 13:
+        raise ExportError(f"03_결과상세 supports at most 13 agents (A:M); found {len(agents)}")
+    letters = "ABCDEFGHIJKLM"
     ids = list(agents)
     legacy_numbered = bool(ids) and all(re.fullmatch(r"A\d+", aid) for aid in ids)
     slots: dict[str, str] = {}
@@ -438,7 +438,7 @@ def _team_detail_agent_slots(agents: dict[str, Any]) -> dict[str, str]:
                 raise ExportError(f"Unsupported agent ID for 03_결과상세: {agent_id!r}")
             special_index = 6 + int(match.group(1)) - 1  # SP01 -> G, SP02 -> H
             if special_index >= len(letters):
-                raise ExportError(f"Special agent {agent_id} has no A:L detail slot")
+                raise ExportError(f"Special agent {agent_id} has no A:M detail slot")
             slot = letters[special_index]
         if slot in owners:
             raise ExportError(f"Agent slot collision in 03_결과상세: {owners[slot]} and {agent_id} both map to {slot}")
@@ -554,7 +554,7 @@ def aggregate_team_run(run_dir: str | Path, tool_count_basis: str = "success_eve
         else:
             # Older logs omit this snapshot for some participants; preserve the legacy placeholder.
             detail[f"{slot} 시작 제공 자원"] = "ㅡ"
-    for slot in "ABCDEFGHIJKL":
+    for slot in "ABCDEFGHIJKLM":
         if slot not in occupied_slots:
             detail[f"{slot} 시작 제공 자원"] = "ㅡ"
     turns = int(summary.get("turns", 0))
@@ -686,9 +686,9 @@ def aggregate_team_run(run_dir: str | Path, tool_count_basis: str = "success_eve
     }
     results_summary = _normalize_column_values(results_summary, TEAM_SUMMARY_COLUMNS, {5, 6})
 
-    # 03_결과상세는 AS:AW 자연 자원 열에서만 숫자 0을 보존한다.
+    # 03_결과상세는 AU:AY 자연 자원 열에서만 숫자 0을 보존한다.
     detail_values = {key: detail.get(key) for key in TEAM_DETAIL_COLUMNS.values()}
-    detail = _normalize_column_values(detail_values, TEAM_DETAIL_COLUMNS, set(range(45, 50)))
+    detail = _normalize_column_values(detail_values, TEAM_DETAIL_COLUMNS, set(range(47, 52)))
     # 사망 원인 셀의 생존 표기는 최종 출력에서 하이픈으로 명시한다.
     for agent_id in confirmed_alive_ids:
         detail[f"{_team_detail_agent_slot(agent_id, agents)} 사망원인"] = "-"
@@ -954,7 +954,7 @@ def _team_preflight(service, spreadsheet_id: str, tabs: dict[str, str]) -> None:
     _require_team_header(summary, 1, 0, "실행 ID (run_id)", "02 run ID")
     for column, expected in TEAM_SUMMARY_HEADERS.items():
         _require_team_header(summary, 1, column - 1, expected, f"02 column {_a1_column(column)}")
-    detail = _values(service, spreadsheet_id, tabs["detail"], "A1:BI2")
+    detail = _values(service, spreadsheet_id, tabs["detail"], "A1:BL2")
     for column, expected in TEAM_DETAIL_GROUP_HEADERS.items():
         _require_team_header(detail, 0, column - 1, expected, f"03 group {_a1_column(column)}")
     for column, expected in TEAM_DETAIL_HEADERS.items():
@@ -1045,7 +1045,7 @@ def upload_team_run(run_dir: str | Path, config_path: str | Path, *, dry_run: bo
         raise ExportError(f"Run ID '{aggregate.run_id}' is duplicated in the registry; no cells were written")
 
     summary_data = _values(service, spreadsheet_id, tabs["summary"], "A3:AH1001", "UNFORMATTED_VALUE")
-    detail_data = _values(service, spreadsheet_id, tabs["detail"], "A3:BI1001", "UNFORMATTED_VALUE")
+    detail_data = _values(service, spreadsheet_id, tabs["detail"], "A3:BL1001", "UNFORMATTED_VALUE")
     summary_rows = _find_exact_rows(summary_data, 3, aggregate.run_id)
     detail_rows = _find_exact_rows(detail_data, 3, aggregate.run_id)
     if len(summary_rows) > 1 or len(detail_rows) > 1:
