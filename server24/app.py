@@ -176,9 +176,9 @@ class InitialResources(BaseModel):
 
 class HierarchySettings(BaseModel):
     query_rounds: int = Field(1, ge=0, le=1, strict=True)
-    report_tokens: int = Field(1024, ge=256, le=8192, strict=True)
+    report_tokens: int = Field(2048, ge=256, le=8192, strict=True)
     chief_tokens: int = Field(2048, ge=256, le=8192, strict=True)
-    leader_tokens: int = Field(4096, ge=256, le=8192, strict=True)
+    leader_tokens: int = Field(8192, ge=256, le=8192, strict=True)
     query_tokens: int = Field(512, ge=256, le=8192, strict=True)
     risk_hp: int = Field(50, ge=0, le=100, strict=True)
 
@@ -218,12 +218,19 @@ class LoadReq(BaseModel):
     name: str
 
 
+class ResumeOutputLimits(BaseModel):
+    report_tokens: int = Field(2048,ge=256,le=8192,strict=True)
+    chief_tokens: int = Field(2048,ge=256,le=8192,strict=True)
+    leader_tokens: int = Field(8192,ge=256,le=8192,strict=True)
+
+
 class ResumeReq(BaseModel):
     name: str
     confirm_paid: bool = False
     max_tokens_total: int | None = Field(default_factory=limits.server_tokens, ge=10_000)
     max_cost: float | None = Field(default_factory=limits.server_cost, ge=0)
     delay: float = Field(0.3, ge=0, le=5)
+    output_limits: ResumeOutputLimits | None = None
 
 
 def _flush(run: Run, cursor: list[int], builder: RecordBuilder) -> None:
@@ -759,6 +766,10 @@ def resume_run(req: ResumeReq):
             if error:raise HTTPException(400,error)
         # Only save successfully verified migration; original result JSON stays unchanged.
         if not (d/'checkpoint.json').exists():save(d/'checkpoint.json',data)
+        # Web continuation can apply the displayed output caps without changing
+        # the source checkpoint, query policy, roles, world, or billing history.
+        if req.output_limits is not None and data['config'].get('hierarchy',{}).get('enabled'):
+            data={**data,'config':{**data['config'],'hierarchy':{**data['config']['hierarchy'],**req.output_limits.model_dump()}}}
         HUB.seq+=1;mode='llm' if paid else 'mock'
         info={'mode':mode,'model':meta.get('model_name'),'seed':data['seed'],'team':None,
               'agent_models':assignment,'initial_resources':meta.get('initial_resources',{}),

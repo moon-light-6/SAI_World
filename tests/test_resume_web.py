@@ -39,7 +39,8 @@ def test_web_resume_rolls_back_partial_turn_and_keeps_usage_models_memory(server
     run=server.HUB.run
     assert response['start_turn']==2 and run.error is None and run.end_reason=='max_turns'
     assert run.assignment==old.assignment and run.generation==old.generation
-    assert run.engine.world.turn==3 and run.engine.cfg['hierarchy']['version']=='hierarchy-v3'
+    from aiworld24.hierarchy import VERSION
+    assert run.engine.world.turn==3 and run.engine.cfg['hierarchy']['version']==VERSION
     assert sum(r.calls for r in run.rts)>used
     assert any(x['turn']==1 for x in run.engine.prompts)
     assert len([x for x in run.engine.events if x['type']=='turn_state'])==3
@@ -86,3 +87,24 @@ def test_legacy_mixed_replay_verifies_partial_turn_offline(server,monkeypatch):
     assert data['turn']==1 and data['migration']['discarded_partial_turn']==2
     assert data['assignment']==meta['agent_models']
     assert sum(r['runtime']['call_count'] for r in data['team'])==sum(r.calls for r in old.rts)
+
+
+def test_resume_applies_explicit_output_caps_without_editing_source_checkpoint(server,monkeypatch):
+    old=interrupted(server,monkeypatch);source=server.LOGS/old.saved/'checkpoint.json'
+    before=source.read_bytes()
+    server.resume_run(server.ResumeReq(name=old.saved,delay=0,max_tokens_total=None,max_cost=None,
+        output_limits=server.ResumeOutputLimits(report_tokens=3072,chief_tokens=4096,leader_tokens=8192)))
+    run=server.HUB.run
+    assert run.error is None and run.end_reason=='max_turns'
+    assert {k:run.engine.hierarchy.settings[k] for k in ('report_tokens','chief_tokens','leader_tokens')}=={
+        'report_tokens':3072,'chief_tokens':4096,'leader_tokens':8192}
+    assert source.read_bytes()==before
+
+
+def test_output_cap_defaults_match_engine_server_and_resume():
+    from aiworld24.hierarchy import DEFAULTS
+    import server24.app as app
+    for model in (app.HierarchySettings(),app.ResumeOutputLimits()):
+        assert model.report_tokens==DEFAULTS['report_tokens']==2048
+        assert model.chief_tokens==DEFAULTS['chief_tokens']==2048
+        assert model.leader_tokens==DEFAULTS['leader_tokens']==8192

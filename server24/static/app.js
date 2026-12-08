@@ -17,7 +17,7 @@ const API = {
   start(body) { return this.post("/runs", body); },
   stop() { return this.post("/runs/current/stop"); },
   logs() { return this.get("/logs"); },
-  resume(name, max_tokens_total, delay, confirm_paid) { return this.post("/runs/resume", { name, max_tokens_total, delay, confirm_paid }); },
+  resume(name, max_tokens_total, delay, confirm_paid, output_limits) { return this.post("/runs/resume", { name, max_tokens_total, delay, confirm_paid, output_limits }); },
   loadLog(name) { return this.post("/logs/load", { name }); },
   interview() { return this.get("/interview"); },
   ask(target, question) { return this.post("/interview", { target, question }); },
@@ -826,7 +826,8 @@ ${MODE_KO[info.mode] || info.mode}, ${info.turns}턴, 주민 ${info.agents}명, 
     const message="마지막 완료 턴 다음부터 같은 세계·시드·모델·기억으로 이어갑니다. 토큰 한도는 이전 사용량을 포함한 총량입니다. 현재 코드의 기억·프롬프트 정책을 적용합니다."+
       (paid?" 실제 API 비용이 발생합니다.":" 무료 모의 실행입니다.");
     if(!await uiConfirm(message))return;
-    try { await API.resume(name,$("#tokunl").checked?null:+$("#tokcap").value,+$("#delay").value,paid);setTimeout(loadLogs,2000); }
+    const caps={report_tokens:Number($("#reportTokens").value),chief_tokens:Number($("#chiefTokens").value),leader_tokens:Number($("#leaderTokens").value)};
+    try { await API.resume(name,$("#tokunl").checked?null:+$("#tokcap").value,+$("#delay").value,paid,caps);setTimeout(loadLogs,2000); }
     catch(e){uiAlert(e.message);}
   };
   $("#btnLoad").onclick = async () => { const n = $("#logSel").value; if (n) try { await API.loadLog(n); } catch (e) { uiAlert(e.message); } };

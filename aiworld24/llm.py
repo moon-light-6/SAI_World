@@ -232,6 +232,15 @@ class LLMPolicy:
         out = []
         for n in obs["alarms"] + obs["notices"]:
             hierarchy=bool(self._obs and self._obs.get('organization'))
+            if hierarchy and n.get('kind')=='leader_wildlife_report':
+                report=n['report'];events=report['events']
+                # Full victims are in the current observation; keep only a small
+                # personal receipt in routine memory, not a second full payload.
+                damaged=[v['agent'] for e in events for v in e['victims'] if v['damage']>0]
+                dead=[v['agent'] for e in events for v in e['victims'] if not v['alive_after_encounter']]
+                self.mem.add_organization(obs['day'],n.get('turn',obs['turn']),'wildlife_report',
+                    f"Confirmed wildlife report T{report['turn']}: {len(events)} encounters; damaged {','.join(damaged) or 'none'}; encounter deaths {','.join(dead) or 'none'}.")
+                continue
             if hierarchy and n.get('kind')=='organization':
                 raw=n.get('text','')
                 try:data=json.loads(raw)
@@ -270,7 +279,7 @@ class LLMPolicy:
                  'General gathering supports any department; build/upgrade only by the responsible chief. '
                  'Check facility_responsibilities for the assigned chief, current facility and costs. '
                  'Return reported personal surpluses to warehouse before redistributing, in transfers order. '
-                 'Never put the leader in orders, including rest. '
+                 'The leader may optionally investigate one already-dead resident via orders while still commanding/distributing. No other leader action, including rest, is allowed. Investigation results arrive after the action phase, for subsequent decisions. '
                  'In leader_repair return one complete corrected plan, with empty queries; no further semantic repair. '
                  if leader else 'Report honestly using only your observation, received reports and personal memory. '
                  'Your proposals are recommendations, not approved actions. Use work/rest/wait preference and preference_reason. '

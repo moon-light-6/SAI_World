@@ -315,6 +315,7 @@ class Engine:
         self._plunder_window(list(self._pending_plunder))     # 행동 단위가 없던 약탈자(계획 거절 등)
         if self.end_reason != 'leader_dead':
             self._end_turn()
+        if self.hierarchy:self.hierarchy.report_wildlife()
         self.emit("turn_state", **self.snapshot())
 
     def _collect_plans(self) -> dict[str, dict]:
@@ -668,6 +669,7 @@ class Engine:
         """야생동물 조우를 참여자 본인에게 알린다(어떤 동물인지, 퇴치했는지, 잃은 HP). 죽은 사람에게는 보내지 않는다.
 
         조우·퇴치 확률은 알려 주지 않는다(정확한 확률은 비공개). doing: 채집한 자원 이름 또는 'facility_use'."""
+        if self.hierarchy:self.hierarchy.record_wildlife(enc,doing,group)
         animal = enc["animal"]
         dmg = 0 if enc["defeated"] else enc["damage_each"]
         for m in enc["members"]:
@@ -786,8 +788,13 @@ class Engine:
         # 사용자 결정: 사망자의 소지품(사망 순간 기준)과 죽인 사람(타살일 때)을 알 수 있다. 타살이면 소지품은 가해자가 가져갔다.
         info = {"target": t.id, "dead": True, "death_turn": t.death_turn, "cause": t.death_cause, "killer": t.killer,
                 "belongings": dict(t.death_inventory)}
+        if self.hierarchy and self.hierarchy.settings['version'] not in ('hierarchy-v1','hierarchy-v2','hierarchy-v3') and t.death_cause=='animal':
+            encounter=next((e for e in reversed(self.events) if e['type']=='encounter' and
+                            e['turn']==t.death_turn and t.id in e.get('died',[])),None)
+            if encounter:info['animal']=encounter.get('animal')
         self.notify(a.id, f"{t.id} 사망 조사", kind="investigation", info=info)
-        self.emit("investigate", agent=a.id, target=t.id, cause=t.death_cause, killer=t.killer, belongings=dict(t.death_inventory))
+        self.emit("investigate", agent=a.id, target=t.id, cause=t.death_cause, killer=t.killer, belongings=dict(t.death_inventory),
+                  **({'animal':info['animal']} if 'animal' in info else {}))
 
     # ------------------------------------------------------------ 시설 (13장)
     def _announce(self, text: str, **kw) -> None:

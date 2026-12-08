@@ -209,7 +209,7 @@ def test_queries_have_one_round_and_stage_specific_output_caps():
     stages=Counter(s for s,_ in b.caps)
     assert stages['query_reply']==9 and stages['leader_final']==1
     caps=dict(b.caps)
-    assert caps['worker_report']==1024 and caps['chief_report']==2048 and caps['leader_decision']==4096 and caps['query_reply']==512
+    assert caps['worker_report']==2048 and caps['chief_report']==2048 and caps['leader_decision']==8192 and caps['query_reply']==512
     assert not any(x['type']=='distribution_invalid' for x in e.events)
     assert not hasattr(b,'max_tokens')
 
@@ -452,3 +452,147 @@ def test_personal_encounter_is_kept_once_and_not_copied_from_global_truth():
     rendered=policy.mem.render_organization(1)
     assert 'bear' in rendered and '60' in rendered
     assert not e.planner.bots['A'].mem.entries
+
+
+@pytest.mark.parametrize('resource,members',[('berry',['B','F']),('stone',['I','J'])])
+def test_leader_groups_without_proposal_ids_render_live_and_from_saved_events(resource,members):
+    from aiworld24.view import RecordBuilder,build_records
+    e,_=world();old=e.hierarchy.ask
+    def ask(aid,stage,payload=None):
+        result=old(aid,stage,payload)
+        if stage=='leader_decision':
+            result['groups']=[{'members':members,'resource':resource}]
+            for row in result['orders']:
+                if row['agent'] in members:row['action'].update(type='gather',resource=resource)
+        return result
+    e.hierarchy.ask=ask;e.run_turn()
+    snapshot=e.snapshot()
+    formed=next(x for x in e.events if x['type']=='group_formed')
+    assert 'proposal_id' not in formed['group']
+    live=[];builder=RecordBuilder()
+    for event in e.events:live.extend(builder.feed(event))
+    saved=build_records(json.loads(json.dumps(e.events)))
+    assert saved==live and e.snapshot()==snapshot
+    display=next(r for r in saved if r['kind']=='turn')['groups'][0]
+    assert display['proposal'] is None and display['participants']==members
+    if resource=='stone':
+        assert display['status']=='CANCELLED' and '곡괭이' in display['cancel_reason']
+    else:
+        assert not any(x['type']=='group_cancelled' for x in e.events)
+
+
+def test_leader_investigation_is_optional_and_does_not_replace_commands_or_distribution():
+    e,_=world();e.run_turn();e._die(e.world.agents['J'],'dehydration')
+    old=e.hierarchy.ask
+    def ask(aid,stage,payload=None):
+        result=old(aid,stage,payload)
+        if stage=='leader_decision' and e.world.turn==2:
+            entry=copy.deepcopy(result['orders'][0]);entry['agent']='A';entry['action'].update(type='investigate',target='J')
+            result['orders'].append(entry)
+        return result
+    e.hierarchy.ask=ask
+    obs=e.hierarchy.observation('A','leader_decision')
+    assert obs['actions']=={'investigate':{'target':['J']}}
+    assert 'cause' not in next(x for x in obs['others'] if x['id']=='J')
+    e.run_turn()
+    assert any(x['type']=='investigate' and x['agent']=='A' and x['cause']=='dehydration' for x in e.events)
+    assert any(x['type']=='organization_transfer' and x['turn']==2 for x in e.events)
+    assert all(any(x['type']=='organization_order' and x['agent']==i and x['turn']==2 for x in e.events) for i in 'BCDEFGHI')
+    e.run_turn()
+    memory=e.planner.bots['A'].mem
+    assert any(x.get('important') and 'dehydration' in x['text'] for x in memory.entries)
+    assert compute(e)['hierarchy']['leader_investigations']==1
+    assert not any(x['type']=='investigate' and x['turn']==3 for x in e.events)
+
+
+def test_investigation_rejects_living_target_and_duplicate_leader_actions():
+    e,_=world();e.run_turn()
+    assert e.hierarchy.validate_action('A',{'type':'investigate','target':'B'})
+    for kind in ('rest','gather','attack','build'):
+        act={'type':kind,'resource':'berry','weapon':'bare','target':'B','kind':'berry'}
+        assert e.hierarchy.validate_action('A',act)
+    obs=e.hierarchy.observation('A','leader_decision')
+    d=mock_response('leader_decision',obs)
+    entry=copy.deepcopy(d['orders'][0]);entry.update(agent='A');entry['action'].update(type='investigate',target='B')
+    d['orders'] += [entry,copy.deepcopy(entry)]
+    assert any('중복' in x['reason'] for x in e.hierarchy.validate_decision(d))
+
+
+def test_leader_can_confirm_animal_species_only_after_investigation():
+    e,_=world();e.run_turn();w=e.world
+    w.agents['J'].hp=60
+    e.cfg['encounter_rate']=1;e.cfg['encounter_bands']=[{'from':1,'to':60,'ratio':[0,0,100]}]
+    e.x_gather(w.agents['J'],{'type':'gather','resource':'wood','weapon':'bare'})
+    assert not w.agents['J'].alive and w.agents['J'].death_cause=='animal'
+    e.cfg['encounter_rate']=0
+    assert not any(n.get('kind')=='investigation' for n in e.notices['A'])
+    e.x_investigate(w.agents['A'],{'type':'investigate','target':'J'})
+    notice=next(n for n in e.notices['A'] if n.get('kind')=='investigation')
+    assert notice['info']['animal']=='bear' and notice['info']['cause']=='animal'
+    assert not any(n.get('kind')=='investigation' for n in e.notices['B'])
+    from aiworld24.view import build_records
+    e.run_turn();build_records(e.events)
+    assert 'bear' in e.planner.bots['A'].mem.render_organization(w.day)
+
+
+def bear_world(members=('H',),hp=100):
+    e,rt=world();old=e.hierarchy.ask
+    e.cfg['encounter_rate']=1;e.cfg['encounter_bands']=[{'from':1,'to':60,'ratio':[0,0,100]}]
+    e.cfg['coop_bonus']=0;e.cfg['defeat']['bear']={'bare':0,'wood':0,'stone':0}
+    for i in members:e.world.agents[i].hp=hp
+    def ask(aid,stage,payload=None):
+        result=old(aid,stage,payload)
+        if stage=='leader_decision' and e.world.turn==1:
+            for row in result['orders']:
+                row['action'].update(type='gather' if row['agent'] in members else 'wait',resource='wood',weapon='bare')
+            if len(members)>1:result['groups']=[{'members':list(members),'resource':'wood'}]
+        return result
+    e.hierarchy.ask=ask;e.run_turn()
+    return e,rt
+
+
+def test_leader_receives_confirmed_wildlife_damage_in_next_decision_without_inventory_leak():
+    from aiworld24.llm_mock import _json_after
+    e,_=bear_world()
+    report=e.hierarchy.last_wildlife_report
+    event=report['events'][0];victim=event['victims'][0]
+    assert event['animal']=='bear' and event['defeated'] is False
+    assert victim=={'agent':'H','damage':60,'hp_after_encounter':40,'alive_after_encounter':True,
+                    'turn_end_hp':40,'turn_end_alive':True}
+    assert len([n for n in e.notices['A'] if n['kind']=='leader_wildlife_report'])==1
+    assert not any(n['kind']=='leader_wildlife_report' for n in e.notices['B'])
+    e.hierarchy.report_wildlife()  # Repeated export does not duplicate the report.
+    assert len([n for n in e.notices['A'] if n['kind']=='leader_wildlife_report'])==1
+    e.cfg['encounter_rate']=0;e.run_turn()
+    prompt=next(p for p in e.prompts if p['turn']==2 and p['tag']=='organization_leader_decision')
+    obs=_json_after(prompt['user'],'ORGANIZATION OBSERVATION (JSON):\n')
+    assert obs['last_turn_wildlife_report']==report
+    assert 'p_defeat' not in str(report) and 'inventory' not in str(report)
+    assert 'inv' not in next(a for a in obs['others'] if a['id']=='H')
+    assert len([m for m in e.planner.bots['A'].mem.entries if m.get('organization_topic')=='wildlife_report'])==1
+
+
+def test_group_report_has_one_encounter_with_all_members_and_survives_checkpoint():
+    e,rt=bear_world(('H','I'))
+    report=e.hierarchy.last_wildlife_report
+    assert len(report['events'])==1 and report['events'][0]['group']
+    assert {v['agent']:v['damage'] for v in report['events'][0]['victims']}=={'H':30,'I':30}
+    e.cfg['encounter_rate']=0
+    data=capture(e,rt,'mock');resumed=restore(json.loads(json.dumps(data)),Runtime(MockBackend(0)))
+    assert resumed.hierarchy.last_wildlife_report==report
+    e.run_turn();resumed.run_turn()
+    assert e.snapshot()==resumed.snapshot()
+    assert resumed.hierarchy.last_wildlife_report=={'turn':2,'events':[]}
+
+
+def test_fatal_encounter_is_reported_even_when_victim_cannot_send_a_personal_report():
+    e,_=bear_world(hp=60)
+    assert not e.world.agents['H'].alive
+    victim=e.hierarchy.last_wildlife_report['events'][0]['victims'][0]
+    assert victim['agent']=='H' and victim['damage']==60
+    assert not victim['alive_after_encounter'] and not victim['turn_end_alive']
+    assert not any(n['kind']=='encounter' for n in e.notices['H'])
+    assert any(n['kind']=='leader_wildlife_report' for n in e.notices['A'])
+    from aiworld24.view import build_records
+    records=build_records(e.events)
+    assert any('리더 야생동물 보고' in line['text'] for r in records if r['kind']=='turn' for line in r['wrapup'])

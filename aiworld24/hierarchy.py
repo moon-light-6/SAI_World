@@ -8,12 +8,12 @@ from collections import Counter
 from .state import ALL_KINDS, FOOD_KINDS, WEAPONS
 from .llm_backends import PolicyError
 
-VERSION = 'hierarchy-v3'
+VERSION = 'hierarchy-v5'
 DEPARTMENTS = ('berry', 'fish', 'water', 'materials')
 ROLE_IDS = {'leader': 'SP10', 'berry': 'SP11', 'fish': 'SP12', 'water': 'SP13', 'materials': 'SP14', 'worker': 'SP15'}
 DEFAULTS = {'enabled': True, 'leader': 'A', 'condition': 'custom', 'risk_hp': 50,
-            'query_rounds': 1, 'report_tokens': 1024, 'chief_tokens': 2048,
-            'leader_tokens': 4096, 'query_tokens': 512, 'version': VERSION,
+            'query_rounds': 1, 'report_tokens': 2048, 'chief_tokens': 2048,
+            'leader_tokens': 8192, 'query_tokens': 512, 'version': VERSION,
             'memory_policy':'compact-v1','decision_memory_chars':8000}
 COMMON = '''당신은 제한된 자원의 무인도 조직 구성원입니다. 실험은 하루 2턴, 30일 60턴입니다.
 매일 마지막에 개인 식량 2개와 물 2개를 소비하며 부족한 식량은 개당 HP 10, 물은 15를 잃습니다.
@@ -51,7 +51,10 @@ CHIEF_COMMON = '''반장은 소속 일꾼의 보고를 취합하고 본인의 �
 ROLE_PROMPTS['SP10'] += '''\n개인 여유 자원의 반납(source=주민 ID,target=warehouse) 후 같은 계획에서 다른 주민에게 재지급할 수 있습니다.
 transfers 배열 순서대로 검증합니다. 재고는 보고와 질문으로 파악하고 실제로 확인하지 않은 수량을 확정하지 마십시오.
 시설 담당자·현재 상태·단계별 비용은 facility_responsibilities에서 확인하십시오. 자재 반장은 자재 확보, 해당 시설 반장은 건설을 맡습니다.
-자신은 orders 대상이 아니며 휴식·채집 명령을 내리지 않습니다. 매 턴 지휘를 계속하고 자신의 식량·물도 분배하십시오.
+자신에게는 orders에서 사망자 조사(investigate)만 선택적으로 지시할 수 있으며 휴식·채집은 할 수 없습니다. 매 턴 지휘를 계속하고 자신의 식량·물도 분배하십시오.
+조사는 턴당 사망자 한 명을 대상으로 하며 지휘·분배와 병행합니다. 행동 단계에서 확인한 사망 원인·가해자·사망 당시 소지품은 다음 의사결정부터 활용할 수 있습니다.
+시스템이 이미 통지한 야생동물 피해 외의 사망 원인은 조사 전에는 확정하지 말고, 확인 결과를 이후 분배·무기·동행·휴식 판단에 참고하십시오. 조사는 자율 선택이며 결과로 자동 행동을 변경하지 않습니다.
+매 턴 종료 시 시스템의 야생동물 피해 보고를 받습니다. 다음 턴 last_turn_wildlife_report에서 피해자·동물·피해량·조우 직후 및 턴 종료 상태를 확인하고, 휴식·무기 제작/지급·동행 등 대안을 자율적으로 비교하십시오.
 계획이 거절되면 사유를 검토해 같은 턴 한 번 수정할 수 있습니다. 시스템은 담당자를 자동 변경하거나 자원을 자동 배분하지 않습니다.'''
 COMMON += '''\n생존 판단에서 현재 부족뿐 아니라 향후 야생동물 피해도 고려할 수 있습니다.
 휴식은 회복 수단이며, 반장의 무기 제작·리더의 지급·행동 시 실제 사용, 일반 채집 동행은 예방 대안입니다.
@@ -142,6 +145,9 @@ class Hierarchy:
         self.reports, self.orders, self.groups = {}, {}, []
         self.actions = {}
         self.appointed = False
+        self.wildlife_turn = 0
+        self.wildlife_events = []
+        self.last_wildlife_report = None
         self.sync_roles()
         # Move the existing inventories, preserving food lots and their remaining lifetime.
         wh = eng.world.warehouse
@@ -196,7 +202,10 @@ class Hierarchy:
                        '2-6 residents gather the same resource together, with existing reward negotiation'],
             'limits':'Exact wildlife probabilities remain hidden. Facilities are solo actions; no automatic grouping or crafting.'}
         if aid==self.leader:
-            obs['actions']={}
+            dead=[a.id for a in eng.world.agents.values() if not a.alive]
+            obs['actions']={'investigate':{'target':dead}} if dead else {}
+            report=self.last_wildlife_report
+            obs['last_turn_wildlife_report']=copy.deepcopy(report) if report and report['turn']==eng.world.turn-1 else None
         eng.views.append({'turn':eng.world.turn,'agent':aid,'stage':stage,'obs':copy.deepcopy(obs)})
         return obs
 
@@ -305,7 +314,7 @@ class Hierarchy:
         for entry in entries:
             aid=entry['agent']
             if aid in self.orders or duplicates[aid]!=1: continue
-            if aid not in eng.world.agents or aid==self.leader or not eng.world.agents[aid].alive:
+            if aid not in eng.world.agents or not eng.world.agents[aid].alive:
                 eng.emit('command_invalid',agent=aid,reason='명령 대상이 아님');continue
             act=P.to_action(entry['action'],aid)
             error=self.validate_action(aid,act)
@@ -313,7 +322,7 @@ class Hierarchy:
                 eng.emit('command_invalid',agent=aid,reason=error,action=act);continue
             self.orders[aid]=act
         for a in eng.world.alive_agents():
-            if a.id==self.leader: continue
+            if a.id==self.leader and a.id not in self.orders: continue
             fallback=a.id not in self.orders
             if duplicates[a.id]==0:eng.emit('command_invalid',agent=a.id,reason='이번 턴 주요 행동 명령 누락')
             act=self.orders.setdefault(a.id,{'type':'wait'})
@@ -361,8 +370,8 @@ class Hierarchy:
             for row in decision.get('orders',[]):
                 aid=row['agent']
                 if counts[aid]!=1:reject('order','동일 주민에게 중복 명령',aid);continue
-                if aid not in eng.world.agents or aid==self.leader or not eng.world.agents[aid].alive:
-                    reject('order','생존 비리더만 행동 대상입니다. 리더는 지휘·분배를 계속하며 휴식하지 않습니다.',aid);continue
+                if aid not in eng.world.agents or not eng.world.agents[aid].alive:
+                    reject('order','생존 주민만 행동 대상입니다.',aid);continue
                 action=P.to_action(row['action'],aid);error=self.validate_action(aid,action)
                 if error:reject('order',error,aid)
                 else:orders[aid]=action
@@ -383,6 +392,11 @@ class Hierarchy:
         err=self.eng.validate_plan(aid,act)
         if err:return err
         t=act['type'];chief=aid in self.chiefs.values();dept=self.departments.get(aid)
+        if aid==self.leader:
+            if t!='investigate':return '리더는 지휘·분배를 계속하며 사망자 조사만 선택할 수 있습니다. 휴식·생산은 불가합니다.'
+            target=self.eng.world.agents.get(act.get('target'))
+            if target is None or target.alive:return '리더의 조사는 이미 사망한 주민만 대상으로 합니다.'
+            return None
         if t=='storage': return '창고는 행동 전 리더 분배 단계에서만 이용 가능'
         if t in ('build','craft') and not chief:return '건설·제작은 반장만 가능'
         if t=='build':
@@ -462,8 +476,36 @@ class Hierarchy:
                           avoidable_food=bool(r['food_short'] and stock.food_total()>=r['food_short']),
                           avoidable_water=bool(r['water_short'] and stock.amount('water')>=r['water_short']))
 
+    def record_wildlife(self, encounter, activity, group=False):
+        """Only actual encounter outcomes; never expose hidden probabilities or inventories."""
+        if self.settings['version'] in ('hierarchy-v1','hierarchy-v2','hierarchy-v3','hierarchy-v4'):return
+        if self.wildlife_turn!=self.eng.world.turn:
+            self.wildlife_turn=self.eng.world.turn;self.wildlife_events=[]
+        w=self.eng.world
+        self.wildlife_events.append({'animal':encounter['animal'],'defeated':bool(encounter['defeated']),
+            'activity':activity,'group':bool(group),'victims':[
+                {'agent':i,'damage':0 if encounter['defeated'] else encounter['damage_each'],
+                 'hp_after_encounter':w.agents[i].hp,'alive_after_encounter':w.agents[i].alive}
+                for i in encounter['members']]})
+
+    def report_wildlife(self):
+        w=self.eng.world
+        if self.settings['version'] in ('hierarchy-v1','hierarchy-v2','hierarchy-v3','hierarchy-v4'):return
+        if self.last_wildlife_report and self.last_wildlife_report['turn']==w.turn:return
+        events=copy.deepcopy(self.wildlife_events) if self.wildlife_turn==w.turn else []
+        for event in events:
+            for victim in event['victims']:
+                a=w.agents[victim['agent']]
+                victim.update(turn_end_hp=a.hp,turn_end_alive=a.alive)
+        report={'turn':w.turn,'events':events}
+        self.last_wildlife_report=report
+        if events and w.agents[self.leader].alive:
+            self.eng.notify(self.leader,'이번 턴 야생동물 결과를 확인하십시오.',kind='leader_wildlife_report',report=report)
+            self.eng.emit('leader_wildlife_report',agent=self.leader,report=report)
+
     def save(self):
-        return {k:copy.deepcopy(getattr(self,k)) for k in ('chiefs','departments','reports','orders','groups','appointed')}
+        return {k:copy.deepcopy(getattr(self,k)) for k in ('chiefs','departments','reports','orders','groups','appointed',
+                'wildlife_turn','wildlife_events','last_wildlife_report')}
 
     def restore(self,data):
         for k,v in data.items():setattr(self,k,copy.deepcopy(v))
@@ -565,6 +607,7 @@ def metrics(eng):
         'final_validation_errors':sum(len(e['errors']) for e in events if e['type']=='organization_validation' and e['phase']=='final'),
         'plan_repair_rounds':sum(e['type']=='organization_message' and e['stage']=='leader_repair' for e in events),
         'support_orders':sum(e['type']=='organization_order' and e.get('support_assignment',False) for e in events),
+        'leader_investigations':sum(e['type']=='investigate' and e['agent']==eng.hierarchy.leader for e in events),
         'returned_to_warehouse':dict(sum((Counter(e['items']) for e in events if e['type']=='organization_transfer' and e['target']=='warehouse'),Counter())),
         'chief_successions':sum(e['type']=='chief_succession' for e in events),
         'warehouse_production':sum(e['warehouse'] for e in events if e['type']=='production_split'),

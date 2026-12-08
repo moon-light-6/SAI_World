@@ -125,7 +125,7 @@ class RecordBuilder:
         t = e["type"]
         organization_events={'organization_message','organization_order','distribution_plan','distribution_invalid',
             'organization_transfer','production_split','chief_appointments','chief_succession','chief_vacancy',
-            'department_assignment','chief_dispatch','command_invalid','organization_daily_audit','organization_validation'}
+            'department_assignment','chief_dispatch','command_invalid','organization_daily_audit','organization_validation','leader_wildlife_report'}
         if t in organization_events and self.cur is not None:
             self.cur.setdefault('organization_events',[]).append(dict(e))
             dept={'berry':'열매','fish':'어업','water':'식수','materials':'자재'}
@@ -140,6 +140,11 @@ class RecordBuilder:
             elif t=='chief_succession':text=f"{dept.get(e['department'],e['department'])} 반장 승계: {e['previous']} → {e['agent']}"
             elif t=='department_assignment':text=f"{e['agent']} 소속 배정: {dept.get(e['department'],e['department'])}"
             elif t=='distribution_plan':text='리더 일괄 분배 계획 확정'
+            elif t=='leader_wildlife_report':
+                text='리더 야생동물 보고: '+' / '.join(
+                    f"{ANIMAL.get(x['animal'],x['animal'])} "+('퇴치 성공' if x['defeated'] else '퇴치 실패')+' · '+
+                    ', '.join(f"{v['agent']} 피해 {v['damage']}, 종료 HP {v['turn_end_hp']}"+(' 사망' if not v['turn_end_alive'] else '') for v in x['victims'])
+                    for x in e['report']['events'])
             elif t=='organization_validation':text=('최초' if e['phase']=='initial' else '수정 후')+f" 계획 검증: 오류 {len(e['errors'])}건"+(' · '+' / '.join(x['reason'] for x in e['errors']) if e['errors'] else '')
             elif t=='organization_daily_audit':text=f"{e['agent']} 소비 부족 점검: 식량 {e['food_short']} / 식수 {e['water_short']}"
             else:text=str(e.get('reason') or t)
@@ -232,12 +237,16 @@ class RecordBuilder:
             cur["selections"] = dict(e["choices"])
         elif t == "group_formed":
             g = e["group"]
+            # Leader-commanded groups have no resident proposal to mark. This
+            # also supports already-saved hierarchy logs without proposal_id.
+            proposal_id = g.get("proposal_id")
             self.groups[g["id"]] = list(g["participants"])
-            cur["groups"].append({"id": g["id"], "proposal": g["proposal_id"], "proposer": g["proposer"],
+            cur["groups"].append({"id": g["id"], "proposal": proposal_id, "proposer": g["proposer"],
                                   "participants": list(g["participants"]), "action": g["action"],
                                   "label": action_label(g["action"], nm), "weapons": g["weapons"],
                                   "status": "FORMED", "allocation": None, "cancel_reason": None, "result": None})
-            self._mark(g["proposal_id"], "FORMED")
+            if proposal_id is not None:
+                self._mark(proposal_id, "FORMED")
             self._push(self._line(t, f"👥 동행 성립 {g['id']}: {self.nms(g['participants'])} — "
                                   f"{action_label(g['action'], nm)} (제안자 {nm(g['proposer'])})", "good",
                                   g["participants"], {"group": g}))
@@ -444,6 +453,7 @@ class RecordBuilder:
             return f"🔎 {nm(a)} 현황 조사({SURVEY_FOCUS.get(e['focus'], e['focus'])})", "", [a]
         if t == "investigate":
             cause = CAUSE.get(e.get("cause"), e.get("cause") or "알 수 없음")
+            if e.get('animal') in ANIMAL:cause+=f"({ANIMAL[e['animal']]})"
             by = f", 가해자 {nm(e['killer'])}" if e.get("killer") else ""
             bag = e.get("belongings") or {}
             items = ", ".join(f"{RES.get(k, k)} {v}" for k, v in bag.items() if k in ("berry", "fish", "water", "wood", "stone") and v)
