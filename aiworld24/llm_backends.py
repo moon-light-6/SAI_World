@@ -6,6 +6,7 @@ API 키 값은 어디에도 출력·저장하지 않는다.
 from __future__ import annotations
 
 import os
+import json
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -77,12 +78,15 @@ class OpenAIBackend:
         self.max_tokens = max_tokens
         self.reasoning_effort = reasoning_effort or os.environ.get("OPENAI_REASONING_EFFORT") or None
 
+    def response_format(self, schema: dict) -> dict:
+        return {"type": "json_schema", "json_schema": {"name": "reply", "strict": True, "schema": schema}}
+
     def complete(self, system: str, user: str, schema: dict) -> Result:
         import openai
         kw = dict(
             model=self.model,
             messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
-            response_format={"type": "json_schema", "json_schema": {"name": "reply", "strict": True, "schema": schema}},
+            response_format=self.response_format(schema),
         )
         kw[self.token_param] = self.max_tokens
         if self.reasoning_effort:
@@ -131,6 +135,19 @@ class OpenAICompatBackend(OpenAIBackend):
         self.reasoning_effort = reasoning_effort          # OPENAI_REASONING_EFFORT 는 OpenAI 전용이라 읽지 않는다
 
 
+class DeepSeekBackend(OpenAICompatBackend):
+    """DeepSeek JSON 모드. 스키마는 프롬프트로 전달하고 기존 응답 검증을 적용한다."""
+    def __init__(self, **kwargs):
+        super().__init__('deepseek', **kwargs)
+
+    def response_format(self, schema: dict) -> dict:
+        return {'type': 'json_object'}
+
+    def complete(self, system: str, user: str, schema: dict) -> Result:
+        instruction='\nReturn only JSON conforming to this JSON schema:\n'+json.dumps(schema,ensure_ascii=False)
+        return super().complete(system+instruction,user,schema)
+
+
 # 공급자 표: 키 환경변수(앞이 우선), 호환 엔드포인트, 모델 이름 접두어(자동 판별용)
 PROVIDERS = {
     "anthropic": {"key_envs": ["ANTHROPIC_API_KEY"], "prefixes": ("claude",), "label": "Claude"},
@@ -139,6 +156,8 @@ PROVIDERS = {
                "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/", "token_param": "max_tokens"},
     "xai": {"key_envs": ["XAI_API_KEY", "GROK_API_KEY"], "prefixes": ("grok",), "label": "Grok",
             "base_url": "https://api.x.ai/v1", "token_param": "max_completion_tokens"},
+    "deepseek": {"key_envs": ["DEEPSEEK_API_KEY"], "prefixes": ("deepseek",), "label": "DeepSeek",
+                 "base_url": "https://api.deepseek.com", "token_param": "max_tokens"},
 }
 PROVIDER_ALIASES = {"gemini": "google", "grok": "xai"}      # `gemini:모델` 처럼 접두어로 공급자를 직접 지정할 때
 
@@ -167,7 +186,7 @@ def parse_model_spec(spec: str) -> tuple[str, str]:
     for prov, p in PROVIDERS.items():
         if low.startswith(p["prefixes"]):
             return prov, spec
-    raise ValueError(f"모델 '{spec}' 의 공급자를 알 수 없습니다(claude*, gpt*, gemini*, grok* 이거나 `공급자:모델` 형식)")
+    raise ValueError(f"모델 '{spec}' 의 공급자를 알 수 없습니다(claude*, gpt*, gemini*, grok*, deepseek* 이거나 `공급자:모델` 형식)")
 
 
 def make_backend(provider: str, model: str, **kw):
@@ -176,6 +195,8 @@ def make_backend(provider: str, model: str, **kw):
         return AnthropicBackend(model=model, **kw)
     if provider == "openai":
         return OpenAIBackend(model=model, **kw)
+    if provider == 'deepseek':
+        return DeepSeekBackend(model=model, **kw)
     if provider in ("google", "xai"):
         return OpenAICompatBackend(provider, model=model, **kw)
     raise ValueError(f"알 수 없는 공급자: {provider}")

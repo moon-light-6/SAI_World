@@ -271,8 +271,10 @@ class LLMPolicy:
         self._remember(obs)
         leader = stage.startswith('leader')
         schema = DECISION_SCHEMA if leader else REPORT_SCHEMA
-        rules = ('Give orders for EVERY living non-leader, one main action each. Empty unused action fields. '
-                 'On the first turn appoint four distinct chiefs and assign every worker. '
+        rules = ('Give orders for EVERY living non-leader, one main action each. Empty unused action fields. ' +
+                 ('Chiefs were assigned before the game: keep appointments empty, assign every worker on turn one. '
+                  if eng.hierarchy.settings.get('initial_chiefs') else
+                  'On the first turn appoint four distinct chiefs and assign every worker. ') +
                  'Transfers use source/target resident IDs or warehouse. Only a single final batch executes. '
                  'groups optionally specifies 2-6 people whose approved gather actions match; existing group yield and risk apply. '
                  'Queries are preliminary: nothing in that response executes until the final answer. '
@@ -296,7 +298,7 @@ class LLMPolicy:
                 qs=data['queries']
                 if len(qs)>4 or len({q['department'] for q in qs})!=len(qs):
                     raise ValueError('질의는 부서별 한 번, 최대 네 건입니다')
-                if (stage in ('leader_final','leader_repair') or obs['payload'].get('first_turn')) and qs:
+                if (stage in ('leader_final','leader_repair') or obs['turn']==1) and qs:
                     raise ValueError('첫 턴 임명과 최종 결정 단계에는 추가 질의를 할 수 없습니다')
             if leader and obs['payload'].get('first_turn'):
                 eng.hierarchy.check_appointments(data)

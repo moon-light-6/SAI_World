@@ -321,7 +321,7 @@ def load_legacy_mixed(directory):
     # v2->v3 only changes decision inputs/memory, not physical resolution. Replay
     # recorded choices with the original public observation schema and rule label.
     historical = meta.get("hierarchy_settings", {}).get("version")
-    if eng.hierarchy and historical in ("hierarchy-v2", "hierarchy-v3", "hierarchy-v4"):
+    if eng.hierarchy and historical in ("hierarchy-v2", "hierarchy-v3", "hierarchy-v4", "hierarchy-v5", "hierarchy-v6"):
         eng.events[0]["rule_version"] = meta["rule_version"]
         eng.cfg["rule_version"] = meta["rule_version"]
         eng.cfg["hierarchy"]["version"] = historical
@@ -331,7 +331,7 @@ def load_legacy_mixed(directory):
             obs = original_observation(*args, **kwargs)
             if historical=='hierarchy-v2':
                 obs.pop('safety_briefing',None);eng.views[-1]['obs'].pop('safety_briefing',None)
-            if obs['you']['id']==eng.hierarchy.leader:
+            if obs['you']['id']==eng.hierarchy.leader and historical in ('hierarchy-v2','hierarchy-v3','hierarchy-v4'):
                 obs.pop('last_turn_wildlife_report',None);eng.views[-1]['obs'].pop('last_turn_wildlife_report',None)
                 if historical in ('hierarchy-v2','hierarchy-v3'):
                     obs['actions']={};eng.views[-1]['obs']['actions']={}

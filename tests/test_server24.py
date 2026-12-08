@@ -15,7 +15,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(srv, "LOGS", tmp_path / "logs")
     monkeypatch.setenv("max_count", "6")
     srv.HUB.run, srv.HUB.seq = None, 0
-    for k in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "XAI_API_KEY", "GROK_API_KEY"):
+    for k in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "XAI_API_KEY", "GROK_API_KEY", "DEEPSEEK_API_KEY"):
         monkeypatch.delenv(k, raising=False)
     for k in ("MAX_TOKENS_TOTAL", "MAX_COST_USD", "max_tokens_total", "max_cost_usd"):
         monkeypatch.delenv(k, raising=False)
@@ -102,7 +102,7 @@ def test_health_and_meta_never_leak_key_values(client, monkeypatch):
     r = client.get("/api/v1/meta")
     m = r.json()
     assert "sk-super-secret" not in r.text
-    assert m["keys"] == {"openai": True, "anthropic": False, "google": False, "xai": False}
+    assert m["keys"] == {"openai": True, "anthropic": False, "google": False, "xai": False, "deepseek": False}
     assert m["models"]["openai"] == "gpt-test"
     assert {x["id"] for x in m["modes"]} == {"bots", "mock", "openai", "anthropic", "llm"}
     assert {x["id"] for x in m["facility_rules"]} == {"v1", "v2"} and m["limits"]["max_turns"] == 60

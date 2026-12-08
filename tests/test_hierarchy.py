@@ -17,7 +17,9 @@ from test_regression_integration import server
 
 def world(n=10,seed=1203,overrides=None):
     ids=list('ABCDEFGHIJKLMNOPQRSTUVWXYZ')[:n]
-    cfg=load_config({'num_agents':n,'agent_ids':ids,'agent_names':ids,'encounter_rate':0,**(overrides or {})})
+    # 실험용 로컬 피해량 변경과 독립적으로 기존 검증 시나리오의 피해를 고정한다.
+    cfg=load_config({'num_agents':n,'agent_ids':ids,'agent_names':ids,'encounter_rate':0,
+                     'animal_damage':{'snake':10,'boar':35,'bear':60},**(overrides or {})})
     configure(cfg)
     rt=Runtime(MockBackend(seed))
     eng=Engine(cfg,make_llm_team(ids,{i:rt for i in ids}),seed)

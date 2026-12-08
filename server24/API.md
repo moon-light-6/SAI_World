@@ -123,3 +123,25 @@ Usage = { calls, input, output, reasoning, cost, seconds, by_agent:{id:{calls,in
    `run_start` 가 없는 예전 로그는 `replayable:false` 이며 불러올 수 없다.
 
 이어하기 본문의 선택적 `output_limits`는 `{report_tokens, chief_tokens, leader_tokens}`이며 각 256~8192 정수다. 웹은 화면에 표시된 값(기본 2048/2048/8192)을 전달한다. 생략하면 원본 저장 설정을 유지하며, 지정해도 원본 체크포인트는 수정하지 않는다.
+
+## 수직사회 시작 전 임명 (hierarchy-v6)
+
+현재 기본값은 아래 hierarchy-v7 고정 구성이며, 이 절의 임의 임명 형식은 organization_condition: custom 또는 구형 조건을 명시한 경우의 호환 계약이다.
+
+`POST /api/v1/runs`의 `society_mode: "hierarchy"`에서 `leader_id`와 `initial_chiefs`를 사용한다.
+
+```json
+{"mode":"mock","society_mode":"hierarchy","organization_condition":"custom","ordinary_agents":10,"leader_id":"A","initial_chiefs":{"berry":"B","fish":"C","water":"D","materials":"E"},"turns":60}
+```
+
+`initial_chiefs`는 네 부서를 빠짐없이 지정하고, 리더를 제외한 서로 다른 참여자만 사용할 수 있다. 중복·누락·존재하지 않는 주민은 시작 전에 거절한다. 생략하면 리더 외 이름순 첫 네 명을 배정한다. 첫 턴부터 반장 역할·프롬프트를 적용하며 리더 결정의 appointments는 비워야 한다. 첫 턴 일꾼 소속 지정은 리더가 결정한다. 회귀는 원본 초기 임명을 유지하고, 이어하기는 사망 후 승계까지 포함한 저장된 현재 조직을 복원한다.
+
+## 고정 역할·모델 구성 (hierarchy-v7)
+
+새 수직사회 요청의 organization_condition 기본값은 fixed_roles다. leader_id는 A, initial_chiefs는 berry:B / fish:C / water:D / materials:E만 허용한다. 생략하면 해당 고정 값을 사용한다. B=gpt-6-luna, C=claude-haiku-5-5, D=gemini-3.1-flash-lite, E=deepseek-flash, F 이후=gpt-6-luna로 배정한다.
+
+```json
+{"mode":"mock","society_mode":"hierarchy","ordinary_agents":10,"leader_model":"deepseek-flash","turns":60}
+```
+
+leader_model은 gpt-6-luna / claude-haiku-5-5 / gemini-3.1-flash-lite / deepseek-flash 중 하나이며 기본은 gpt-6-luna다. 메타 응답의 hierarchy.leader_models, fixed_chiefs, chief_models, worker_model로 UI에 표시한다. 실제 실행은 mode:llm, confirm_paid:true 및 네 공급자 키가 필요하다. 실행 기록의 agent_models와 config.hierarchy.leader_model에 모델을 보존한다. 회귀·이어하기에서는 현재 화면의 선택보다 원본 모델 배정이 우선한다.

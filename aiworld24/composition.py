@@ -123,7 +123,7 @@ def check_entries(entries: list[dict], num_agents: int, env=None) -> str | None:
     for n, e in enumerate(entries, 1):
         prov, model, cnt = e.get("provider"), (e.get("model") or "").strip(), e.get("count", 0)
         if prov not in PROVIDERS:
-            return f"{n}번째 모델의 공급자가 올바르지 않습니다(claude/gpt/gemini/grok 중 선택)"
+            return f"{n}번째 모델의 공급자가 올바르지 않습니다(claude/gpt/gemini/grok/deepseek 중 선택)"
         if not isinstance(cnt, int) or isinstance(cnt, bool) or cnt < 0:
             return f"{n}번째 모델의 개수가 올바르지 않습니다"
         if cnt == 0:

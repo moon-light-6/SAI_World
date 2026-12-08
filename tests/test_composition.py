@@ -496,14 +496,14 @@ def test_assign_entries_fills_agents_in_row_order_and_skips_zero_rows():
 
 def test_public_view_lists_providers_with_key_status_and_env_rows():
     v = comp.public_view(good(), 6, env(GEMINI_API_KEY=""))
-    assert [p["id"] for p in v["providers"]] == ["anthropic", "openai", "google", "xai"]
-    assert {p["id"]: p["key_ok"] for p in v["providers"]} == {"anthropic": True, "openai": True, "google": False, "xai": True}
+    assert [p["id"] for p in v["providers"]] == ["anthropic", "openai", "google", "xai", "deepseek"]
+    assert {p["id"]: p["key_ok"] for p in v["providers"]} == {"anthropic": True, "openai": True, "google": False, "xai": True, "deepseek": False}
     assert v["entries"][0] == E("anthropic", "claude-haiku-5-5", 3)
 
 
 def test_meta_has_provider_list_and_editable_initial_rows(client):
     c = client.get("/api/v1/meta").json()["composition"]
-    assert [p["id"] for p in c["providers"]] == ["anthropic", "openai", "google", "xai"]
+    assert [p["id"] for p in c["providers"]] == ["anthropic", "openai", "google", "xai", "deepseek"]
     assert c["entries"] == [E("anthropic", "claude-haiku-5-5", 3), E("google", "gemini-2.5-flash", 3)]
 
 

@@ -37,6 +37,7 @@ from aiworld24.engine import Engine  # noqa: E402
 from aiworld24.llm import Runtime, make_llm_team  # noqa: E402
 from aiworld24.llm_backends import AnthropicBackend, OpenAIBackend, PolicyError, load_env, make_backend  # noqa: E402
 from aiworld24.llm_mock import MockBackend  # noqa: E402
+from aiworld24.hierarchy_models import LEADER_MODELS, FIXED_CHIEFS, CHIEF_MODELS, WORKER_MODEL, fixed_assignment
 from aiworld24.runlog import export_run  # noqa: E402
 from aiworld24.state import ALL_KINDS  # noqa: E402
 from aiworld24.special_agents import MAX_RESIDENTS, SPECIAL_AGENT_CATALOG, roles_from_config, web_population  # noqa: E402
@@ -160,7 +161,7 @@ HUB = Hub()
 
 class ModelEntry(BaseModel):
     """llm 모드의 구성 한 줄: 공급자를 고르고 모델 이름을 직접 입력, 그 모델을 쓸 에이전트 수."""
-    provider: Literal["anthropic", "openai", "google", "xai"]
+    provider: Literal["anthropic", "openai", "google", "xai", "deepseek"]
     model: str = Field("", max_length=80)
     count: int = Field(0, ge=0, le=26)
 
@@ -186,7 +187,9 @@ class HierarchySettings(BaseModel):
 class StartReq(BaseModel):
     society_mode: Literal['free','hierarchy'] = 'free'
     leader_id: str = 'A'
-    organization_condition: Literal['custom','gpt_all','claude_all','gpt_leader','claude_leader','half_gpt','half_claude'] = 'custom'
+    initial_chiefs: dict[Literal['berry','fish','water','materials'], str] | None = None
+    organization_condition: Literal['fixed_roles','custom','gpt_all','claude_all','gpt_leader','claude_leader','half_gpt','half_claude'] = 'fixed_roles'
+    leader_model: Literal['gpt-6-luna','claude-haiku-5-5','gemini-3.1-flash-lite','deepseek-flash'] = 'gpt-6-luna'
     hierarchy_settings: HierarchySettings = Field(default_factory=HierarchySettings)
     gpt_model: str | None = Field(None,max_length=80,pattern=r'^[A-Za-z0-9._:/\-]+$')
     claude_model: str | None = Field(None,max_length=80,pattern=r'^[A-Za-z0-9._:/\-]+$')
@@ -574,6 +577,9 @@ def health():
 
 def _hierarchy_assignment(req,setup):
     ids=agent_ids(setup);leader=setup['hierarchy']['leader'];condition=req.organization_condition
+    if condition == 'fixed_roles':
+        try:return fixed_assignment(ids, req.leader_model)
+        except ValueError as error:raise HTTPException(400,str(error)) from error
     others=[i for i in ids if i!=leader]
     if condition.startswith('half_') and len(ids)%2:
         raise HTTPException(400,'절반 혼합 조건은 짝수 인원이 필요합니다')
@@ -606,8 +612,10 @@ def meta():
         "composition": comp.public_view(comp.read_composition(), agents["num_agents"]),
         "num_agents": agents["num_agents"],
         "hierarchy": {'min_agents':5,'max_agents':26,'defaults':HierarchySettings().model_dump(),
+                      'leader_models':[{'model':model,'provider':provider} for model,provider in LEADER_MODELS.items()],
+                      'fixed_chiefs':dict(FIXED_CHIEFS),'chief_models':dict(CHIEF_MODELS),'worker_model':WORKER_MODEL,
                       'roles':[{'id':i,'name':v['name'],'prompt':v['prompt']} for i,v in SPECIAL_AGENT_CATALOG.items() if v.get('scope')=='hierarchy'],
-                      'conditions':{'custom':'수동 모델 배정','gpt_all':'① 전원 GPT','claude_all':'② 전원 Claude',
+                      'conditions':{'fixed_roles':'고정 반장·일꾼 구성 / 리더 모델 선택','custom':'수동 모델 배정','gpt_all':'① 전원 GPT','claude_all':'② 전원 Claude',
                                     'gpt_leader':'③ 리더만 GPT','claude_leader':'④ 리더만 Claude',
                                     'half_gpt':'⑤ 반반 · 리더 GPT','half_claude':'⑥ 반반 · 리더 Claude'}},
         "population": {"base_count": 0, "max_total": MAX_RESIDENTS, "default_ordinary": 0, "default_additional": 0,
@@ -616,6 +624,7 @@ def meta():
         "keys": {"openai": bool(os.environ.get("OPENAI_API_KEY")),
                  "anthropic": bool(os.environ.get("ANTHROPIC_API_KEY")),
                  "google": bool(comp.env_first(["GEMINI_API_KEY", "GOOGLE_API_KEY"])),
+                 "deepseek": bool(comp.env_first(["DEEPSEEK_API_KEY"])),
                  "xai": bool(comp.env_first(["XAI_API_KEY", "GROK_API_KEY"]))},     # 값은 절대 내주지 않는다
         "models": {"openai": os.environ.get("OPENAI_MODEL") or OpenAIBackend.DEFAULT_MODEL, "anthropic": os.environ.get("ANTHROPIC_MODEL") or AnthropicBackend.DEFAULT_MODEL},
     }
@@ -656,7 +665,15 @@ def start(req: StartReq):
         from aiworld24.hierarchy import configure
         if req.mode=='bots':raise HTTPException(400,'리더 모드는 모의 LLM 또는 실제 LLM을 선택하세요')
         try:
-            configure(setup,req.leader_id,condition=req.organization_condition,**req.hierarchy_settings.model_dump())
+            if req.organization_condition=='fixed_roles':
+                if req.leader_id!='A':raise ValueError('새 고정 구성의 리더는 A입니다')
+                if req.initial_chiefs is not None and req.initial_chiefs!=FIXED_CHIEFS:
+                    raise ValueError('초기 반장은 열매 B·어업 C·식수 D·자재 E로 고정됩니다')
+                req=req.model_copy(update={'initial_chiefs':dict(FIXED_CHIEFS)})
+            configure(setup,req.leader_id,initial_chiefs=req.initial_chiefs,
+                      condition=req.organization_condition,
+                      **({'leader_model':req.leader_model} if req.organization_condition=='fixed_roles' else {}),
+                      **req.hierarchy_settings.model_dump())
         except ValueError as e:raise HTTPException(400,str(e)) from e
         if req.organization_condition!='custom' and req.mode!='mock':req=req.model_copy(update={'mode':'llm'})
     elif not plan and any(SPECIAL_AGENT_CATALOG.get(r,{}).get('scope')=='hierarchy' for r in (req.roles or {}).values()):

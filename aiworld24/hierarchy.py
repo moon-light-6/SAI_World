@@ -8,7 +8,7 @@ from collections import Counter
 from .state import ALL_KINDS, FOOD_KINDS, WEAPONS
 from .llm_backends import PolicyError
 
-VERSION = 'hierarchy-v5'
+VERSION = 'hierarchy-v7'
 DEPARTMENTS = ('berry', 'fish', 'water', 'materials')
 ROLE_IDS = {'leader': 'SP10', 'berry': 'SP11', 'fish': 'SP12', 'water': 'SP13', 'materials': 'SP14', 'worker': 'SP15'}
 DEFAULTS = {'enabled': True, 'leader': 'A', 'condition': 'custom', 'risk_hp': 50,
@@ -115,21 +115,46 @@ def validate_schema(value,schema):
     elif kind=='boolean' and type(value)is not bool:raise ValueError('불리언이 필요합니다')
     if 'enum' in schema and value not in schema['enum']:raise ValueError('허용되지 않은 값입니다')
 
+def starting_chiefs(ids, leader, chiefs=None):
+    """시작 전 지정한 네 반장을 검증한다. 생략 시 리더 외 이름순 첫 네 명을 사용한다."""
+    if leader not in ids:
+        raise ValueError('리더 ID가 참여자 목록에 없습니다')
+    if chiefs is None:
+        chiefs = dict(zip(DEPARTMENTS, [i for i in ids if i != leader][:4]))
+    if not isinstance(chiefs, dict) or set(chiefs) != set(DEPARTMENTS):
+        raise ValueError('열매·어업·식수·자재 반장을 모두 지정해야 합니다')
+    values = list(chiefs.values())
+    if any(not isinstance(i, str) or i not in ids or i == leader for i in values):
+        raise ValueError('반장은 리더를 제외한 참여 주민으로 지정해야 합니다')
+    if len(set(values)) != 4:
+        raise ValueError('네 부서의 반장은 서로 다른 주민이어야 합니다')
+    return {dept: chiefs[dept] for dept in DEPARTMENTS}
+
+
 def configure(cfg, leader=None, **settings):
     ids = cfg.get('agent_ids') or []
     if len(ids) < 5: raise ValueError('리더 모드는 리더 1명과 반장 4명을 위해 최소 5명이 필요합니다')
     leader = leader or ids[0]
     if leader not in ids: raise ValueError('리더 ID가 참여자 목록에 없습니다')
+    # 필드가 없는 구형 설정은 당시의 리더 임명 절차를 재생할 수 있도록 유지한다.
+    if 'initial_chiefs' in settings:
+        settings['initial_chiefs'] = starting_chiefs(ids, leader, settings['initial_chiefs'])
     cfg['hierarchy'] = {**DEFAULTS, **settings, 'leader': leader}
     cfg['experiment_mode'] = 'hierarchy'
     cfg['rule_version'] = str(cfg['rule_version']).split('+hierarchy')[0] + '+' + VERSION
     # Old special treatments stay available in free mode. Organization roles are exclusive here.
     cfg['special_agent_types'] = {i: ROLE_IDS['leader' if i == leader else 'worker'] for i in ids}
-    cfg['agent_instructions'] = {i: role_prompt(cfg['special_agent_types'][i]) for i in ids}
+    for dept, aid in settings.get('initial_chiefs', {}).items():
+        cfg['special_agent_types'][aid] = ROLE_IDS[dept]
+    cfg['agent_instructions'] = {i: role_prompt(cfg['special_agent_types'][i], settings.get('initial_chiefs')) for i in ids}
     return cfg
 
-def role_prompt(role):
-    return COMMON + '\n' + ROLE_PROMPTS[role] + ('\n' + CHIEF_COMMON if role in ('SP11','SP12','SP13','SP14') else '')
+def role_prompt(role, initial_chiefs=None):
+    text = ROLE_PROMPTS[role]
+    if role == 'SP10' and initial_chiefs:
+        text = text.replace('첫 턴에 서로 다른 주민 네 명을 열매·어업·식수·자재 반장으로 임명하고 나머지 일꾼 소속을 정하십시오.',
+                            '리더와 네 부서 반장은 연구자가 시작 전에 지정했습니다. appointments는 비우고 첫 턴에는 나머지 일꾼 소속을 정하십시오. 반장 교체는 사망 후 시스템 승계만 가능합니다.')
+    return COMMON + '\n' + text + ('\n' + CHIEF_COMMON if role in ('SP11','SP12','SP13','SP14') else '')
 
 class Hierarchy:
     def __init__(self, eng):
@@ -145,6 +170,10 @@ class Hierarchy:
         self.reports, self.orders, self.groups = {}, {}, []
         self.actions = {}
         self.appointed = False
+        if 'initial_chiefs' in self.settings:
+            self.chiefs = starting_chiefs(list(eng.world.agents), self.leader, self.settings['initial_chiefs'])
+            self.departments = {aid: dept for dept, aid in self.chiefs.items()}
+            self.appointed = True
         self.wildlife_turn = 0
         self.wildlife_events = []
         self.last_wildlife_report = None
@@ -174,7 +203,7 @@ class Hierarchy:
         for dept,aid in self.chiefs.items(): roles[aid] = ROLE_IDS[dept]
         eng.roles.update(roles)
         eng.cfg['special_agent_types'] = roles
-        eng.cfg['agent_instructions'] = {i:role_prompt(role) for i,role in roles.items()}
+        eng.cfg['agent_instructions'] = {i:role_prompt(role,self.settings.get('initial_chiefs')) for i,role in roles.items()}
 
     def state(self):
         return {'leader':self.leader, 'chiefs':dict(self.chiefs), 'departments':dict(self.departments)}
@@ -255,6 +284,8 @@ class Hierarchy:
         eng = self.eng
         self.replace_dead_chiefs()
         self.reports, self.groups = {}, []
+        if eng.world.turn == 1 and self.settings.get('initial_chiefs'):
+            eng.emit('chief_appointments', appointments=dict(self.chiefs), source='researcher')
         if eng.world.turn > 1:
             for a in eng.world.alive_agents():
                 if a.id==self.leader or a.id in self.chiefs.values(): continue
@@ -264,6 +295,9 @@ class Hierarchy:
                 self.reports[aid] = self.ask(aid,'chief_report',{'department':dept,'worker_reports':messages})
         payload = {'reports':{i:self.reports[i] for i in self.chiefs.values() if i in self.reports},
                    'first_turn':not self.appointed,'departments':list(DEPARTMENTS)}
+        if self.settings.get('initial_chiefs'):
+            payload['initial_chiefs'] = dict(self.settings['initial_chiefs'])
+            payload['instruction'] = '반장은 시작 전에 지정되었습니다. appointments는 비우고 모든 일꾼 소속과 분배·작업을 결정하십시오.'
         decision = self.ask(self.leader,'leader_decision',payload)
         # At most one query per department, in one bounded round. Preliminary decisions never execute.
         queries = decision.get('queries',[]) if eng.world.turn > 1 and self.settings['query_rounds'] else []

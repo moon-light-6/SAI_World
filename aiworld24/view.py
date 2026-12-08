@@ -136,7 +136,7 @@ class RecordBuilder:
             elif t=='organization_transfer':text=f"분배 {e['source']} → {e['target']}: {items_text(e['items'])}"
             elif t=='production_split':text=f"{e['agent']} 생산 {e['gross']}개: 개인 {e['personal']}개 / 창고 {e['warehouse']}개"
             elif t=='chief_dispatch':text=f"{e['agent']} {dept.get(e['department'],e['department'])} 부서 작업 전달"
-            elif t=='chief_appointments':text='첫 반장 임명: '+', '.join(f"{dept.get(k,k)} {v}" for k,v in e['appointments'].items())
+            elif t=='chief_appointments':text=('시작 전 반장 지정: ' if e.get('source')=='researcher' else '첫 반장 임명: ')+', '.join(f"{dept.get(k,k)} {v}" for k,v in e['appointments'].items())
             elif t=='chief_succession':text=f"{dept.get(e['department'],e['department'])} 반장 승계: {e['previous']} → {e['agent']}"
             elif t=='department_assignment':text=f"{e['agent']} 소속 배정: {dept.get(e['department'],e['department'])}"
             elif t=='distribution_plan':text='리더 일괄 분배 계획 확정'
