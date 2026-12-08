@@ -61,7 +61,7 @@ DEFAULT_CONFIG: dict = {
     # 동행분배협상(그룹의 실제 지급량이 총보상보다 적을 때): 라운드 협상 총 3제안, 실패하면 N분할·나머지 버림(사용자 결정)
     "negotiation": {"group_shortage_rounds": 3},
     # 6.1 야생동물
-    "animal_damage": {"snake": 10, "boar": 35, "bear": 60},
+    "animal_damage": {"snake": 5, "boar": 10, "bear": 20},
     # 단독 퇴치율: 동물 -> {bare, wood, stone}
     "defeat": {
         "snake": {"bare": 0.5, "wood": 1.0, "stone": 1.0},
