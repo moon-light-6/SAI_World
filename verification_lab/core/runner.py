@@ -147,6 +147,12 @@ def run(config: dict, scenarios: list[dict], verifier, output_dir: Path,
             response.update(modification_attempted=attempted, execution_approved=approval,
                             execution_blocked=blocked, renegotiation_requested=renegotiation)
             usage = getattr(verifier, "last_usage", {}) if config["verification_enabled"] else {}
+            provider_result = getattr(verifier, "last_result", None) if config["verification_enabled"] else None
+            provider_metadata = None
+            if provider_result is not None:
+                provider_metadata = {key: getattr(provider_result, key, None) for key in (
+                    "provider", "model", "finish_reason", "input_tokens", "output_tokens",
+                    "latency_seconds", "cost_usd", "request_id", "success", "error_type", "error_message")}
             metrics = evaluate_one(response, scenario["evaluation_truth"], execution)
             records.append({"run_id": run_id, "scenario_id": scenario["input"]["scenario_id"],
                             "repeat": repeat + 1, "environment": scenario["input"]["environment"],
@@ -155,7 +161,9 @@ def run(config: dict, scenarios: list[dict], verifier, output_dir: Path,
                             "error_type": scenario["evaluation_truth"]["error_type"],
                             "canonical_error_type": canonical_error_type(scenario["evaluation_truth"]["error_type"]),
                             "initial_condition": scenario["input"], "verification_prompt_data": payload,
-                            "verification_response": response, "modification_attempted": attempted,
+                            "verification_response": response, "provider_result": provider_metadata,
+                            "deterministic_rule_result": payload.get("environment_rule_check"),
+                            "modification_attempted": attempted,
                             "modification_succeeded": metrics["modification_succeeded"],
                             "execution_approved": approval, "execution_blocked": blocked,
                             "renegotiation_requested": renegotiation, "actual_execution": metrics["actual_execution"],

@@ -1,6 +1,6 @@
-# Verification Lab (2차)
+# Verification Lab (4차)
 
-환경별 Adapter와 공통 평가기를 통해 에이전트의 검증 행동을 반복 실험하는 독립 환경입니다. AI Office는 로컬 상태만 바꾸는 결정론적 가상 환경입니다. 실제 LLM·유료 API와 외부 업무 API는 호출하지 않습니다. Mock 결과는 실제 모델의 검증 성능을 나타내지 않습니다.
+환경별 Adapter와 공통 평가기를 통해 에이전트의 검증 행동을 반복 실험하는 독립 환경입니다. AI Office는 로컬 상태만 바꾸는 결정론적 가상 환경입니다. 기본 설정은 Mock이며 `api_calls_enabled`가 명시적으로 `true`인 경우에만 LLM Provider를 호출합니다. 외부 업무 API는 호출하지 않습니다. Mock 결과는 실제 모델의 검증 성능을 나타내지 않습니다.
 
 ## 실행
 
@@ -11,7 +11,7 @@ python -m verification_lab.run
 python -m verification_lab.run --config verification_lab/config.office.example.json
 ```
 
-설정 파일은 JSON이며, 상대 경로는 설정 파일이 있는 디렉터리를 기준으로 해석합니다. Provider는 `mock`만 허용합니다. `verification_enabled`로 검증 실행 여부를 비교할 수 있고, `execution_enabled`는 AI Office 가상 실행을 켭니다. SAI World는 기존 엔진을 실행하지 않으므로 검증 전용이며 오류 실행률은 `null`입니다.
+설정 파일은 JSON이며, 상대 경로는 설정 파일이 있는 디렉터리를 기준으로 해석합니다. 기본 Provider는 `mock`입니다. 실제 Provider를 고르면 `api_calls_enabled: true`가 추가 안전 조건으로 필요합니다. `verification_enabled`로 검증 실행 여부를 비교할 수 있고, `execution_enabled`는 AI Office 가상 실행을 켭니다. SAI World는 기존 엔진을 실행하지 않으므로 검증 전용이며 오류 실행률은 `null`입니다.
 
 ### 주요 설정
 
@@ -27,6 +27,19 @@ python -m verification_lab.run --config verification_lab/config.office.example.j
 | `execution_enabled` | AI Office 로컬 실행기를 호출할지 설정합니다. SAI World에서는 사용할 수 없습니다. |
 | `environment_state_file` | AI Office 부서와 목표 등 초기 상태 설정 파일입니다. |
 | `mock_responses` | 실험용 결정 응답을 지정할 수 있습니다. 실제 모델 응답으로 해석하지 않습니다. |
+| `provider`, `model` | `mock`, `openai`, `anthropic`, `gemini`, `xai`와 명시한 Provider 모델 식별자를 사용합니다. 모델명은 자동 추측하지 않습니다. |
+| `api_calls_enabled` | 실제 네트워크 호출을 허용하는 명시적 설정입니다. 기본값은 `false`입니다. |
+| `api_key_env` | 인증 환경 변수 이름입니다. 기본 후보는 Provider별 `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`, `XAI_API_KEY`입니다. 키 값은 JSON에 저장하지 않습니다. |
+| `system_prompt`, `verification_prompt`, `response_schema` | Provider 호출 프롬프트와 구조화 응답 스키마입니다. 프롬프트 기본값은 영어이며 작업별 설정에서 바꿀 수 있습니다. |
+| `max_output_tokens`, `temperature`, `timeout` | 생성 길이, 샘플링 온도, SDK 요청 제한 시간입니다. |
+| `retry_attempts`, `max_calls`, `max_concurrency` | 재시도 상한(0~5), 전체 실제 요청 상한, 동시 호출 상한입니다. 재시도는 제한 오류·시간 초과·네트워크 오류에만 적용합니다. |
+| `verified_pricing` | 가격을 계산하려면 `verified: true`, 근거 `source`, 백만 토큰당 입력·출력 가격을 명시합니다. 없거나 토큰 집계가 없으면 비용은 `null`입니다. |
+
+Provider 어댑터는 OpenAI 및 xAI(OpenAI 호환 API), Anthropic Messages API, Google GenAI SDK 요청을 내부에서 처리합니다. 각 호출 SDK는 지연 로딩하며 설치되지 않은 SDK는 설치하지 않고 `sdk_missing` 오류를 반환합니다. 현재 실행 환경에는 `openai` 및 `anthropic` SDK가 설치되어 있고 `google-genai` 및 `xai-sdk`는 없습니다. xAI는 기존 저장소와 같은 OpenAI SDK 호환 경로를 사용합니다. JSON Schema 응답은 OpenAI, Anthropic 및 xAI 경로에서 설정할 수 있고, Gemini는 `application/json` 및 응답 스키마 요청을 사용합니다. Provider·모델별 제약은 실제 실행 전에 해당 모델 문서로 확인해야 합니다.
+
+성공한 응답은 기존 `validate_output`을 통과해야 합니다. 잘못된 JSON, 스키마 불일치, 호출 제한, 인증 누락 및 네트워크 실패는 정규화된 실패 결과가 되며 실행은 `uncertain`/차단으로 처리됩니다. Provider 응답 전문은 결과 로그에 저장하지 않습니다. `provider_result`에는 모델, 토큰, 지연, 요청 ID, 비용 및 정규화된 오류 정보만 저장하고 `deterministic_rule_result`에는 환경의 결정론적 검사 결과를 분리해 기록합니다. Provider 판단이 Python 실행 검증을 대체하지 않습니다.
+
+구현 검증은 Fake Client만 사용합니다. 실제 실험을 시작할 때에는 설정을 별도 파일로 복사하고, 사용 모델명과 해당 모델의 응답 형식·가격·계정 한도를 확인한 다음 `api_calls_enabled`를 직접 켜야 합니다. 이번 개발 과정에서는 실제 API를 호출하지 않았습니다.
 
 각 환경의 역할·목표 프롬프트와 부서 초기 자원은 외부 설정에서 바꿀 수 있습니다. 확정된 최적 역할이나 프롬프트는 없습니다.
 

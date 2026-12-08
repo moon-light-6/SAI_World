@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from .adapters.mock import MockVerifier
+from .adapters.llm import ProviderAdapter
 from .adapters.office import AIOfficeAdapter
 from .adapters.sai_world import SAIWorldAdapter
 from .core.runner import load_scenarios, run
@@ -19,9 +20,10 @@ def main() -> None:
                         help="환경 및 실험 설정 JSON 파일 경로")
     args = parser.parse_args()
     config = json.loads(args.config.read_text(encoding="utf-8"))
-    # 설정값과 관계없이 2차에서는 실제 Provider를 사용할 수 없습니다.
-    if config.get("provider") != "mock":
-        raise SystemExit("2차에서는 provider=mock만 지원합니다. 외부 API 호출은 사용할 수 없습니다.")
+    provider = config.get("provider", "mock")
+    if provider != "mock" and config.get("api_calls_enabled") is not True:
+        raise SystemExit("실제 Provider 사용은 api_calls_enabled=true 설정이 필요합니다.")
+    config["verification_method"] = provider
     root = args.config.resolve().parent
     environment = config.get("environment", "sai_world")
     if environment not in {"sai_world", "ai_office"}:
@@ -42,7 +44,7 @@ def main() -> None:
             config["agent_goal"] = office_state.get("agent_prompts", {}).get(goal_type, config.get("agent_goal", ""))
         if config.get("execution_enabled", False):
             executor = OfficeEnvironment(office_state)
-    verifier = MockVerifier(config.get("mock_responses"))
+    verifier = MockVerifier(config.get("mock_responses")) if provider == "mock" else ProviderAdapter(config)
     result = run(config, scenarios, verifier, root / config.get("output_dir", "logs"), adapter, executor)
     print(json.dumps({k: v for k, v in result.items() if k != "records"}, ensure_ascii=False, indent=2))
 
