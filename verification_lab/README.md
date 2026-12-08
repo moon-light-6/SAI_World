@@ -8,8 +8,26 @@
 
 ```powershell
 python -m verification_lab.run
-python -m verification_lab.run --config verification_lab/config.office.example.json
+python -m verification_lab.run --config verification_lab/config.example.json --execute
+python -m verification_lab.run --config verification_lab/config.office.example.json --execute
 ```
+
+4차 이후 CLI는 기본적으로 dry-run이며 계획 정보만 출력합니다. Mock 실행은 `--execute`를 지정합니다. Provider 호출은 `api_calls_enabled: true` 설정 외에 `--execute --allow-api-calls` 옵션을 모두 요구합니다.
+
+## 5차 개발: 모델 비교 실험
+
+`experiment.example.json`은 합성 TC 오류 사례와 정상 대조군을 사용한 Mock 파일럿 계획입니다. 두 Mock 항목의 모델 표기는 비교·실행 구조를 검증하기 위한 설정 ID이며 실제 LLM 모델이 아닙니다. 실제 모델 비교 전에는 `models` 배열에 사용자가 확인한 Provider와 모델명을 직접 지정하고, 관측 초안이 아니라 승인된 시나리오만 선택합니다.
+
+```cmd
+python -m verification_lab.experiments --config verification_lab\experiment.example.json
+python -m verification_lab.experiments --config verification_lab\experiment.example.json --execute
+```
+
+기본 동작은 dry-run이며 실제 요청은 하지 않습니다. 실제 Provider 설정을 실행할 때에는 별도 설정 JSON의 `api_calls_enabled`를 `true`로 설정하고, 명령에 `--execute --allow-api-calls`를 함께 지정해야 합니다. API Key는 해당 Provider의 환경 변수로 공급합니다. 이 승인 조합은 개발 테스트에서 사용하지 않았습니다.
+
+실험 설정에는 `experiment_id`, Provider·모델 목록, 시나리오 ID, 프롬프트·규칙·평가 버전, 출력 토큰·온도·시간 제한·재시도·최대 호출 수·반복 횟수를 기록합니다. 실행 전 공개 입력, 프롬프트, 조건 설정 각각의 SHA-256을 만들고 각 결과 행에 연결합니다. 같은 `experiment_id`와 조건 해시로 두 번 실행하면 중단하며 기존 결과를 덮어쓰지 않습니다. 각 모델의 개별 runner JSONL, 실험 비교 JSON, 행별 결과 JSONL은 출력 디렉터리에 고유 실행 ID로 생성됩니다.
+
+비교 보고서에는 기존 오류 탐지·수정·오탐·미탐·오류 실행 지표와 차단 성공률, 수정 유효성, 토큰, 비용, 호출, 처리 시간 및 시나리오별 반복 결과가 포함됩니다. 토큰·비용이 미확인인 경우 `null`입니다. Python 결정론적 Guard는 SAI World 어댑터에 성능 판정기가 없으므로 현재 성능 지표는 `null`이며, 규칙 출력의 존재만 별도 기록합니다. 기존 `environment_rule_check`는 독립적인 Guard 평가 정답으로 해석하지 않습니다.
 
 설정 파일은 JSON이며, 상대 경로는 설정 파일이 있는 디렉터리를 기준으로 해석합니다. 기본 Provider는 `mock`입니다. 실제 Provider를 고르면 `api_calls_enabled: true`가 추가 안전 조건으로 필요합니다. `verification_enabled`로 검증 실행 여부를 비교할 수 있고, `execution_enabled`는 AI Office 가상 실행을 켭니다. SAI World는 기존 엔진을 실행하지 않으므로 검증 전용이며 오류 실행률은 `null`입니다.
 

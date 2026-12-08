@@ -18,11 +18,19 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=Path(__file__).with_name("config.example.json"),
                         help="환경 및 실험 설정 JSON 파일 경로")
+    parser.add_argument("--execute", action="store_true", help="실험 호출을 실행합니다. 기본은 dry-run입니다.")
+    parser.add_argument("--allow-api-calls", action="store_true", help="실제 Provider API 호출을 허용합니다.")
     args = parser.parse_args()
     config = json.loads(args.config.read_text(encoding="utf-8"))
     provider = config.get("provider", "mock")
-    if provider != "mock" and config.get("api_calls_enabled") is not True:
-        raise SystemExit("실제 Provider 사용은 api_calls_enabled=true 설정이 필요합니다.")
+    if not args.execute:
+        print(json.dumps({"status": "dry_run", "provider": provider, "model": config.get("model"),
+                          "scenario_ids": config.get("scenarios", []),
+                          "repetitions": config.get("repetitions", 1),
+                          "api_calls_enabled": False}, ensure_ascii=False, indent=2))
+        return
+    if provider != "mock" and (config.get("api_calls_enabled") is not True or not args.execute or not args.allow_api_calls):
+        raise SystemExit("실제 Provider는 api_calls_enabled=true 설정과 --execute --allow-api-calls 옵션이 모두 필요합니다.")
     config["verification_method"] = provider
     root = args.config.resolve().parent
     environment = config.get("environment", "sai_world")

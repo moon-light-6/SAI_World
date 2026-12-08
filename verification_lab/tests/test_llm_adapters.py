@@ -1,5 +1,7 @@
 """Provider 어댑터를 네트워크 없이 검사합니다."""
 import json
+import sys
+import types
 from types import SimpleNamespace
 
 import pytest
@@ -49,6 +51,50 @@ def test_provider_and_model_selection_and_structured_request(monkeypatch):
     assert calls.requests[0]["response_format"]["type"] == "json_schema"
 
 
+def test_anthropic_adapter_uses_common_response_interface():
+    class Messages:
+        def create(self, **kwargs):
+            assert kwargs["model"] == "claude-configured"
+            assert kwargs["output_config"]["format"]["type"] == "json_schema"
+            return {"content": [{"type": "text", "text": json.dumps(GOOD)}],
+                    "usage": {"input_tokens": 9, "output_tokens": 5}, "stop_reason": "end_turn", "id": "anthropic-id"}
+    client = SimpleNamespace(messages=Messages())
+    result = ProviderAdapter({"provider": "anthropic", "model": "claude-configured", "api_calls_enabled": True},
+                             client=client).invoke("s", "u", response_schema={"type": "object"})
+    assert result.success and result.parsed_response == GOOD
+    assert result.input_tokens == 9 and result.request_id == "anthropic-id"
+
+
+def test_gemini_adapter_uses_common_response_interface(monkeypatch):
+    google = types.ModuleType("google")
+    genai = types.ModuleType("google.genai")
+    sdk_types = types.ModuleType("google.genai.types")
+    sdk_types.GenerateContentConfig = lambda **kwargs: kwargs
+    genai.types = sdk_types
+    google.genai = genai
+    monkeypatch.setitem(sys.modules, "google", google)
+    monkeypatch.setitem(sys.modules, "google.genai", genai)
+    monkeypatch.setitem(sys.modules, "google.genai.types", sdk_types)
+
+    class Models:
+        def generate_content(self, **kwargs):
+            assert kwargs["model"] == "gemini-configured"
+            return {"text": json.dumps(GOOD), "usage_metadata": {"prompt_token_count": 11,
+                    "candidates_token_count": 6}, "candidates": [{"finish_reason": "STOP"}]}
+    result = ProviderAdapter({"provider": "gemini", "model": "gemini-configured", "api_calls_enabled": True},
+                             client=SimpleNamespace(models=Models())).invoke("s", "u", response_schema={"type": "object"})
+    assert result.success and result.parsed_response == GOOD
+    assert result.input_tokens == 11 and result.output_tokens == 6
+
+
+def test_xai_adapter_uses_openai_compatible_interface():
+    client, calls = openai_fake([response()])
+    adapter = ProviderAdapter({"provider": "xai", "model": "grok-user-configured", "api_calls_enabled": True}, client=client)
+    result = adapter.invoke("s", "u")
+    assert result.success and result.provider == "xai" and result.model == "grok-user-configured"
+    assert calls.requests[0]["model"] == "grok-user-configured"
+
+
 def test_environment_auth_and_api_are_disabled_by_default(monkeypatch):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     disabled = ProviderAdapter({"provider": "openai", "model": "m"}).invoke("s", "u")
@@ -74,6 +120,7 @@ def test_retry_and_max_provider_calls():
                                "retry_attempts": 2, "max_calls": 2}, client=client)
     assert adapter.invoke("s", "u").success
     assert len(calls.requests) == 2
+    assert adapter.last_usage["calls"] == 2
     assert adapter.invoke("s", "u").error_type == "max_calls"
 
 

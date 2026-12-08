@@ -5,7 +5,7 @@ import json
 import os
 import threading
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from typing import Any, Callable
 
 from ..core.schema import validate_output
@@ -27,6 +27,7 @@ class LLMResult:
     success: bool = False
     error_type: str | None = None
     error_message: str | None = None
+    attempt_count: int = 0
 
 
 class AdapterError(RuntimeError):
@@ -58,6 +59,8 @@ class ProviderAdapter:
             raise ValueError("Provider 사용 시 모델명을 설정해야 합니다.")
         if not 0 <= self.max_retries <= 5 or self.max_calls < 1 or self.max_concurrency < 1:
             raise ValueError("재시도는 0~5회, 최대 호출과 동시 요청은 1 이상이어야 합니다.")
+        if int(config.get("max_output_tokens", 1024)) < 1 or int(config.get("max_output_tokens", 1024)) > int(config.get("hard_max_output_tokens", 8192)):
+            raise ValueError("max_output_tokens는 1 이상, hard_max_output_tokens 이하여야 합니다.")
         self.env_name = config.get("api_key_env", self.ENV_KEYS[self.provider])
         self._client = client
         self._factory = client_factory
@@ -192,24 +195,27 @@ class ProviderAdapter:
             return LLMResult(self.provider, self.model, latency_seconds=0, success=False,
                              error_type="missing_credentials", error_message=f"환경 변수 {self.env_name}에 인증 정보가 없습니다.")
         self._semaphore.acquire()
+        attempts = 0
         try:
             for attempt in range(self.max_retries + 1):
                 with self._call_lock:
                     if self._calls >= self.max_calls:
                         return LLMResult(self.provider, self.model, latency_seconds=time.perf_counter()-start,
-                                         success=False, error_type="max_calls", error_message="최대 Provider 호출 횟수에 도달했습니다.")
+                                         success=False, error_type="max_calls", error_message="최대 Provider 호출 횟수에 도달했습니다.", attempt_count=attempts)
                     self._calls += 1
+                    attempts += 1
                 try:
                     raw = self._request(system_prompt, user_prompt, max_output_tokens, temperature, response_schema)
                     result = self._normalize(raw, time.perf_counter() - start)
                     result.provider, result.model = self.provider, self.model
-                    self.last_usage = {"calls": 1, "input_tokens": result.input_tokens,
+                    result.attempt_count = attempts
+                    self.last_usage = {"calls": attempts, "input_tokens": result.input_tokens,
                                        "output_tokens": result.output_tokens, "cost_usd": result.cost_usd,
                                        "request_id": result.request_id}
                     return result
                 except AdapterError as exc:
                     return LLMResult(self.provider, self.model, latency_seconds=time.perf_counter()-start,
-                                     success=False, error_type=exc.error_type, error_message=str(exc))
+                                      success=False, error_type=exc.error_type, error_message=str(exc), attempt_count=attempts)
                 except Exception as exc:
                     name = type(exc).__name__.lower()
                     category = "rate_limit" if "ratelimit" in name or "rate_limit" in name else "timeout" if "timeout" in name else "network_error"
@@ -221,10 +227,10 @@ class ProviderAdapter:
                                "timeout": "Provider 요청 시간이 초과되었습니다.",
                                "network_error": "Provider 연결 또는 요청 오류가 발생했습니다."}[category]
                     return LLMResult(self.provider, self.model, latency_seconds=time.perf_counter()-start,
-                                     success=False, error_type=category, error_message=message)
+                                     success=False, error_type=category, error_message=message, attempt_count=attempts)
         finally:
             self._semaphore.release()
-        return LLMResult(self.provider, self.model, success=False, error_type="unknown", error_message="알 수 없는 호출 오류입니다.")
+        return LLMResult(self.provider, self.model, success=False, error_type="unknown", error_message="알 수 없는 호출 오류입니다.", attempt_count=attempts)
 
     def verify(self, payload: dict) -> dict:
         """공통 Lab payload를 호출하고 기존 검증 응답 스키마로 반환합니다."""
@@ -233,7 +239,7 @@ class ProviderAdapter:
                              int(self.config.get("max_output_tokens", 1024)), float(self.config.get("temperature", 0)),
                              self.config.get("response_schema"))
         self.last_result = result
-        self.last_usage = {"calls": 1 if result.success else 0, "input_tokens": result.input_tokens,
+        self.last_usage = {"calls": result.attempt_count, "input_tokens": result.input_tokens,
                            "output_tokens": result.output_tokens, "cost_usd": result.cost_usd,
                            "request_id": result.request_id, "error_type": result.error_type}
         if result.success:

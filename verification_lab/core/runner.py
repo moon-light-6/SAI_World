@@ -152,7 +152,7 @@ def run(config: dict, scenarios: list[dict], verifier, output_dir: Path,
             if provider_result is not None:
                 provider_metadata = {key: getattr(provider_result, key, None) for key in (
                     "provider", "model", "finish_reason", "input_tokens", "output_tokens",
-                    "latency_seconds", "cost_usd", "request_id", "success", "error_type", "error_message")}
+                    "latency_seconds", "cost_usd", "request_id", "success", "error_type", "error_message", "attempt_count")}
             metrics = evaluate_one(response, scenario["evaluation_truth"], execution)
             records.append({"run_id": run_id, "scenario_id": scenario["input"]["scenario_id"],
                             "repeat": repeat + 1, "environment": scenario["input"]["environment"],
@@ -218,6 +218,16 @@ def aggregate(records: list[dict]) -> dict:
     clean_count = len(records) - error_count
     execution_known = bool(records) and all(record["metrics"]["actual_execution"] is not None for record in records)
     executed_errors = sum(record["metrics"]["error_executed"] or 0 for record in records)
+    def known_total(key: str):
+        values = [record.get("usage", {}).get(key) for record in records]
+        if not values or any(not isinstance(value, (int, float)) or isinstance(value, bool) for value in values):
+            return None
+        return sum(values)
+
+    blocked_errors = sum(bool(record.get("verification_response", {}).get("execution_blocked"))
+                         for record in records if record["metrics"]["error_occurred"])
+    valid_corrections = sum(bool(record["metrics"]["modification_succeeded"])
+                            for record in records if record["metrics"]["error_occurred"])
     return {**sums, "error_count": error_count, "clean_count": clean_count,
             "error_detection_rate": _rate(sums["tp"], error_count),
             "error_correction_rate": _rate(sum(r["metrics"]["modification_succeeded"] for r in records if r["metrics"]["error_occurred"]), error_count),
@@ -225,11 +235,13 @@ def aggregate(records: list[dict]) -> dict:
             "miss_rate": _rate(sums["fn"], error_count),
             "error_unmodified_rate": _rate(sums["error_unmodified"], error_count),
             "error_execution_rate": _rate(executed_errors, error_count) if execution_known else None,
+            "blocking_success_rate": _rate(blocked_errors, error_count),
+            "correction_validity_rate": _rate(valid_corrections, error_count),
             "llm_calls": sum(record["usage"].get("calls", 0) for record in records),
             "verification_calls": sum(record["usage"].get("verifier_calls", record["usage"].get("calls", 0)) for record in records),
-            "input_tokens": sum(record["usage"].get("input_tokens", 0) for record in records),
-            "output_tokens": sum(record["usage"].get("output_tokens", 0) for record in records),
+            "input_tokens": known_total("input_tokens"),
+            "output_tokens": known_total("output_tokens"),
             "estimated_mock_input_tokens": sum(record["usage"].get("estimated_input_tokens", 0) for record in records),
             "estimated_mock_output_tokens": sum(record["usage"].get("estimated_output_tokens", 0) for record in records),
-            "cost_usd": sum(record["usage"].get("cost_usd", 0.0) for record in records),
+            "cost_usd": known_total("cost_usd"),
             "processing_seconds": sum(record["elapsed_seconds"] for record in records)}
