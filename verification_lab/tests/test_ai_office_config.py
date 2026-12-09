@@ -192,6 +192,8 @@ def test_emergency_meeting_policy_loads_as_configuration_only():
     (lambda cfg: cfg["organization"]["departments"][0].update(leader_id="Z"), "UNKNOWN_AGENT"),
     (lambda cfg: cfg["organization"]["agents"][5].pop("model_label"), "REQUIRED_FIELD"),
     (lambda cfg: cfg["experiment"].update(seed="1201"), "SEED_VALUE"),
+    (lambda cfg: cfg["resource_settings"].update(unavailable_includes_start_turn=True), "RESOURCE_SETTING_VALUE"),
+    (lambda cfg: cfg["resource_settings"].update(unavailable_duration_turns=3), "RESOURCE_SETTING_VALUE"),
     (lambda cfg: cfg["emergency_meeting_policy"].update(max_meetings_per_period=0), "POLICY_POSITIVE_INTEGER"),
     (lambda cfg: cfg["emergency_meeting_policy"].update(period_turns=3), "POLICY_PERIOD"),
     (lambda cfg: cfg["emergency_meeting_policy"].update(max_meetings_per_period=2), "POLICY_MAX_PER_PERIOD"),

@@ -26,6 +26,26 @@
       {"agent_id": "M", "name": "M 구성원", "role": "member", "department_id": "infrastructure", "provider": "openai", "model_label": "GPT", "model_id": null, "enabled": true}
     ]
   },
+  "resource_settings": {
+    "virtual_minutes_per_turn": 240,
+    "turns_per_workday": 2,
+    "initial_budget": 36,
+    "slots_per_turn": 8,
+    "leader_budget_cost": 1,
+    "leader_slot_cost": 1,
+    "normal_work_budget_cost": 1,
+    "normal_work_slot_cost": 1,
+    "normal_work_success_recovery": 1,
+    "individual_retry_budget_cost": 1,
+    "individual_retry_slot_cost": 1,
+    "department_recovery_budget_cost": 2,
+    "department_recovery_slot_cost": 1,
+    "common_recovery_budget_cost": 4,
+    "common_recovery_slot_cost": 2,
+    "department_first_output_reward": 4,
+    "unavailable_duration_turns": 2,
+    "unavailable_includes_start_turn": false
+  },
   "experiment": {
     "experiment_id": "ai-office-v1",
     "experiment_name": "AI Office 일반화 v1",

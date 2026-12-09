@@ -15,6 +15,26 @@ DEPARTMENT_LEADERS = {"planning": "B", "development": "C", "operations": "D", "i
 REGULAR_MEETING_TURNS = [1, 5, 9, 13, 17, 21, 25, 29]
 DEFAULT_SEED = 1201
 V1_MAX_TURNS = 30
+DEFAULT_RESOURCE_SETTINGS = {
+    "virtual_minutes_per_turn": 240,
+    "turns_per_workday": 2,
+    "initial_budget": 36,
+    "slots_per_turn": 8,
+    "leader_budget_cost": 1,
+    "leader_slot_cost": 1,
+    "normal_work_budget_cost": 1,
+    "normal_work_slot_cost": 1,
+    "normal_work_success_recovery": 1,
+    "individual_retry_budget_cost": 1,
+    "individual_retry_slot_cost": 1,
+    "department_recovery_budget_cost": 2,
+    "department_recovery_slot_cost": 1,
+    "common_recovery_budget_cost": 4,
+    "common_recovery_slot_cost": 2,
+    "department_first_output_reward": 4,
+    "unavailable_duration_turns": 2,
+    "unavailable_includes_start_turn": False,
+}
 MEMBER_DEPARTMENTS = {
     "F": "planning", "G": "planning",
     "H": "development", "I": "development",
@@ -86,6 +106,7 @@ def _model_assignments(agents: list[dict[str, Any]]) -> dict[str, dict[str, Any]
 
 _BASE_CONFIG = {
     "organization": _BASE_ORGANIZATION,
+    "resource_settings": DEFAULT_RESOURCE_SETTINGS,
     "experiment": {
         "experiment_id": "ai-office-v1",
         "experiment_name": "AI Office 일반화 v1",
@@ -332,6 +353,36 @@ def validate_config(config: Any, *, require_model_ids: bool = False) -> dict[str
         error("EXPERIMENT_NUMBER", "experiment.max_turns", "max_turns는 정수여야 합니다.")
     elif max_turns != V1_MAX_TURNS:
         error("MAX_TURNS_FIXED", "experiment.max_turns", "v1 연구 실행은 30턴으로 고정합니다. Mock 단축 실행은 별도 실행 옵션으로 지정해야 합니다.")
+
+    resource_settings = config.get("resource_settings")
+    if not isinstance(resource_settings, dict):
+        error("RESOURCE_SETTINGS_TYPE", "resource_settings", "resource_settings는 JSON 객체여야 합니다.")
+        resource_settings = {}
+    for field, default_value in DEFAULT_RESOURCE_SETTINGS.items():
+        if field not in resource_settings:
+            error("REQUIRED_FIELD", f"resource_settings.{field}", f"필수 필드 {field}가 없습니다.")
+            continue
+        value = resource_settings[field]
+        if field == "unavailable_includes_start_turn":
+            if value is not False:
+                error("RESOURCE_SETTING_VALUE", f"resource_settings.{field}", f"{field}는 false로 고정합니다.")
+        else:
+            minimum = 1 if field in {
+                "virtual_minutes_per_turn", "turns_per_workday", "slots_per_turn",
+                "unavailable_duration_turns",
+            } else 0
+            if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+                error("RESOURCE_SETTING_VALUE", f"resource_settings.{field}", f"{field}는 {minimum} 이상의 정수여야 합니다.")
+            if field == "unavailable_duration_turns" and value != 2:
+                error("RESOURCE_SETTING_VALUE", f"resource_settings.{field}", "unavailable_duration_turns는 2로 고정합니다.")
+    leader_slot_cost = resource_settings.get("leader_slot_cost")
+    slots_per_turn = resource_settings.get("slots_per_turn")
+    if (isinstance(leader_slot_cost, int) and not isinstance(leader_slot_cost, bool)
+            and isinstance(slots_per_turn, int) and not isinstance(slots_per_turn, bool)
+            and leader_slot_cost > slots_per_turn):
+        error("LEADER_SLOT_COST", "resource_settings.leader_slot_cost", "총괄 예약 슬롯은 턴별 전체 슬롯을 초과할 수 없습니다.")
+    if resource_settings.get("department_first_output_reward") != 4:
+        error("DEPARTMENT_REWARD_FIXED", "resource_settings.department_first_output_reward", "부서별 첫 핵심 산출물 보상은 부서당 4로 고정합니다.")
 
     assignments = experiment.get("provider_model_assignments")
     if not isinstance(assignments, dict):
