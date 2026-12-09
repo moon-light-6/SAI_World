@@ -53,6 +53,20 @@ class ResourceManager:
         self._cumulative_rewards = 0
         self._ledger: list[dict[str, Any]] = []
 
+    @property
+    def current_turn(self) -> int:
+        return self._turn
+
+    def is_turn_active(self, turn: int) -> bool:
+        """자원 배정과 산출물 이벤트를 기록할 수 있는 현재 턴인지 확인합니다."""
+        return (
+            isinstance(turn, int)
+            and not isinstance(turn, bool)
+            and turn == self._turn
+            and turn > 0
+            and turn not in self._settled_turns
+        )
+
     def start_turn(self, turn: int) -> dict[str, Any]:
         """턴 자원을 초기화하고 총괄 운영 자원을 함께 예약·차감합니다."""
         if isinstance(turn, bool) or not isinstance(turn, int):
