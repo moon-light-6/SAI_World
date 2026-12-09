@@ -177,10 +177,10 @@ class InitialResources(BaseModel):
 
 class HierarchySettings(BaseModel):
     query_rounds: int = Field(1, ge=0, le=1, strict=True)
-    report_tokens: int = Field(2048, ge=256, le=8192, strict=True)
-    chief_tokens: int = Field(2048, ge=256, le=8192, strict=True)
-    leader_tokens: int = Field(8192, ge=256, le=8192, strict=True)
-    query_tokens: int = Field(512, ge=256, le=8192, strict=True)
+    report_tokens: int = Field(2048, ge=256, le=32768, strict=True)
+    chief_tokens: int = Field(2048, ge=256, le=32768, strict=True)
+    leader_tokens: int = Field(8192, ge=256, le=32768, strict=True)
+    query_tokens: int = Field(512, ge=256, le=32768, strict=True)
     risk_hp: int = Field(50, ge=0, le=100, strict=True)
 
 
@@ -224,9 +224,9 @@ class LoadReq(BaseModel):
 
 
 class ResumeOutputLimits(BaseModel):
-    report_tokens: int = Field(2048,ge=256,le=8192,strict=True)
-    chief_tokens: int = Field(2048,ge=256,le=8192,strict=True)
-    leader_tokens: int = Field(8192,ge=256,le=8192,strict=True)
+    report_tokens: int = Field(2048,ge=256,le=32768,strict=True)
+    chief_tokens: int = Field(2048,ge=256,le=32768,strict=True)
+    leader_tokens: int = Field(8192,ge=256,le=32768,strict=True)
 
 
 class ResumeReq(BaseModel):

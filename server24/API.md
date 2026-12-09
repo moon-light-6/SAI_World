@@ -122,7 +122,7 @@ Usage = { calls, input, output, reasoning, cost, seconds, by_agent:{id:{calls,in
 5. 로그 재생은 서버가 저장한 `truth.jsonl` 을 같은 변환기(`build_records`)로 다시 만든 레코드를 내준다.
    `run_start` 가 없는 예전 로그는 `replayable:false` 이며 불러올 수 없다.
 
-이어하기 본문의 선택적 `output_limits`는 `{report_tokens, chief_tokens, leader_tokens}`이며 각 256~8192 정수다. 웹은 화면에 표시된 값(기본 2048/2048/8192)을 전달한다. 생략하면 원본 저장 설정을 유지하며, 지정해도 원본 체크포인트는 수정하지 않는다.
+이어하기 본문의 선택적 `output_limits`는 `{report_tokens, chief_tokens, leader_tokens}`이며 각 256~32768 정수다. 웹은 화면에 표시된 값(기본 2048/2048/8192)을 전달한다. 생략하면 원본 저장 설정을 유지하며, 지정해도 원본 체크포인트는 수정하지 않는다.
 
 ## 수직사회 시작 전 임명 (hierarchy-v6)
 

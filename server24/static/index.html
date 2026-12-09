@@ -57,10 +57,10 @@
       <p class="muted">리더 A와 초기 반장 B~E는 고정입니다. 리더·반장 4명·일꾼의 모델은 각각 고를 수 있고(기본: 반장 B·C·D·E = gpt-6-luna·claude-haiku-5-5·gemini-3.1-flash-lite·deepseek-flash, 일꾼 gpt-6-luna), 일꾼 소속은 첫 턴에 리더가 배치합니다. 초기 자원은 개인별 설정의 합계를 창고에 모읍니다. 반장 사망 후 승계 시 주민의 모델은 유지합니다. 위험 체력 50 이하 · 리더 사망 시 종료.</p>
       <details><summary>회의와 출력 상한 설정</summary><div class="row">
         <label>추가 질의 <select id="hierarchyQueries"><option value="1">부서별 최대 1회</option><option value="0">없음</option></select></label>
-        <label>일꾼 보고 <input id="reportTokens" type="number" min="256" max="8192" value="2048"></label>
-        <label>반장 보고 <input id="chiefTokens" type="number" min="256" max="8192" value="2048"></label>
-        <label>리더 결정 <input id="leaderTokens" type="number" min="256" max="8192" value="8192"></label>
-        <label>질의 응답 <input id="queryTokens" type="number" min="256" max="8192" value="512"></label>
+        <label>일꾼 보고 <input id="reportTokens" type="number" min="256" max="32768" value="2048"></label>
+        <label>반장 보고 <input id="chiefTokens" type="number" min="256" max="32768" value="2048"></label>
+        <label>리더 결정 <input id="leaderTokens" type="number" min="256" max="32768" value="8192"></label>
+        <label>질의 응답 <input id="queryTokens" type="number" min="256" max="32768" value="512"></label>
       </div><p class="muted">정규 보고는 턴당 1회이며 질의가 있으면 최종 결정 1회를 추가합니다. 상한은 호출별 API 출력 토큰(모델에 따라 추론 토큰 포함)입니다.</p></details>
       <div id="hierarchyPreview" class="muted" aria-live="polite"></div>
     </div>

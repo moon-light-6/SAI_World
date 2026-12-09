@@ -533,7 +533,7 @@ function hierarchyInfo() {
   if ($("#mode").value === "bots") return {ok:false,msg:"리더 모드는 모의 LLM 또는 실제 LLM을 선택하세요"};
   for (const id of ["reportTokens","chiefTokens","leaderTokens","queryTokens"]) {
     const n = Number($("#"+id).value);
-    if (!Number.isInteger(n) || n<256 || n>8192) return {ok:false,msg:"출력 상한은 256~8192 사이 정수여야 합니다"};
+    if (!Number.isInteger(n) || n<256 || n>32768) return {ok:false,msg:"출력 상한은 256~32768 사이 정수여야 합니다"};
   }
   return {ok:true,msg:""};
 }
