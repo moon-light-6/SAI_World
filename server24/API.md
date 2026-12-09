@@ -138,10 +138,11 @@ Usage = { calls, input, output, reasoning, cost, seconds, by_agent:{id:{calls,in
 
 ## 고정 역할·모델 구성 (hierarchy-v7)
 
-새 수직사회 요청의 organization_condition 기본값은 fixed_roles다. leader_id는 A, initial_chiefs는 berry:B / fish:C / water:D / materials:E만 허용한다. 생략하면 해당 고정 값을 사용한다. B=gpt-6-luna, C=claude-haiku-5-5, D=gemini-3.1-flash-lite, E=deepseek-flash, F 이후=gpt-6-luna로 배정한다.
+새 수직사회 요청의 organization_condition 기본값은 fixed_roles다. leader_id는 A, initial_chiefs는 berry:B / fish:C / water:D / materials:E만 허용한다. 생략하면 해당 고정 값을 사용한다. B=gpt-6-luna, C=claude-haiku-5-5, D=gemini-3.1-flash-lite, E=deepseek-flash, F 이후=gpt-6-luna로 배정한다(기본값). 반장 B~E 각각의 모델은 chief_models(예: {"B":"deepseek-flash"}, 일부만 지정하면 나머지는 기본값), 반장이 아닌 일꾼 전원의 모델은 worker_model로 바꿀 수 있다. 값은 아래 네 모델 중 하나여야 하고 fixed_roles 조건에서만 쓸 수 있다.
 
 ```json
-{"mode":"mock","society_mode":"hierarchy","ordinary_agents":10,"leader_model":"deepseek-flash","turns":60}
+{"mode":"mock","society_mode":"hierarchy","ordinary_agents":10,"leader_model":"deepseek-flash",
+ "chief_models":{"B":"deepseek-flash","E":"gpt-6-luna"},"worker_model":"claude-haiku-5-5","turns":60}
 ```
 
-leader_model은 gpt-6-luna / claude-haiku-5-5 / gemini-3.1-flash-lite / deepseek-flash 중 하나이며 기본은 gpt-6-luna다. 메타 응답의 hierarchy.leader_models, fixed_chiefs, chief_models, worker_model로 UI에 표시한다. 실제 실행은 mode:llm, confirm_paid:true 및 네 공급자 키가 필요하다. 실행 기록의 agent_models와 config.hierarchy.leader_model에 모델을 보존한다. 회귀·이어하기에서는 현재 화면의 선택보다 원본 모델 배정이 우선한다.
+leader_model은 gpt-6-luna / claude-haiku-5-5 / gemini-3.1-flash-lite / deepseek-flash 중 하나이며 기본은 gpt-6-luna다. 메타 응답의 hierarchy.leader_models, fixed_chiefs, chief_models, worker_model로 UI에 표시한다. 실제 실행은 mode:llm, confirm_paid:true 및 네 공급자 키가 필요하다. 실행 기록의 agent_models와 config.hierarchy.leader_model·chief_models·worker_model에 모델을 보존한다. 회귀·이어하기에서는 현재 화면의 선택보다 원본 모델 배정이 우선한다.

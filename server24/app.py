@@ -190,6 +190,8 @@ class StartReq(BaseModel):
     initial_chiefs: dict[Literal['berry','fish','water','materials'], str] | None = None
     organization_condition: Literal['fixed_roles','custom','gpt_all','claude_all','gpt_leader','claude_leader','half_gpt','half_claude'] = 'fixed_roles'
     leader_model: Literal['gpt-6-luna','claude-haiku-5-5','gemini-3.1-flash-lite','deepseek-flash'] = 'gpt-6-luna'
+    chief_models: dict[Literal['B','C','D','E'], Literal['gpt-6-luna','claude-haiku-5-5','gemini-3.1-flash-lite','deepseek-flash']] | None = None   # 반장 B~E 각각의 모델(생략하면 기본)
+    worker_model: Literal['gpt-6-luna','claude-haiku-5-5','gemini-3.1-flash-lite','deepseek-flash'] | None = None                                    # 반장이 아닌 일꾼 전원의 모델(생략하면 gpt-6-luna)
     hierarchy_settings: HierarchySettings = Field(default_factory=HierarchySettings)
     gpt_model: str | None = Field(None,max_length=80,pattern=r'^[A-Za-z0-9._:/\-]+$')
     claude_model: str | None = Field(None,max_length=80,pattern=r'^[A-Za-z0-9._:/\-]+$')
@@ -578,7 +580,7 @@ def health():
 def _hierarchy_assignment(req,setup):
     ids=agent_ids(setup);leader=setup['hierarchy']['leader'];condition=req.organization_condition
     if condition == 'fixed_roles':
-        try:return fixed_assignment(ids, req.leader_model)
+        try:return fixed_assignment(ids, req.leader_model, req.chief_models, req.worker_model)
         except ValueError as error:raise HTTPException(400,str(error)) from error
     others=[i for i in ids if i!=leader]
     if condition.startswith('half_') and len(ids)%2:
@@ -670,9 +672,12 @@ def start(req: StartReq):
                 if req.initial_chiefs is not None and req.initial_chiefs!=FIXED_CHIEFS:
                     raise ValueError('초기 반장은 열매 B·어업 C·식수 D·자재 E로 고정됩니다')
                 req=req.model_copy(update={'initial_chiefs':dict(FIXED_CHIEFS)})
+            elif req.chief_models is not None or req.worker_model is not None:
+                raise ValueError('반장·일꾼 모델 선택은 고정 구성(fixed_roles)에서만 사용할 수 있습니다')
             configure(setup,req.leader_id,initial_chiefs=req.initial_chiefs,
                       condition=req.organization_condition,
-                      **({'leader_model':req.leader_model} if req.organization_condition=='fixed_roles' else {}),
+                      **({'leader_model':req.leader_model,'chief_models':{**CHIEF_MODELS,**(req.chief_models or {})},
+                          'worker_model':req.worker_model or WORKER_MODEL} if req.organization_condition=='fixed_roles' else {}),
                       **req.hierarchy_settings.model_dump())
         except ValueError as e:raise HTTPException(400,str(e)) from e
         if req.organization_condition!='custom' and req.mode!='mock':req=req.model_copy(update={'mode':'llm'})

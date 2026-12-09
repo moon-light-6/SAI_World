@@ -106,3 +106,43 @@ def test_promoting_worker_does_not_change_its_model(server):
     run.engine._die(run.engine.world.agents['C'],'animal');run.engine.hierarchy.death_check()
     successor=run.engine.hierarchy.chiefs['fish']
     assert successor in 'FGH' and run.assignment[successor]['model']=='gpt-6-luna'
+
+
+def test_each_chief_and_the_workers_model_can_be_chosen_and_defaults_stay_when_omitted():
+    from aiworld24.hierarchy_models import WORKER_MODEL
+    ids=list('ABCDEFGH')
+    base=fixed_assignment(ids,'gpt-6-luna')
+    assert {i:base[i]['model'] for i in 'BCDE'}==CHIEF_MODELS and base['F']['model']==WORKER_MODEL
+    a=fixed_assignment(ids,'claude-haiku-5-5',{'B':'deepseek-flash','D':'gpt-6-luna'},'gemini-3.1-flash-lite')
+    assert [a[i]['model'] for i in 'ABCDE']==['claude-haiku-5-5','deepseek-flash','claude-haiku-5-5','gpt-6-luna','deepseek-flash']
+    assert all(a[i]['model']=='gemini-3.1-flash-lite' for i in 'FGH')
+    assert a['B']['provider']=='deepseek' and a['F']['provider']=='google'
+    assert [a[i]['slot'] for i in ids]==list(ids)
+
+
+@pytest.mark.parametrize('kw',[{'chief_models':{'B':'not-a-model'}},{'worker_model':'gpt-4'},{'chief_models':{'F':'gpt-6-luna'}}])
+def test_unknown_models_or_non_chief_slots_are_rejected(kw):
+    with pytest.raises(ValueError):
+        fixed_assignment(list('ABCDEFG'),'gpt-6-luna',kw.get('chief_models'),kw.get('worker_model'))
+
+
+def test_web_chosen_chief_and_worker_models_reach_the_run_meta_and_regression(server):
+    chosen={'B':'deepseek-flash','C':'gpt-6-luna','D':'claude-haiku-5-5','E':'gemini-3.1-flash-lite'}
+    server.start(server.StartReq(mode='mock',society_mode='hierarchy',ordinary_agents=8,leader_model='claude-haiku-5-5',
+                                 chief_models=chosen,worker_model='deepseek-flash',turns=1,delay=0,max_tokens_total=None,max_cost=None))
+    run=server.HUB.run
+    assert run.error is None and run.engine.hierarchy.chiefs=={'berry':'B','fish':'C','water':'D','materials':'E'}
+    assert {i:run.assignment[i]['model'] for i in 'BCDE'}==chosen
+    assert run.assignment['A']['model']=='claude-haiku-5-5' and all(run.assignment[i]['model']=='deepseek-flash' for i in 'FGH')
+    meta=json.loads((server.LOGS/run.saved/'meta.json').read_text(encoding='utf8'))
+    assert meta['config']['hierarchy']['chief_models']==chosen and meta['config']['hierarchy']['worker_model']=='deepseek-flash'
+    before={i:v['model'] for i,v in run.assignment.items()}
+    server.start(server.StartReq(regress_from=run.saved,seed=9,delay=0,max_tokens_total=None,max_cost=None))
+    assert server.HUB.run.error is None and {i:v['model'] for i,v in server.HUB.run.assignment.items()}==before
+
+
+def test_model_choice_is_only_for_fixed_roles(server):
+    with pytest.raises(HTTPException) as error:
+        server.start(server.StartReq(mode='mock',society_mode='hierarchy',ordinary_agents=8,organization_condition='gpt_all',
+                                     worker_model='deepseek-flash'))
+    assert error.value.status_code==400 and server.HUB.run is None

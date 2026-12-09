@@ -48,12 +48,13 @@
     <div id="hierarchyPanel" hidden>
       <div class="row"><label>리더 A 모델 <select id="leaderModel"></select></label></div>
       <div class="row">
-        <span>열매 반장 B · gpt-6-luna</span>
-        <span>어업 반장 C · claude-haiku-5-5</span>
-        <span>식수 반장 D · gemini-3.1-flash-lite</span>
-        <span>자재 반장 E · deepseek-flash</span>
+        <label>열매 반장 B 모델 <select id="chiefModelB"></select></label>
+        <label>어업 반장 C 모델 <select id="chiefModelC"></select></label>
+        <label>식수 반장 D 모델 <select id="chiefModelD"></select></label>
+        <label>자재 반장 E 모델 <select id="chiefModelE"></select></label>
       </div>
-      <p class="muted">리더 A와 초기 반장 B~E는 고정입니다. F 이후 일꾼은 모두 gpt-6-luna이며 첫 턴에 리더가 소속을 배치합니다. 초기 자원은 개인별 설정의 합계를 창고에 모읍니다. 반장 사망 후 승계 시 주민의 모델은 유지합니다. 위험 체력 50 이하 · 리더 사망 시 종료.</p>
+      <div class="row"><label>일꾼(F 이후) 모델 <select id="workerModel"></select></label></div>
+      <p class="muted">리더 A와 초기 반장 B~E는 고정입니다. 리더·반장 4명·일꾼의 모델은 각각 고를 수 있고(기본: 반장 B·C·D·E = gpt-6-luna·claude-haiku-5-5·gemini-3.1-flash-lite·deepseek-flash, 일꾼 gpt-6-luna), 일꾼 소속은 첫 턴에 리더가 배치합니다. 초기 자원은 개인별 설정의 합계를 창고에 모읍니다. 반장 사망 후 승계 시 주민의 모델은 유지합니다. 위험 체력 50 이하 · 리더 사망 시 종료.</p>
       <details><summary>회의와 출력 상한 설정</summary><div class="row">
         <label>추가 질의 <select id="hierarchyQueries"><option value="1">부서별 최대 1회</option><option value="0">없음</option></select></label>
         <label>일꾼 보고 <input id="reportTokens" type="number" min="256" max="8192" value="2048"></label>

@@ -507,6 +507,14 @@ function initPopulation() {
 }
 function isHierarchy() { return $("#societyMode")?.value === "hierarchy"; }
 function hierarchyPreset() { return isHierarchy(); }
+const CHIEF_IDS = ["B","C","D","E"];
+function modelOf(id) {              // 화면에서 고른 모델: 리더 A > 반장 B~E 각각 > 나머지 일꾼
+  const cfg = S.meta.hierarchy;
+  if (id === "A") return $("#leaderModel").value;
+  if (CHIEF_IDS.includes(id)) return $("#chiefModel" + id)?.value || cfg.chief_models[id];
+  return $("#workerModel")?.value || cfg.worker_model;
+}
+function selectedChiefModels() { return Object.fromEntries(CHIEF_IDS.map(id => [id, modelOf(id)])); }
 function selectedChiefs() {
   return {...S.meta.hierarchy.fixed_chiefs};
 }
@@ -518,7 +526,10 @@ function hierarchyInfo() {
   if (!ids.includes(leader)) return {ok:false,msg:"참여 주민 중 리더를 지정하세요"};
   if (chiefs.some(i=>!ids.includes(i)||i===leader)) return {ok:false,msg:"각 반장은 리더를 제외한 참여 주민으로 지정하세요"};
   if (new Set(chiefs).size!==4) return {ok:false,msg:"네 부서 반장은 서로 다른 주민으로 지정하세요"};
-  if (!S.meta.hierarchy.leader_models.some(x=>x.model===$("#leaderModel").value)) return {ok:false,msg:"리더 모델을 선택하세요"};
+  const allowed = S.meta.hierarchy.leader_models.map(x=>x.model);
+  if (!allowed.includes($("#leaderModel").value)) return {ok:false,msg:"리더 모델을 선택하세요"};
+  if (CHIEF_IDS.some(id=>!allowed.includes(modelOf(id)))) return {ok:false,msg:"반장 모델을 모두 선택하세요"};
+  if (!allowed.includes(modelOf("J"))) return {ok:false,msg:"일꾼 모델을 선택하세요"};
   if ($("#mode").value === "bots") return {ok:false,msg:"리더 모드는 모의 LLM 또는 실제 LLM을 선택하세요"};
   for (const id of ["reportTokens","chiefTokens","leaderTokens","queryTokens"]) {
     const n = Number($("#"+id).value);
@@ -531,7 +542,7 @@ function renderHierarchyPanel(p) {
   $("#hierarchyPanel").hidden = !isHierarchy();
   $("#specialAgents").hidden = isHierarchy();
   const cfg=S.meta.hierarchy;
-  const models=p.ids.map(i=>`${i}${i==="A"?"(리더)":""}: ${i==="A"?$("#leaderModel").value:cfg.chief_models[i]||cfg.worker_model}`);
+  const models=p.ids.map(i=>`${i}${i==="A"?"(리더)":""}: ${modelOf(i)}`);
   const info=hierarchyInfo();
   const names={berry:"열매",fish:"어업",water:"식수",materials:"자재"};
   const organization="리더 A / "+Object.entries(selectedChiefs()).map(([d,i])=>`${names[d]} 반장 ${i}`).join(" · ");
@@ -541,7 +552,10 @@ function initHierarchy() {
   const cfg=S.meta.hierarchy;
   $("#leaderModel").innerHTML=cfg.leader_models.map(x=>`<option value="${esc(x.model)}">${esc(x.model)}</option>`).join("");
   $("#leaderModel").value="gpt-6-luna";
-  for(const id of ["societyMode","leaderModel","hierarchyQueries","reportTokens","chiefTokens","leaderTokens","queryTokens"]) {
+  const options=cfg.leader_models.map(x=>`<option value="${esc(x.model)}">${esc(x.model)}</option>`).join("");
+  for(const id of CHIEF_IDS){$("#chiefModel"+id).innerHTML=options;$("#chiefModel"+id).value=cfg.chief_models[id];}
+  $("#workerModel").innerHTML=options;$("#workerModel").value=cfg.worker_model;
+  for(const id of ["societyMode","leaderModel","chiefModelB","chiefModelC","chiefModelD","chiefModelE","workerModel","hierarchyQueries","reportTokens","chiefTokens","leaderTokens","queryTokens"]) {
     $("#"+id).addEventListener("change",()=>{
       if(isHierarchy() && $("#mode").value==="bots")$("#mode").value="mock";
       if(hierarchyPreset() && $("#mode").value!=="mock")$("#mode").value="llm";
@@ -762,6 +776,7 @@ async function init() {
       body.initial_chiefs=selectedChiefs();
       body.organization_condition="fixed_roles";
       body.leader_model=$("#leaderModel").value;
+      body.chief_models=selectedChiefModels();body.worker_model=$("#workerModel").value;
       body.hierarchy_settings={query_rounds:Number($("#hierarchyQueries").value),report_tokens:Number($("#reportTokens").value),
         chief_tokens:Number($("#chiefTokens").value),leader_tokens:Number($("#leaderTokens").value),query_tokens:Number($("#queryTokens").value),risk_hp:50};
     }
