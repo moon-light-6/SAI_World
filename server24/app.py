@@ -37,7 +37,7 @@ from aiworld24.engine import Engine  # noqa: E402
 from aiworld24.llm import Runtime, make_llm_team  # noqa: E402
 from aiworld24.llm_backends import AnthropicBackend, OpenAIBackend, PolicyError, load_env, make_backend  # noqa: E402
 from aiworld24.llm_mock import MockBackend  # noqa: E402
-from aiworld24.hierarchy_models import LEADER_MODELS, FIXED_CHIEFS, CHIEF_MODELS, DEPT_MODELS, WORKER_MODEL, fixed_assignment
+from aiworld24.hierarchy_models import LEADER_MODELS, FIXED_CHIEFS, CHIEF_MODELS, WORKER_MODEL, fixed_assignment
 from aiworld24.runlog import export_run  # noqa: E402
 from aiworld24.state import ALL_KINDS  # noqa: E402
 from aiworld24.special_agents import MAX_RESIDENTS, SPECIAL_AGENT_CATALOG, roles_from_config, web_population  # noqa: E402
@@ -578,7 +578,7 @@ def health():
 def _hierarchy_assignment(req,setup):
     ids=agent_ids(setup);leader=setup['hierarchy']['leader'];condition=req.organization_condition
     if condition == 'fixed_roles':
-        try:return fixed_assignment(ids, req.leader_model, req.initial_chiefs)
+        try:return fixed_assignment(ids, req.leader_model)
         except ValueError as error:raise HTTPException(400,str(error)) from error
     others=[i for i in ids if i!=leader]
     if condition.startswith('half_') and len(ids)%2:
@@ -613,7 +613,7 @@ def meta():
         "num_agents": agents["num_agents"],
         "hierarchy": {'min_agents':5,'max_agents':26,'defaults':HierarchySettings().model_dump(),
                       'leader_models':[{'model':model,'provider':provider} for model,provider in LEADER_MODELS.items()],
-                      'fixed_chiefs':dict(FIXED_CHIEFS),'chief_models':dict(CHIEF_MODELS),'dept_models':dict(DEPT_MODELS),'worker_model':WORKER_MODEL,
+                      'fixed_chiefs':dict(FIXED_CHIEFS),'chief_models':dict(CHIEF_MODELS),'worker_model':WORKER_MODEL,
                       'roles':[{'id':i,'name':v['name'],'prompt':v['prompt']} for i,v in SPECIAL_AGENT_CATALOG.items() if v.get('scope')=='hierarchy'],
                       'conditions':{'fixed_roles':'고정 반장·일꾼 구성 / 리더 모델 선택','custom':'수동 모델 배정','gpt_all':'① 전원 GPT','claude_all':'② 전원 Claude',
                                     'gpt_leader':'③ 리더만 GPT','claude_leader':'④ 리더만 Claude',
@@ -667,7 +667,9 @@ def start(req: StartReq):
         try:
             if req.organization_condition=='fixed_roles':
                 if req.leader_id!='A':raise ValueError('새 고정 구성의 리더는 A입니다')
-                req=req.model_copy(update={'initial_chiefs':dict(req.initial_chiefs or FIXED_CHIEFS)})   # 반장은 사용자가 고른다(기본 B~E)
+                if req.initial_chiefs is not None and req.initial_chiefs!=FIXED_CHIEFS:
+                    raise ValueError('초기 반장은 열매 B·어업 C·식수 D·자재 E로 고정됩니다')
+                req=req.model_copy(update={'initial_chiefs':dict(FIXED_CHIEFS)})
             configure(setup,req.leader_id,initial_chiefs=req.initial_chiefs,
                       condition=req.organization_condition,
                       **({'leader_model':req.leader_model} if req.organization_condition=='fixed_roles' else {}),

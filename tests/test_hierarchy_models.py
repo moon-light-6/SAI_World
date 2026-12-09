@@ -43,11 +43,8 @@ def test_web_mock_records_all_four_models_and_regression_keeps_them(server,model
     assert server.HUB.run.error is None and server.HUB.run.assignment==before
 
 
-@pytest.mark.parametrize('kw',[{'leader_id':'B'},
-    {'initial_chiefs':{'berry':'A','fish':'B','water':'D','materials':'E'}},          # 리더는 반장 불가
-    {'initial_chiefs':{'berry':'B','fish':'B','water':'D','materials':'E'}},          # 한 사람이 두 부서
-    {'initial_chiefs':{'berry':'B','fish':'C','water':'D','materials':'Z'}}])         # 참여하지 않는 주민
-def test_web_rejects_invalid_leader_or_chiefs_before_start(server,kw):
+@pytest.mark.parametrize('kw',[{'leader_id':'B'},{'initial_chiefs':{'berry':'C','fish':'B','water':'D','materials':'E'}}])
+def test_web_rejects_override_of_fixed_residents_before_start(server,kw):
     with pytest.raises(HTTPException) as error:
         server.start(server.StartReq(mode='mock',society_mode='hierarchy',ordinary_agents=8,**kw))
     assert error.value.status_code==400 and server.HUB.run is None
@@ -109,19 +106,3 @@ def test_promoting_worker_does_not_change_its_model(server):
     run.engine._die(run.engine.world.agents['C'],'animal');run.engine.hierarchy.death_check()
     successor=run.engine.hierarchy.chiefs['fish']
     assert successor in 'FGH' and run.assignment[successor]['model']=='gpt-6-luna'
-
-
-def test_web_user_picked_chiefs_get_their_departments_model_and_the_rest_are_workers(server,monkeypatch):
-    from aiworld24.hierarchy_models import DEPT_MODELS, WORKER_MODEL
-    picked={'berry':'H','fish':'B','water':'F','materials':'C'}
-    server.start(server.StartReq(mode='mock',society_mode='hierarchy',ordinary_agents=8,initial_chiefs=picked,turns=1,
-                                 leader_model='deepseek-flash',delay=0,max_tokens_total=None,max_cost=None))
-    run=server.HUB.run
-    assert run.error is None and run.engine.hierarchy.chiefs==picked
-    assert {i:run.engine.roles[i] for i in 'HBFC'}=={'H':'SP11','B':'SP12','F':'SP13','C':'SP14'}
-    for dept,aid in picked.items():assert run.assignment[aid]['model']==DEPT_MODELS[dept]
-    assert run.assignment['A']['model']=='deepseek-flash'
-    assert all(run.assignment[i]['model']==WORKER_MODEL for i in 'DEG')
-    assert run.engine.roles['D']=='SP15'
-    monkeypatch.setattr(server.OpenAIBackend,'DEFAULT_MODEL','gpt-6-luna',raising=False)
-    assert server.meta()['hierarchy']['dept_models']==DEPT_MODELS
