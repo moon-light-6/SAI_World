@@ -507,8 +507,37 @@ function initPopulation() {
 }
 function isHierarchy() { return $("#societyMode")?.value === "hierarchy"; }
 function hierarchyPreset() { return isHierarchy(); }
-function selectedChiefs() {
-  return {...S.meta.hierarchy.fixed_chiefs};
+const CHIEF_DEPTS = [["berry","열매"],["fish","어업"],["water","식수"],["materials","자재"]];
+function selectedChiefs() {          // 부서 -> 반장 ID. 화면에서 고른 값(없으면 기본 B~E)
+  const base = S.meta.hierarchy.fixed_chiefs, out = {};
+  for (const [d] of CHIEF_DEPTS) out[d] = $("#chief_" + d)?.value || base[d];
+  return out;
+}
+function chiefModel(id) {            // 그 주민의 모델: 리더 > 맡은 부서 반장 > 일꾼
+  const cfg = S.meta.hierarchy, chiefs = selectedChiefs();
+  if (id === "A") return $("#leaderModel").value;
+  const dept = Object.keys(chiefs).find(d => chiefs[d] === id);
+  return dept ? (cfg.dept_models?.[dept] || cfg.chief_models?.[id] || cfg.worker_model) : cfg.worker_model;
+}
+function renderChiefPick(ids) {
+  const box = $("#chiefPick"), key = ids.join("");
+  if (!box || box.dataset.key === key) return;
+  const old = Object.fromEntries(CHIEF_DEPTS.map(([d]) => [d, $("#chief_" + d)?.value || ""]));
+  const base = S.meta.hierarchy.fixed_chiefs, pool = ids.filter(i => i !== "A");
+  box.innerHTML = CHIEF_DEPTS.map(([d, n]) => `<label>${n} 반장 <select id="chief_${d}">` +
+    pool.map(i => `<option value="${i}">${i}</option>`).join("") + `</select> <span class="muted" id="chiefModel_${d}"></span></label>`).join("");
+  for (const [d] of CHIEF_DEPTS) {
+    const el = $("#chief_" + d), want = old[d] || base[d];
+    el.value = pool.includes(want) ? want : (pool.includes(base[d]) ? base[d] : "");
+    el.addEventListener?.("change", () => applyPopulation());
+  }
+  box.dataset.key = key;
+}
+function showChiefModels() {
+  for (const [d] of CHIEF_DEPTS) {
+    const el = $("#chiefModel_" + d);
+    if (el) el.textContent = "· " + (S.meta.hierarchy.dept_models?.[d] || "");
+  }
 }
 function hierarchyInfo() {
   if (!isHierarchy()) return {ok:true,msg:""};
@@ -531,7 +560,8 @@ function renderHierarchyPanel(p) {
   $("#hierarchyPanel").hidden = !isHierarchy();
   $("#specialAgents").hidden = isHierarchy();
   const cfg=S.meta.hierarchy;
-  const models=p.ids.map(i=>`${i}${i==="A"?"(리더)":""}: ${i==="A"?$("#leaderModel").value:cfg.chief_models[i]||cfg.worker_model}`);
+  renderChiefPick(p.ids);showChiefModels();
+  const models=p.ids.map(i=>`${i}${i==="A"?"(리더)":""}: ${chiefModel(i)}`);
   const info=hierarchyInfo();
   const names={berry:"열매",fish:"어업",water:"식수",materials:"자재"};
   const organization="리더 A / "+Object.entries(selectedChiefs()).map(([d,i])=>`${names[d]} 반장 ${i}`).join(" · ");

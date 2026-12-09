@@ -150,7 +150,7 @@ def test_cmd_rejects_incomplete_duplicate_and_resume_reassignment(args):
 @pytest.mark.skipif(shutil.which('node') is None,reason='node 없음')
 def test_web_fixed_roles_keep_leader_choice_when_population_changes():
     js=(ROOT/'server24/static/app.js').read_text(encoding='utf8')
-    names=['selectedChiefs','hierarchyInfo','renderHierarchyPanel']
+    names=['selectedChiefs','chiefModel','renderChiefPick','showChiefModels','hierarchyInfo','renderHierarchyPanel']
     chunks=[]
     for name in names:
         start=js.index('function '+name+'(')
@@ -159,12 +159,15 @@ def test_web_fixed_roles_keep_leader_choice_when_population_changes():
     harness=r'''
 const assert=require('node:assert/strict');
 const nodes={};
+const CHIEF_DEPTS=[['berry','열매'],['fish','어업'],['water','식수'],['materials','자재']];
+const applyPopulation=()=>{};
 const $=id=>nodes[id] ||= {value:'',dataset:{},hidden:false,innerHTML:'',textContent:''};
 let pop={ids:[...'ABCDEFGHIJ']};
 const selectedPopulation=()=>pop;
 const isHierarchy=()=>true;
 const S={meta:{hierarchy:{fixed_chiefs:{berry:'B',fish:'C',water:'D',materials:'E'},
 chief_models:{B:'gpt-6-luna',C:'claude-haiku-5-5',D:'gemini-3.1-flash-lite',E:'deepseek-flash'},
+dept_models:{berry:'gpt-6-luna',fish:'claude-haiku-5-5',water:'gemini-3.1-flash-lite',materials:'deepseek-flash'},
 worker_model:'gpt-6-luna',leader_models:[{model:'gpt-6-luna'},{model:'deepseek-flash'}]}}};
 $('#leaderModel').value='deepseek-flash';$('#mode').value='mock';
 for(const x of ['reportTokens','chiefTokens','leaderTokens','queryTokens'])$('#'+x).value='2048';
@@ -178,6 +181,12 @@ pop={ids:[...'ABCDE']};renderHierarchyPanel(pop);
 assert.equal($('#leaderModel').value,'deepseek-flash');assert(hierarchyInfo().ok);
 assert.deepEqual(Object.values(selectedChiefs()),[...'BCDE']);
 pop={ids:[...'ABCD']};renderHierarchyPanel(pop);assert(!hierarchyInfo().ok);
+pop={ids:[...'ABCDEFGH']};renderHierarchyPanel(pop);
+$('#chief_berry').value='H';$('#chief_fish').value='B';$('#chief_water').value='F';$('#chief_materials').value='C';
+renderHierarchyPanel(pop);assert(hierarchyInfo().ok);
+assert.deepEqual(selectedChiefs(),{berry:'H',fish:'B',water:'F',materials:'C'});
+assert.equal(chiefModel('H'),'gpt-6-luna');assert.equal(chiefModel('B'),'claude-haiku-5-5');assert.equal(chiefModel('E'),'gpt-6-luna');
+$('#chief_fish').value='H';assert(!hierarchyInfo().ok);
 '''.replace('CODE','\n'.join(chunks))
     result=subprocess.run(['node','-e',harness],capture_output=True,text=True,timeout=15)
     assert result.returncode==0,result.stderr
